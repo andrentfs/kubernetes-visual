@@ -230,7 +230,7 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
 @container (max-width:880px){.ovl{position:relative;top:0;left:0;right:0;padding:12px 12px 0}.mets{max-width:none}}
 @media(max-width:1280px){.search kbd{display:none}}
 @media(max-width:1200px){.tabs span{display:none}.tabs button{padding:0 11px}}
-@media(prefers-reduced-motion:reduce){.ent,#lk,#pk,.side{transition:none}.pp{animation:none}}
+@media(prefers-reduced-motion:reduce){html:not(.motion-on) .ent,html:not(.motion-on) #lk,html:not(.motion-on) #pk,.side{transition:none}html:not(.motion-on) .pp{animation:none}}
 .refv{margin:10px 4px 0;font-size:11px;line-height:1.45;color:var(--muted)}.refv a{color:inherit;text-decoration:underline}
 .exam h3{flex-wrap:wrap}.exseg{display:inline-flex;margin-left:auto;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}.exseg button{all:unset;cursor:pointer;font:700 11px "JetBrains Mono",monospace;padding:3px 9px;color:var(--ink)}.exseg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}.exseg button:focus-visible{outline:2px solid var(--k8s);outline-offset:-2px}.exno{font-size:12.5px;line-height:1.5;color:var(--muted);margin:6px 0 0}
 
@@ -425,6 +425,21 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
 /* movimento reduzido: menos e mais suave, não zero (fica a opacidade) */
 @media(prefers-reduced-motion:reduce){
  .credit__x,.side summary .chev,.qzbars i::before,.langm,.fly:not([hidden]),.ib,.pop{transition:none!important}
- #sv .thg{animation:none;opacity:1}
+ html:not(.motion-on) #sv .thg{animation:none;opacity:1}
  .scrim{transition:opacity 150ms ease}
 }
+
+/* ---------- tráfego: chegada, erro e health check (motor em renderer.js) ---------- */
+.pkp{fill:none;stroke:none}
+.pkt.hc.held .pk{animation:pk-held .5s ease-in-out infinite}
+@keyframes pk-held{50%{stroke-width:4}}
+.pkt.hc.back .pk{fill:var(--green3)}
+.pkt.hc.back.no .pk{fill:#e5534b;stroke:#7a231d}
+.fx-ring,.fx-x{transform-box:fill-box;transform-origin:center}
+.fx-ok .fx-ring{fill:none;stroke:var(--green3);stroke-width:1.8;animation:fx-ok .45s var(--ease-out) forwards}
+@keyframes fx-ok{0%{opacity:.95;transform:scale(.8)}to{opacity:0;transform:scale(2)}}
+.fx-fail .fx-ring{fill:#e5534b;stroke:#7a231d;stroke-width:1.4;animation:fx-fail .65s var(--ease-out) forwards}
+.fx-fail .fx-x{fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;animation:fx-x .65s ease-out forwards}
+@keyframes fx-fail{0%{opacity:1;transform:scale(.7)}45%{opacity:1;transform:scale(1.2)}to{opacity:0;transform:scale(2.2)}}
+@keyframes fx-x{0%,45%{opacity:1}to{opacity:0}}
+#motionB[aria-pressed="true"]{background:var(--green)}

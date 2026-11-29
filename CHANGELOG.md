@@ -4,6 +4,15 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Changed — live traffic in the diagrams
+- **New traffic engine** (`js/renderer.js`), modelled on the behaviour of designed-to-scale.vercel.app (our own code): each dot moves at a **constant speed in px/s**, whatever the arrow's length. Before, the duration was fixed, so dots on short arrows crawled and dots on long ones raced, up to 4× apart. Dots are born continuously and **stop before the arrowhead**.
+- **Arrival**: a green ring grows and fades where the request arrives (0.45 s). Error flows end in a red burst with an X (0.65 s).
+- **Health checks go and come back**: the probe travels hollow, “processes” for a moment at the pod (pulsing outline) and returns with the answer. The answer follows the scene: green if the pod is healthy, red if it answers “no” (readiness failing, restarting), and **no answer** if the pod is dead or frozen, which fails at the pod with a red burst.
+- Traffic pauses with the Pause button, when the diagram is off screen and when the tab is hidden.
+
+### Added
+- **“Animate” button** next to Replay/Pause, shown **only when the system asks for reduced motion**. It turns the diagram animations on anyway, and the choice is saved in the browser. Clicking again goes back to the still dots.
+
 ### Fixed
 - **Traffic dots with “Reduce motion” on**: with the system setting on (macOS/iOS: Accessibility → Display → Reduce motion; Windows: animation effects off), the dots that show requests travelling along the arrows disappeared entirely, so that information was lost. They now stay still along each arrow, evenly spaced, and the arrow tip shows the direction. Reported on a Mac (Chrome and Edge).
 - **Tab icon**: the site had no icon, so the browser asked for `/favicon.ico` and got a 404 in the console. Added `favicon.svg` (the site logo) to the home page and the 54 lesson pages.

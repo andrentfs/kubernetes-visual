@@ -110,3 +110,63 @@ test('movimento reduzido: menu de idioma e botões sem transição', async ({ pa
   expect(await page.locator('#langM').evaluate(e => getComputedStyle(e).transitionDuration)).toBe('0s');
   expect(await page.locator('#next').evaluate(e => getComputedStyle(e).transitionDuration)).toBe('0s');
 });
+
+// Motor de tráfego (inspirado no comportamento de designed-to-scale.vercel.app; código próprio)
+test('tráfego: velocidade constante em qualquer seta, anel na chegada e pausa congela', async ({ page }) => {
+  const errors = await open(page, 'escala-3', 'pt');
+  await expect.poll(() => page.evaluate(() => PK.ps.length)).toBeGreaterThan(0);
+  const speeds = await page.evaluate(async () => {
+    const snap = () => PK.ps.map(p => [p, p.d, p.back]);
+    const a = snap(), t0 = performance.now(); await new Promise(r => setTimeout(r, 400)); const dt = (performance.now() - t0) / 1000;
+    return a.filter(([p, d, b]) => PK.ps.includes(p) && p.back === b && p.hold <= 0 && p.d > d).map(([p, d]) => ({ k: p.f.k || 'req', v: (p.d - d) / dt, sp: p.f.sp, len: Math.round(p.f.end) }));
+  });
+  expect(await page.evaluate(() => new Set(PK.fl.map(f => Math.round(f.end))).size)).toBeGreaterThan(1); // setas de tamanhos diferentes…
+  expect(speeds.length).toBeGreaterThan(2);
+  for (const s of speeds) expect(Math.abs(s.v - s.sp) / s.sp, `${s.k} ${s.len}px`).toBeLessThan(0.35); // …cada tipo na sua velocidade, qualquer que seja o tamanho
+  await expect.poll(() => page.locator('#pk g.fx-ok').count(), { timeout: 3000 }).toBeGreaterThan(0);
+  await page.locator('#pause').click();
+  const t1 = await page.evaluate(() => PK.ps.map(p => p.d).join());
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => PK.ps.map(p => p.d).join())).toBe(t1);
+  await page.locator('#pause').click();
+  expect(errors).toEqual([]);
+});
+
+test('tráfego: health check vai vazado, processa no destino e volta preenchido', async ({ page }) => {
+  await open(page, 'probes-3', 'pt');
+  await expect(page.locator('#pk g.pkt.hc.held').first()).toBeAttached({ timeout: 5000 });
+  await expect(page.locator('#pk g.pkt.hc.back').first()).toBeAttached({ timeout: 5000 });
+});
+
+test('botão Animar: só com movimento reduzido; liga as bolinhas andando e fica salvo', async ({ page }) => {
+  await open(page, 'escala-3', 'pt');
+  await expect(page.locator('#motionB')).toBeHidden();                            // sem movimento reduzido, nem aparece
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload(); await expect(page.locator('#title')).not.toBeEmpty();
+  const b = page.locator('#motionB');
+  await expect(b).toBeVisible();
+  await expect(b).toHaveText('Animar');
+  await expect(page.locator('#pk g.pkst').first()).toBeAttached();
+  await b.click();
+  await expect(b).toHaveAttribute('aria-pressed', 'true');
+  await expect(b).toHaveText('Parar animação');
+  await expect.poll(() => page.evaluate(() => PK.ps.length)).toBeGreaterThan(0);
+  await page.reload(); await expect(page.locator('#title')).not.toBeEmpty();     // continua ligado depois de recarregar
+  await expect(page.locator('#motionB')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.evaluate(() => PK.ps.length)).toBeGreaterThan(0);
+  await page.locator('#motionB').click();                                         // desliga: volta às bolinhas paradas
+  await expect(page.locator('#pk g.pkst').first()).toBeAttached();
+});
+
+test('health check responde conforme o pod: “não” volta vermelho; pod morto não responde', async ({ page }) => {
+  await open(page, 'service-6', 'pt');                                            // readiness falhando: volta vermelho
+  await expect(page.locator('#pk g.pkt.hc.back.no').first()).toBeAttached({ timeout: 5000 });
+  await expect.poll(() => page.locator('#pk g.fx-fail').count(), { timeout: 5000 }).toBeGreaterThan(0);
+  await open(page, 'service-7', 'pt');                                            // pod fora da lista (morto): sem resposta
+  await page.waitForTimeout(1500);                                                // setas do passo novo desenhadas
+  await expect.poll(() => page.locator('#pk g.fx-fail').count(), { timeout: 5000 }).toBeGreaterThan(0);
+  for (let i = 0; i < 10; i++) { expect(await page.locator('#pk g.pkt.hc.back').count()).toBe(0); await page.waitForTimeout(120); }
+  await open(page, 'probes-3', 'pt');                                             // saudável: volta verde
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#pk g.pkt.hc.back:not(.no)').first()).toBeAttached({ timeout: 5000 });
+});

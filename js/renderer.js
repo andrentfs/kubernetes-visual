@@ -4,7 +4,11 @@
    que precisam ser carregados nesta ordem: geometry → content → renderer → ui. */
 /* ---------- renderer ---------- */
 const sv=$('#sv'),bg=$('#bg'),fg=$('#fg'),lk=$('#lk'),pk=$('#pk'),live=new Map();
-const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
+// "Animar mesmo assim": quem tem movimento reduzido no sistema pode ligar as animações do diagrama (salvo no navegador)
+const MOTION_ON=()=>{try{return localStorage.getItem('k8s-motion')==='on'}catch(e){return false}};
+const RM={get matches(){return RMQ.matches&&!MOTION_ON()}};
+document.documentElement.classList.toggle('motion-on',MOTION_ON());
 let ENTER=0,cur=null,paused=false,sortT,lineT,lastScene=null,vb=null,vbAnim=0;
 const depth=e=>e.t==='block'?(e.x+e.y+(e.z||0)/40):-999;
 function camFor(sc){let b=[1e9,1e9,-1e9,-1e9];sc.e.forEach(e=>{const q=bounds(e);b=[Math.min(b[0],q[0]),Math.min(b[1],q[1]),Math.max(b[2],q[2]),Math.max(b[3],q[3])]});
@@ -58,13 +62,41 @@ function route(p,q,by,sc){const bl=sc.e.filter(e=>e.t==='block'),sl=sc.e.filter(
  let d=link(A,B);if(!hitsOf(d,ex(p,q),bl))return[p,q,d];
  const hA=hostOf(A,sl),hB=hostOf(B,sl),opts=[];if(hB)opts.push([p,hB.id]);if(hA)opts.push([hA.id,q]);if(hA&&hB&&hA!==hB)opts.push([hA.id,hB.id]);
  for(const[x,y]of opts){if(x===y)continue;const d2=link(by[x],by[y]);if(!hitsOf(d2,ex(x,y),bl))return[x,y,d2]}return[p,q,d]}
-function drawLinks(){if(!lastScene)return;const{sc,by}=lastScene;let a='',b='';const seenL=new Set();
+function drawLinks(){if(!lastScene)return;const{sc,by}=lastScene;let a='';const seenL=new Set(),F=[];
  (sc.l||[]).forEach(([p,q,dd])=>{if(!by[p]||!by[q])return;const[x,y,d]=route(p,q,by,sc);if(seenL.has(x+'>'+y))return;seenL.add(x+'>'+y);a+=`<path d="${d}" class="lnk ${dd||''}" ${dd?'':'marker-end="url(#arw)"'}/>`});
  (sc.f||[]).forEach(([p,q,n,k])=>{if(!by[p]||!by[q])return;k=k||'';const[x,y,d]=route(p,q,by,sc),key=x+'>'+y+k;if(seenL.has(key))return;seenL.add(key);a+=`<path d="${d}" class="lnk ${k}" ${k==='hc'?'':'marker-end="url(#arw)"'}/>`;
-  const dur=k==='heavy'?2.6:k==='hc'?1.4:1.7;
-  for(let i=0;i<n;i++){const shape=k==='heavy'?`<rect x="-5.5" y="-5.5" width="11" height="11" rx="2" class="pk"/>`:k==='bad'?`<circle r="6" class="pk bad"/><path d="M-2.5-2.5l5 5M2.5-2.5l-5 5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`:k==='hc'?`<circle r="6" class="pk hc"/>`:`<circle r="5.5" class="pk"/>`;
-   // movimento reduzido: a bolinha fica parada ao longo da seta (a seta já mostra a direção) em vez de sumir
-   b+=RM.matches?`<g class="pkst" data-d="${d}" data-t="${((i+.5)/n).toFixed(3)}">${shape}</g>`:`<g>${shape}<animateMotion dur="${dur}s" begin="-${f1(i*dur/n+Math.random()*.3)}s" repeatCount="indefinite" path="${d}"/></g>`}});
- lk.innerHTML=a;pk.innerHTML=b;lk.style.opacity=1;pk.style.opacity=0;
- if(RM.matches){const tmp=document.createElementNS(NS,'path');pk.appendChild(tmp);pk.querySelectorAll('g.pkst').forEach(g=>{tmp.setAttribute('d',g.dataset.d);const L=tmp.getTotalLength(),pt=tmp.getPointAtLength(L*+g.dataset.t);g.setAttribute('transform',`translate(${f1(pt.x)},${f1(pt.y)})`);g.removeAttribute('data-d')});tmp.remove()}
- if(!RM.matches){lk.querySelectorAll('path.lnk:not(.d):not(.hc)').forEach((p,i)=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;p.style.transition=`stroke-dashoffset .55s cubic-bezier(.4,0,.2,1) ${i*70}ms`;p.getBoundingClientRect();p.style.strokeDashoffset=0});const n=lk.querySelectorAll('path').length;setTimeout(()=>{pk.style.opacity=1},Math.min(1200,n*70+420))}else pk.style.opacity=1;if(paused)sv.pauseAnimations()}
+  // health check responde conforme o alvo: morto/congelado não responde; com selo de erro responde "não"; senão "sim"
+  const T=by[q],ans=k!=='hc'?'':T.st==='dead'?'none':(T.b&&T.b[1]==='bad')?'no':'yes';F.push({d,n,k,ans})});
+ lk.innerHTML=a;pkStop();pk.innerHTML='';lk.style.opacity=1;pk.style.opacity=0;
+ if(RM.matches){F.forEach(f=>{const P=pkPath(f.d),L=P.getTotalLength(),end=pkEnd(f.k,L);for(let i=0;i<f.n;i++){const pt=P.getPointAtLength(end*(i+.5)/f.n),g=pkEl(f.k);g.classList.add('pkst');g.setAttribute('transform',`translate(${f1(pt.x)},${f1(pt.y)})`)}});pk.style.opacity=1}
+ else{lk.querySelectorAll('path.lnk:not(.d):not(.hc)').forEach((p,i)=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;p.style.transition=`stroke-dashoffset .55s cubic-bezier(.4,0,.2,1) ${i*70}ms`;p.getBoundingClientRect();p.style.strokeDashoffset=0});const n=lk.querySelectorAll('path').length;pkStart(F);setTimeout(()=>{pk.style.opacity=1},Math.min(1200,n*70+420))}
+ if(paused)sv.pauseAnimations()}
+/* ---------- tráfego: pacotes em velocidade constante, chegada com anel, health check vai e volta ----------
+   Um laço (requestAnimationFrame) anda cada pacote N px/s pela seta, qualquer que seja o comprimento dela.
+   Pacotes nascem continuamente (taxa = densidade ÷ tempo de viagem), param antes da ponta da seta e, ao chegar,
+   deixam um anel verde (ou um estouro vermelho com X, nos fluxos de erro). Health checks (hc) vão vazados,
+   "processam" um instante no destino e voltam preenchidos. Pausa com o botão Pausar, fora da tela e com a aba oculta. */
+const PSPD={req:125,heavy:80,hc:165,bad:115},PK={fl:[],ps:[],raf:0,last:0,vis:true};
+const pkShape=k=>k==='heavy'?'<rect x="-5.5" y="-5.5" width="11" height="11" rx="2" class="pk"/>':k==='bad'?'<circle r="6" class="pk bad"/><path d="M-2.5-2.5l5 5M2.5-2.5l-5 5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>':k==='hc'?'<circle r="6" class="pk hc"/>':'<circle r="5.5" class="pk"/>';
+function pkEl(k){const g=document.createElementNS(NS,'g');g.setAttribute('class','pkt '+(k||'req'));g.innerHTML=pkShape(k);pk.appendChild(g);return g}
+function pkPath(d){const p=document.createElementNS(NS,'path');p.setAttribute('d',d);p.setAttribute('class','pkp');pk.appendChild(p);return p}
+const pkEnd=(k,L)=>Math.max(8,L-(k==='hc'?7:14));                 // para antes da ponta da seta
+function pkStop(){cancelAnimationFrame(PK.raf);PK.raf=0;PK.fl=[];PK.ps=[]}
+function pkStart(F){pkStop();PK.fl=F.map(f=>{const P=pkPath(f.d),L=P.getTotalLength(),end=pkEnd(f.k,L),sp=PSPD[f.k||'req'];return{...f,P,end,sp,rate:f.n/(end/sp),acc:Math.random()}});
+ PK.fl.forEach(f=>{for(let i=0;i<f.n;i++)PK.ps.push({f,d:f.end*(i+Math.random()*.4)/f.n,back:false,hold:0,el:pkEl(f.k)})});
+ if(PK.fl.length){PK.last=performance.now();pkPaint();PK.raf=requestAnimationFrame(pkTick)}}
+function pkBurst(pt,kind){const g=document.createElementNS(NS,'g');g.setAttribute('class','fx fx-'+kind);g.setAttribute('transform',`translate(${f1(pt.x)},${f1(pt.y)})`);
+ g.innerHTML=kind==='fail'?'<circle r="6" class="fx-ring"/><path d="M-3.4-3.4l6.8 6.8M3.4-3.4l-6.8 6.8" class="fx-x"/>':'<circle r="5.5" class="fx-ring"/>';pk.appendChild(g);setTimeout(()=>g.remove(),700)}
+function pkPaint(){for(const p of PK.ps){const f=p.f,pt=f.P.getPointAtLength(p.back?f.end-p.d:p.d);p.el.setAttribute('transform',`translate(${f1(pt.x)},${f1(pt.y)})`)}}
+function pkTick(t){const dt=Math.min(.05,(t-PK.last)/1000);PK.last=t;PK.raf=requestAnimationFrame(pkTick);if(paused||document.hidden||!PK.vis)return;
+ for(const f of PK.fl){f.acc+=dt*f.rate;while(f.acc>=1){f.acc--;PK.ps.push({f,d:Math.random()*f.sp*.05,back:false,hold:0,el:pkEl(f.k)})}}
+ const keep=[];for(const p of PK.ps){const f=p.f;
+  if(p.hold>0){p.hold-=dt;if(p.hold>0){keep.push(p);continue}p.el.classList.remove('held');if(p.wait){pkBurst(f.P.getPointAtLength(f.end),'fail');p.el.remove();continue}p.el.classList.add('back')}
+  p.d+=f.sp*dt;
+  if(p.d>=f.end){if(f.k==='hc'&&!p.back){if(f.ans==='none'){if(!p.wait){p.wait=1;p.d=f.end;p.hold=.6;p.el.classList.add('held');keep.push(p);continue}pkBurst(f.P.getPointAtLength(f.end),'fail');p.el.remove();continue}
+    p.back=true;p.d=0;p.hold=.25;p.el.classList.add('held');if(f.ans==='no')p.el.classList.add('no');keep.push(p);continue}
+   pkBurst(f.P.getPointAtLength(p.back?0:f.end),f.k==='bad'||f.ans==='no'?'fail':'ok');p.el.remove();continue}
+  keep.push(p)}
+ PK.ps=keep;pkPaint()}
+if(window.IntersectionObserver)new IntersectionObserver(es=>{PK.vis=es[0].isIntersecting;PK.last=performance.now()}).observe(sv);
+document.addEventListener('visibilitychange',()=>{PK.last=performance.now()});
