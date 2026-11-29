@@ -86,6 +86,24 @@ test('destaque vindo do terminal pisca uma cópia com filtro fixo e some sozinho
   expect(errors).toEqual([]);
 });
 
+test('movimento reduzido: bolinhas aparecem paradas ao longo das setas (não somem)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const errors = await open(page, 'porque-4', 'pt');
+  await expect(page.locator('#pk g.pkst').first()).toBeAttached({ timeout: 4000 });
+  const r = await page.evaluate(() => {
+    const gs = [...document.querySelectorAll('#pk g')];
+    return { n: gs.length, anim: document.querySelectorAll('#pk animateMotion').length, placed: gs.every(g => /translate\(/.test(g.getAttribute('transform') || '')), op: getComputedStyle(document.querySelector('#pk')).opacity };
+  });
+  expect(r.n).toBeGreaterThan(0);
+  expect(r.anim).toBe(0);                                          // nada se move
+  expect(r.placed).toBe(true);                                     // cada uma num ponto da seta
+  expect(r.op).toBe('1');
+  const b0 = await page.locator('#pk g').first().boundingBox();
+  await page.waitForTimeout(400);
+  expect(await page.locator('#pk g').first().boundingBox()).toEqual(b0);
+  expect(errors).toEqual([]);
+});
+
 test('movimento reduzido: menu de idioma e botões sem transição', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, 'pods-1', 'pt');

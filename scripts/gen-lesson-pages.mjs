@@ -44,6 +44,7 @@ ${['key', 'good', 'warn'].filter(f => st[f]).map(f => `<p class="nt ${f}"><b>${s
 <meta name="description" content="${esc(desc)}">
 <meta name="author" content="André Luiz">
 <link rel="canonical" href="${url}">
+<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="${STR.pt.htmlLang}" href="${BASE + PATH.pt(id)}">
 <link rel="alternate" hreflang="${STR.en.htmlLang}" href="${BASE + PATH.en(id)}">
 <link rel="alternate" hreflang="x-default" href="${BASE}">

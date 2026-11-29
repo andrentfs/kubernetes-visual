@@ -61,8 +61,10 @@ function route(p,q,by,sc){const bl=sc.e.filter(e=>e.t==='block'),sl=sc.e.filter(
 function drawLinks(){if(!lastScene)return;const{sc,by}=lastScene;let a='',b='';const seenL=new Set();
  (sc.l||[]).forEach(([p,q,dd])=>{if(!by[p]||!by[q])return;const[x,y,d]=route(p,q,by,sc);if(seenL.has(x+'>'+y))return;seenL.add(x+'>'+y);a+=`<path d="${d}" class="lnk ${dd||''}" ${dd?'':'marker-end="url(#arw)"'}/>`});
  (sc.f||[]).forEach(([p,q,n,k])=>{if(!by[p]||!by[q])return;k=k||'';const[x,y,d]=route(p,q,by,sc),key=x+'>'+y+k;if(seenL.has(key))return;seenL.add(key);a+=`<path d="${d}" class="lnk ${k}" ${k==='hc'?'':'marker-end="url(#arw)"'}/>`;
-  if(RM.matches)return;const dur=k==='heavy'?2.6:k==='hc'?1.4:1.7;
+  const dur=k==='heavy'?2.6:k==='hc'?1.4:1.7;
   for(let i=0;i<n;i++){const shape=k==='heavy'?`<rect x="-5.5" y="-5.5" width="11" height="11" rx="2" class="pk"/>`:k==='bad'?`<circle r="6" class="pk bad"/><path d="M-2.5-2.5l5 5M2.5-2.5l-5 5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`:k==='hc'?`<circle r="6" class="pk hc"/>`:`<circle r="5.5" class="pk"/>`;
-   b+=`<g>${shape}<animateMotion dur="${dur}s" begin="-${f1(i*dur/n+Math.random()*.3)}s" repeatCount="indefinite" path="${d}"/></g>`}});
+   // movimento reduzido: a bolinha fica parada ao longo da seta (a seta já mostra a direção) em vez de sumir
+   b+=RM.matches?`<g class="pkst" data-d="${d}" data-t="${((i+.5)/n).toFixed(3)}">${shape}</g>`:`<g>${shape}<animateMotion dur="${dur}s" begin="-${f1(i*dur/n+Math.random()*.3)}s" repeatCount="indefinite" path="${d}"/></g>`}});
  lk.innerHTML=a;pk.innerHTML=b;lk.style.opacity=1;pk.style.opacity=0;
+ if(RM.matches){const tmp=document.createElementNS(NS,'path');pk.appendChild(tmp);pk.querySelectorAll('g.pkst').forEach(g=>{tmp.setAttribute('d',g.dataset.d);const L=tmp.getTotalLength(),pt=tmp.getPointAtLength(L*+g.dataset.t);g.setAttribute('transform',`translate(${f1(pt.x)},${f1(pt.y)})`);g.removeAttribute('data-d')});tmp.remove()}
  if(!RM.matches){lk.querySelectorAll('path.lnk:not(.d):not(.hc)').forEach((p,i)=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;p.style.transition=`stroke-dashoffset .55s cubic-bezier(.4,0,.2,1) ${i*70}ms`;p.getBoundingClientRect();p.style.strokeDashoffset=0});const n=lk.querySelectorAll('path').length;setTimeout(()=>{pk.style.opacity=1},Math.min(1200,n*70+420))}else pk.style.opacity=1;if(paused)sv.pauseAnimations()}

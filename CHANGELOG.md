@@ -4,6 +4,10 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Fixed
+- **Traffic dots with “Reduce motion” on**: with the system setting on (macOS/iOS: Accessibility → Display → Reduce motion; Windows: animation effects off), the dots that show requests travelling along the arrows disappeared entirely, so that information was lost. They now stay still along each arrow, evenly spaced, and the arrow tip shows the direction. Reported on a Mac (Chrome and Edge).
+- **Tab icon**: the site had no icon, so the browser asked for `/favicon.ico` and got a 404 in the console. Added `favicon.svg` (the site logo) to the home page and the 54 lesson pages.
+
 ### Changed — motion and touch feedback (review with the emil-design-eng skill)
 - **Skimming steps**: pressing → (or ←) again within 350 ms draws the next step already in place, with no entrance and no camera glide. Step by step, the diagram still animates as before.
 - **Every clickable thing responds**: tabs, rail icons, lesson items, mock-exam options, exam tabs, terminal chips and the full-screen text toggle now press in on click, and colour changes on hover use a short 150 ms `ease`. Back/Next press in and spring back smoothly (120 ms).
