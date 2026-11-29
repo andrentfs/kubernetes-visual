@@ -28,8 +28,10 @@ test('menu lateral: alça na borda recolhe; coluna de ícones com dicas, submenu
   await page.mouse.wheel(0, 600);
   await expect.poll(async () => Math.round((await h.boundingBox()).y)).toBe(Math.round(y0)); // não se move com a rolagem
   await page.mouse.wheel(0, -600);
+  // relevo no hover só com mouse; em tela de toque o hover não "gruda" (emil-design-eng)
+  const fine = await page.evaluate(() => matchMedia('(hover:hover) and (pointer:fine)').matches);
   await h.hover();
-  await expect(h).toHaveCSS('opacity', '1');
+  await expect(h).toHaveCSS('opacity', fine ? '1' : '0.9');
   await expect(h).toHaveAttribute('aria-label', 'Recolher o menu');
   await h.click();
   await expect(page.locator('body')).toHaveClass(/sidecol/);
@@ -43,8 +45,13 @@ test('menu lateral: alça na borda recolhe; coluna de ícones com dicas, submenu
   await expect(m3).toHaveAttribute('data-tip', /^03\. Operação · \d\/7$/);
   await expect(m3).toHaveClass(/cur/);
   await page.locator('#railOpen').hover();
-  await expect(page.locator('#railOpen')).not.toHaveCSS('box-shadow', 'none');
-  await expect.poll(() => page.locator('#railOpen').evaluate(e => getComputedStyle(e, '::after').opacity)).toBe('1');
+  if (fine) {
+    await expect(page.locator('#railOpen')).not.toHaveCSS('box-shadow', 'none');
+    await expect.poll(() => page.locator('#railOpen').evaluate(e => getComputedStyle(e, '::after').opacity)).toBe('1');
+  } else {
+    await expect(page.locator('#railOpen')).toHaveCSS('box-shadow', 'none');
+    await expect.poll(() => page.locator('#railOpen').evaluate(e => getComputedStyle(e, '::after').opacity)).toBe('0');
+  }
 
   // submenu: abre no clique, foco na lição atual, setas, Esc
   await m3.click();

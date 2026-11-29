@@ -4,6 +4,19 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Changed — motion and touch feedback (review with the emil-design-eng skill)
+- **Skimming steps**: pressing → (or ←) again within 350 ms draws the next step already in place, with no entrance and no camera glide. Step by step, the diagram still animates as before.
+- **Every clickable thing responds**: tabs, rail icons, lesson items, mock-exam options, exam tabs, terminal chips and the full-screen text toggle now press in on click, and colour changes on hover use a short 150 ms `ease`. Back/Next press in and spring back smoothly (120 ms).
+- **Rail tooltips**: the first one waits 350 ms (no tooltip just from crossing the rail). While the mouse moves along the rail, the next ones appear at once, with no animation.
+- **Hover only with a mouse**: hover effects with movement (rail, edge handle, author link) apply only to `(hover:hover) and (pointer:fine)`, so they no longer stick after a tap on an iPad.
+- **Menus grow from their button**: the language menu and the rail submenu fade and scale in from the button that opened them (150 ms). Opened from the keyboard, they appear at once.
+- **Phone drawer**: drawer curve, opening in 280 ms and closing in 200 ms. The dark backdrop now fades along with it instead of appearing abruptly.
+- **Easing curves as variables** (`--ease-out`, `--ease-in-out`, `--ease-drawer`, `--ease-back`) so all motion shares the same character. The “pod pops in” animation overshoots less (scale 0.8 → 1.1 → 1 instead of 0.45 → 1.28 → 1).
+- **Terminal highlight**: the glow is now a copy with a fixed filter that only fades its opacity, instead of animating `filter` on the piece itself.
+- **Mock-exam result**: the per-domain bars grow one after another when the result appears.
+- **Reduced motion**: also covers the highlight (steady glow instead of blinking), menus, buttons, the author icon, folder arrows and the result bars.
+- Removed a progress-bar `width` transition that never ran, because the bar is redrawn each time.
+
 ### Added
 - **Text in full screen**: the full-screen diagram now shows the step text on the side (below it on portrait screens), with Back/Next working. “Hide the text” (or the T key) leaves only the diagram, and “Show the text” brings it back. The “On the exam” box and the terminal (in lessons that have one) come along below the text, so you can switch exam tabs and run commands without leaving full screen.
 - **KCNA and KCSA mock exams** (new “Mock exams” tab, `#quiz`): 30 original questions per exam in PT and EN, spread by the official domain weights (cncf/curriculum `f5ab45e`), 45 min, 75% to pass (the real exams have 60 questions in 90 min, per the Linux Foundation docs). Shuffled order, timer, flag for review, question map, keyboard, resume after reload, score by domain and a review with an explanation and an official docs link for every question. Loaded only when the tab opens. All question links are listed in `docs/quiz-references.md` so the CI link check verifies them.

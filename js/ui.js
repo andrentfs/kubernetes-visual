@@ -19,7 +19,7 @@ function sideLabels(){const col=document.body.classList.contains('sidecol'),h=$(
 function toggleSide(){closeFly();const col=document.body.classList.toggle('sidecol');try{localStorage.setItem('k8s-side',col?'0':'1')}catch(e){}sideLabels();(col?$('#railOpen'):$('#sideH'))?.focus({preventScroll:true})}
 const side=$('#side');
 $('#sideH').addEventListener('click',toggleSide);
-$('#rail').addEventListener('click',e=>{const b=e.target.closest('.rb');if(!b)return;if(b.id==='railOpen'){toggleSide();return}const mi=+b.dataset.m;FLY===mi?closeFly(true):openFly(mi)});
+$('#rail').addEventListener('click',e=>{const b=e.target.closest('.rb');if(!b)return;if(b.id==='railOpen'){toggleSide();return}const mi=+b.dataset.m;$('#fly').toggleAttribute('data-instant',e.detail===0);FLY===mi?closeFly(true):openFly(mi)});
 $('#fly').addEventListener('click',e=>{const b=e.target.closest('.les');if(b){closeFly();go(+b.dataset.i,0);return}const a=e.target.closest('[data-full]');if(a){const mi=+a.dataset.full;openMods.add(mi);toggleSide();buildSide()}});
 $('#fly').addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();e.stopPropagation();const it=[...$('#fly').querySelectorAll('.les')],k=it.indexOf(document.activeElement);it[(k+(e.key==='ArrowDown'?1:-1)+it.length)%it.length].focus()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&FLY>=0){e.stopPropagation();closeFly(true)}},true);
@@ -43,7 +43,7 @@ function buildRail(mods,cnt,li0){
  r.innerHTML=`<button type="button" class="rb top" id="railOpen" data-tip="${esc(U_('sideShow'))} ( [ )" aria-label="${esc(U_('sideShow'))}" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 7 5 5-5 5M13 7l5 5-5 5"/></svg></button><hr>`+
   mods.map((m,mi)=>{const[d,t]=cnt(mi),tip=`0${mi+1}. ${m} · ${d}/${t}`;return`<button type="button" class="rb${mi===curMod?' cur':''}${mi===FLY?' open':''}" data-m="${mi}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" aria-haspopup="true" aria-expanded="${mi===FLY}">${FOLD(FOLDC[mi%6])}<small>0${mi+1}</small>${d===t?'<i class="ok" aria-hidden="true">✓</i>':d?`<i aria-hidden="true">${d}/${t}</i>`:''}</button>`}).join('')+
   `<hr><div class="ring" data-tip="${esc(U_('railProg').replace('{d}',DONE.size).replace('{t}',L.length))}" tabindex="0" role="img" aria-label="${esc(U_('railProg').replace('{d}',DONE.size).replace('{t}',L.length))}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--green3)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(pd*R).toFixed(1)} ${R.toFixed(1)}" transform="rotate(-90 18 18)"/></svg><b>${DONE.size}/${L.length}</b></div>`;
- if(FLY>=0)openFly(FLY,false);
+ if(FLY>=0){$('#fly').setAttribute('data-instant','');openFly(FLY,false)}
  sideLabels();
 }
 function openFly(mi,focus=true){
@@ -112,7 +112,9 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(hv==='quiz'||hv.sta
  ['#prev','#prev2'].forEach(q=>$(q).disabled=li===0&&si===0);['#next','#next2'].forEach(q=>$(q).disabled=end);
  $('#nextL').textContent=nl;$('#nextL2').textContent=nl;
  document.title=`${les.title} · Kubernetes Visual`;applyUI();
- paint(st.s(),fresh);
+ // folheando: passo pedido < 350 ms depois do anterior → desenha pronto, sem entrada nem câmera
+ const tNow=performance.now(),quick=tNow-(window._lastPaint||-1e9)<350;window._lastPaint=tNow;
+ paint(st.s(),fresh,quick);
  if(window.K8STERM){const o=LANG;LANG='en';let se;try{se=st.s()}finally{LANG=o}K8STERM.step({lesson:les.id,step:si,title:st.h,cmd:st.cmd,sc:se,lang:LANG,hostOf})}}
 function step(d){const[li,si]=PEND||cur;let a=li,b=si+d;if(b>=L[a].steps.length){if(a<L.length-1){a++;b=0}else return}if(b<0){if(a>0){a--;b=L[a].steps.length-1}else return}go(a,b)}
 const drawer=o=>{side.classList.toggle('open',o);$('#scrim').classList.toggle('open',o)};
@@ -135,7 +137,7 @@ function setLang(l){if(l===LANG)return;try{localStorage.setItem('k8s-lang',l)}ca
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(v==='learn'){location.hash=window._lastLesson||`${L[0].id}-1`}else location.hash=v});
 $('#cert').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){location.hash=`${L[+g.dataset.go].id}-1`}});
 $('#cert').addEventListener('change',e=>{const c=e.target.closest('[data-c]');if(!c)return;c.checked?CHK.add(c.dataset.c):CHK.delete(c.dataset.c);try{localStorage.setItem('k8s-chk',JSON.stringify([...CHK]))}catch(err){}setView(VIEW)});
-$('#langB').addEventListener('click',e=>{e.stopPropagation();$('#langM').hidden=!$('#langM').hidden});
+$('#langB').addEventListener('click',e=>{e.stopPropagation();const m=$('#langM');m.toggleAttribute('data-instant',e.detail===0);m.hidden=!m.hidden});
 $('#langM').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setLang(b.dataset.l);$('#langM').hidden=true}});
 document.addEventListener('click',()=>{$('#langM').hidden=true});
 const q=$('#q'),sres=$('#sres');
@@ -153,7 +155,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>syncT
 const syncTheme=()=>{$('#themeI').setAttribute('d',isDark()?SUN:MOON);$('#theme').dataset.ta=isDark()?'themeLight':'themeDark';applyUI()};
 try{const t=localStorage.getItem('k8s-theme');if(t)document.documentElement.dataset.k8s=t}catch(e){}
 $('#theme').addEventListener('click',()=>{const t=isDark()?'light':'dark';document.documentElement.dataset.k8s=t;try{localStorage.setItem('k8s-theme',t)}catch(e){}syncTheme()});
-window.K8STERM&&K8STERM.init({hi:ids=>{ids.forEach(id=>{const g=live.get(id);if(!g)return;g.classList.remove('thi');void g.getBBox;requestAnimationFrame(()=>g.classList.add('thi'));clearTimeout(g._thi);g._thi=setTimeout(()=>g.classList.remove('thi'),3300)})}});
+window.K8STERM&&K8STERM.init({hi:ids=>{ids.forEach(id=>{const g=live.get(id);if(!g)return;g.querySelectorAll(':scope>.thg').forEach(x=>x.remove());const c=document.createElementNS('http://www.w3.org/2000/svg','g');c.setAttribute('class','thg');c.setAttribute('aria-hidden','true');c.innerHTML=g.innerHTML;g.prepend(c);g.classList.add('thi');clearTimeout(g._thi);g._thi=setTimeout(()=>{c.remove();g.classList.remove('thi')},3300)})}});
 window.__dbg={L:()=>L,S,tl};window.__audit=()=>{if(!lastScene)return[];const{sc,by}=lastScene,out=[],bl=sc.e.filter(e=>e.t==='block');
  const hex=e=>{const[x,y]=P(e.x,e.y),a=e.s*UX,b=e.s*UY,Y=y-(e.z||0),H=e.h;return[[x,Y-b-H],[x+a,Y-H],[x+a,Y],[x,Y+b],[x-a,Y],[x-a,Y-H]]};
  const inside=(p,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const[xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi))c=!c}return c};
@@ -181,3 +183,9 @@ document.addEventListener('fullscreenchange',()=>{const d=$('#dia'),side=$('#fss
  else{FSMOVE.forEach(q=>{const el=$(q);if(el&&el._fsmk){el._fsmk.replaceWith(el);el._fsmk=null}});d.classList.remove('fsno')}fitSoon()});
 $('#fsTog').addEventListener('click',()=>{$('#dia').classList.toggle('fsno');fsLabel()});
 document.addEventListener('keydown',e=>{if((e.key==='t'||e.key==='T')&&document.fullscreenElement===$('#dia')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();$('#fsTog').click()}});
+
+// Dicas do trilho: depois que a primeira aparece (350 ms), as próximas aparecem na hora enquanto o mouse
+// percorre o trilho; saindo dele por 300 ms, volta a esperar.
+(()=>{const r=$('#rail');if(!r)return;let wt=0,ct=0;
+ r.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||!e.target.closest('[data-tip]'))return;clearTimeout(ct);if(!r.classList.contains('warm')){clearTimeout(wt);wt=setTimeout(()=>r.classList.add('warm'),350)}});
+ r.addEventListener('pointerleave',()=>{clearTimeout(wt);clearTimeout(ct);ct=setTimeout(()=>r.classList.remove('warm'),300)})})();
