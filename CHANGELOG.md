@@ -16,6 +16,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 - **Mock-exam result**: the per-domain bars grow one after another when the result appears.
 - **Reduced motion**: also covers the highlight (steady glow instead of blinking), menus, buttons, the author icon, folder arrows and the result bars.
 - Removed a progress-bar `width` transition that never ran, because the bar is redrawn each time.
+- **Curriculum links (KCNA/KCSA)**: they now point to the PDF file itself (`raw.githubusercontent.com`, same commit `f5ab45e`) instead of GitHub's viewer page, which answered `503` to the link check in CI.
 
 ### Added
 - **Text in full screen**: the full-screen diagram now shows the step text on the side (below it on portrait screens), with Back/Next working. “Hide the text” (or the T key) leaves only the diagram, and “Show the text” brings it back. The “On the exam” box and the terminal (in lessons that have one) come along below the text, so you can switch exam tabs and run commands without leaving full screen.

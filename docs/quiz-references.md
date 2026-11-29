@@ -5,7 +5,7 @@ O job `links` do CI verifica cada endereço.
 
 ## KCNA
 
-- Currículo: <https://github.com/cncf/curriculum/blob/f5ab45e/KCNA_Curriculum.pdf>
+- Currículo: <https://raw.githubusercontent.com/cncf/curriculum/f5ab45e/KCNA_Curriculum.pdf>
 - kcna-01: <https://kubernetes.io/docs/concepts/overview/components/>
 - kcna-02: <https://kubernetes.io/docs/concepts/workloads/pods/>
 - kcna-03: <https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/>
@@ -39,7 +39,7 @@ O job `links` do CI verifica cada endereço.
 
 ## KCSA
 
-- Currículo: <https://github.com/cncf/curriculum/blob/f5ab45e/KCSA%20Curriculum.pdf>
+- Currículo: <https://raw.githubusercontent.com/cncf/curriculum/f5ab45e/KCSA%20Curriculum.pdf>
 - kcsa-01: <https://kubernetes.io/docs/concepts/security/cloud-native-security/>
 - kcsa-02: <https://kubernetes.io/docs/concepts/containers/runtime-class/>
 - kcsa-03: <https://kubernetes.io/docs/concepts/containers/images/>

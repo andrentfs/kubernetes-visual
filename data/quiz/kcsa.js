@@ -6,7 +6,7 @@
 window.K8SQUIZ = window.K8SQUIZ || {};
 window.K8SQUIZ.kcsa = {
   id: 'kcsa', name: 'KCSA', minutes: 45,
-  source: 'https://github.com/cncf/curriculum/blob/f5ab45e/KCSA%20Curriculum.pdf',
+  source: 'https://raw.githubusercontent.com/cncf/curriculum/f5ab45e/KCSA%20Curriculum.pdf',
   domains: [
     { id: 'over', w: 14, pt: 'Overview of Cloud Native Security', en: 'Overview of Cloud Native Security' },
     { id: 'comp', w: 22, pt: 'Kubernetes Cluster Component Security', en: 'Kubernetes Cluster Component Security' },

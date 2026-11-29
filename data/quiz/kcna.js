@@ -6,7 +6,7 @@
 window.K8SQUIZ = window.K8SQUIZ || {};
 window.K8SQUIZ.kcna = {
   id: 'kcna', name: 'KCNA', minutes: 45,
-  source: 'https://github.com/cncf/curriculum/blob/f5ab45e/KCNA_Curriculum.pdf',
+  source: 'https://raw.githubusercontent.com/cncf/curriculum/f5ab45e/KCNA_Curriculum.pdf',
   domains: [
     { id: 'fund', w: 44, pt: 'Kubernetes Fundamentals', en: 'Kubernetes Fundamentals' },
     { id: 'orch', w: 28, pt: 'Container Orchestration', en: 'Container Orchestration' },
