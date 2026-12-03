@@ -140,7 +140,7 @@ test('todas as lições, PT e EN: caixa “Na prova” só onde há dicas e as 3
   for (const lang of ['pt', 'en']) {
     const errors = await open(page, 'intro-1', lang);
     const lessons = await page.evaluate(() => L.map(l => ({ id: l.id, tips: { cka: !!l.exam, ckad: !!l.examD, cks: !!l.examS } })));
-    expect(lessons).toHaveLength(29); // 27 do curso + 2 extras (Istio, Cilium)
+    expect(lessons).toHaveLength(30); // 27 do curso + 3 extras (Istio, Cilium, GitOps)
     for (const { id, tips } of lessons) {
       await page.evaluate(h => { location.hash = h; }, `${id}-1`);
       await expect(page.locator('#title')).not.toBeEmpty();
@@ -258,11 +258,11 @@ for (const [lang, tag] of [['pt', 'fora da prova'], ['en', 'not on the exams']])
   test(`extras (${lang}): pasta 07 com selo, progresso do curso continua em 27`, async ({ page }) => {
     const errors = await open(page, 'istio-1', lang);
     const n = await page.evaluate(() => ({ all: L.length, core: CORE().length, extra: L.filter(l => l.x).map(l => l.id) }));
-    expect(n).toEqual({ all: 29, core: 27, extra: ['istio', 'cilium'] });
+    expect(n).toEqual({ all: 30, core: 27, extra: ['istio', 'cilium', 'gitops'] });
     await expect(page.locator('#side .th span')).toContainText('27');
     await expect(page.locator('#side details[data-m="6"] summary .xtag')).toHaveText(tag);
     await expect(page.locator('#side .progc .ph span')).toHaveText(/\/ 27$/);
-    await expect(page.locator('#prog')).toHaveText(lang === 'pt' ? 'Extra 1 de 2' : 'Extra 1 of 2');
+    await expect(page.locator('#prog')).toHaveText(lang === 'pt' ? 'Extra 1 de 3' : 'Extra 1 of 3');
     await page.evaluate(() => { location.hash = 'istio-4'; });
     await expect(page.locator('#leg')).toContainText(lang === 'pt' ? 'tráfego criptografado' : 'encrypted traffic');
     expect(errors).toEqual([]);

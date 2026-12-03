@@ -24,3 +24,17 @@ Versões documentadas na data da consulta: **Istio 1.32.1** e **Cilium 1.20.5**.
 | ztunnel no Cilium (**beta**): `encryption.type=ztunnel`; label de namespace `io.cilium/mtls-enabled=true`; mTLS entre pods inscritos, inclusive no mesmo node; só TCP; tráfego entre inscrito e não inscrito não é criptografado | https://docs.cilium.io/en/stable/security/network/encryption-ztunnel/ |
 | A antiga "Mutual Authentication" do Cilium foi descontinuada (deprecated) na 1.20; o caminho de mTLS é o ztunnel | https://infoq.com/news/2026/10/cilium-120-kubernetes-networking (notas da 1.20) e https://docs.cilium.io/en/latest/network/servicemesh/mutual-authentication/mutual-authentication |
 | Gateway API: `gatewayClassName: cilium`; precisa de `kubeProxyReplacement=true` e `gatewayAPI.enabled=true`; o tráfego passa por um Envoy por node | https://docs.cilium.io/en/stable/network/servicemesh/gateway-api/gateway-api/ |
+
+## GitOps, Flux e Argo CD
+
+Consultado em **03/12/2026**. Versões na data: **Flux v2.10** (documentação) e **Argo CD 3.x** (documentação "stable").
+
+| Fato usado na lição | Fonte oficial |
+|---|---|
+| Os 4 princípios do GitOps: declarativo; versionado e imutável; puxado automaticamente; reconciliado continuamente | https://opengitops.dev/ |
+| Controllers do Flux: source (Git, OCI, Helm, buckets), kustomize (aplica Kustomizations), helm (HelmRelease), notification (alertas e receivers), image automation | https://fluxcd.io/flux/components/ |
+| `flux bootstrap github --owner --repository --branch --path --personal`; `GitRepository` (`source.toolkit.fluxcd.io/v1`, `interval`, `url`, `ref.branch`); `Kustomization` (`kustomize.toolkit.fluxcd.io/v1`, `interval`, `path`, `prune`, `sourceRef`); mudanças no Git chegam ao cluster, manifest apagado sai do cluster, `kubectl edit` é desfeito | https://fluxcd.io/flux/get-started/ |
+| `spec.interval` = de quanto em quanto tempo reconcilia; `spec.prune` = coleta de lixo; a cada intervalo um dry-run server-side detecta e corrige drift | https://fluxcd.io/flux/components/kustomize/kustomizations/ |
+| Application (CRD), estado alvo (Git) x estado vivo, sync status, health, refresh, sync | https://argo-cd.readthedocs.io/en/stable/core_concepts/ |
+| `syncPolicy.automated` com `prune` e `selfHeal`, os dois **desligados por padrão**; refresh a cada 120 s + até 60 s de jitter (`timeout.reconciliation`) | https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/ |
+| App of apps: uma Application que só contém outras Applications (aponta para um diretório com os manifests das filhas); o projeto recomenda ApplicationSet para fazer o bootstrap de clusters | https://argo-cd.readthedocs.io/en/stable/operator-manual/cluster-bootstrapping/ |

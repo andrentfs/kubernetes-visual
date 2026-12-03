@@ -458,7 +458,29 @@ return[
 {k:'solucao',cmd:'cilium upgrade --set gatewayAPI.enabled=true',s:()=>({e:[...nodes(),users(9),blk('gw',...at(16.9,-18),'yellow','Gateway',{ic:'globe',b:['cilium']}),...AP(),...AG('Envoy')],f:[['u','gw',3],['gw','a1',2],['gw','a2',2]]})},
 {k:'tradeoff',s:()=>({e:[...nodes(),SV('eBPF'),...AP(),...AG(),...ZT()],f:[...SVF,['z0','z1',2,'tls']]})},
 {k:'resumo',s:()=>({e:[...nodes(),users(9),blk('gw',...at(16.9,-18),'yellow','Gateway',{ic:'globe',b:['cilium']}),...AP(),...AG('eBPF'),POL()],l:[['pol','a1','d']],f:[['u','gw',3],['gw','a1',2,'tls'],['gw','a2',2,'tls']]})}
+]})()},
+gitops:{min:16,lvl:'adv',mod:6,extra:true,steps:(()=>{
+const G=b=>blk('git',...at(28,-20),'orange','Git',{s:2.3,h:34,ic:'log',b:b?[b]:null});
+const AP=(o={})=>[pod('a1',1,0,o.st1||'ok','api',{b:o.b1}),pod('a2',2,0,o.st2||'ok','api',{b:o.b2})];
+const AG=b=>pod('ag',0,1,'v2',tl('gitopsAgent'),{ic:'loop',b:b?[b]:null});
+const FX=(hi)=>[pod('fs',0,0,'v2','source',{ic:'link',b:hi==='s'?['GitRepository']:null}),pod('fk',0,1,'v2','kustomize',{ic:'loop',b:hi==='k'?['Kustomization']:null}),pod('fh',0,3,'v2','helm',{ic:'box'}),pod('fn',0,4,'v2','notification',{ic:'log'})];
+const AR=(b)=>[pod('ar',0,0,'v2','repo-server',{ic:'link'}),pod('ac',0,1,'v2','controller',{ic:'loop',b:b?[b]:null}),pod('as',0,3,'v2','argocd-server',{ic:'web'})];
+const APPS=()=>[blk('apps',...at(16.9,-18),'violet','Application: apps',{s:2.2,h:30,ic:'loop',b:['app of apps']}),blk('c1',...at(4,-13),'violet','loja-web',{s:2,h:26,ic:'loop'}),blk('c2',...at(30,-12),'violet','loja-api',{s:2,h:26,ic:'loop'})];
+return[
+{k:'contexto',s:()=>({e:[...nodes(),kub('apply'),...AP({b1:[tl('manualEdit'),'bad']})],f:[['kc','a1',2],['kc','a2',2]]})},
+{k:'conceito',s:()=>({e:[...nodes(),G('main'),...AP()],l:[['git','a2','d']]})},
+{k:'conceito',s:()=>({e:[...nodes(),G('main'),AG(),...AP()],f:[['ag','git',2]],l:[['ag','a1','d'],['ag','a2','d']]})},
+{k:'conceito',s:()=>({e:[...nodes(),G('main'),kub('edit'),AG(tl('reverted')),...AP({st1:'new',b1:[tl('reverted'),'ok']})],f:[['kc','a1',2,'bad'],['ag','a1',2,'hc'],['ag','git',2]]})},
+{k:'solucao',cmd:'flux bootstrap github --owner=$GITHUB_USER --repository=fleet-infra --branch=main --path=./clusters/my-cluster --personal',s:()=>({e:[...nodes(),G('fleet-infra'),...FX(),...AP()],f:[['fs','git',2]]})},
+{k:'conceito',cmd:'flux create source git podinfo --url=https://github.com/stefanprodan/podinfo --branch=master --interval=1m --export',s:()=>({e:[...nodes(),G('podinfo'),...FX('s'),...AP()],f:[['fs','git',2]]})},
+{k:'conceito',cmd:'flux create kustomization podinfo --source=podinfo --path="./kustomize" --prune=true --interval=30m --export',s:()=>({e:[...nodes(),G('podinfo'),...FX('k'),...AP()],f:[['fs','git',2]],l:[['fk','a1','d'],['fk','a2','d']]})},
+{k:'solucao',cmd:'flux get kustomizations',s:()=>({e:[...nodes(),G('commit v2'),...FX(),...AP({st1:'v2',st2:'v2',b1:['v2','ok'],b2:['v2','ok']})],f:[['fs','git',2],['fk','a1',2,'hc'],['fk','a2',2,'hc']]})},
+{k:'conceito',s:()=>({e:[...nodes(),G('main'),...AR('Synced'),...AP({b1:['Healthy','ok'],b2:['Healthy','ok']})],f:[['ar','git',2]],l:[['ac','a1','d'],['ac','a2','d']]})},
+{k:'solucao',s:()=>({e:[...nodes(),G('main'),kub('edit'),...AR('selfHeal'),...AP({st1:'new',b1:[tl('reverted'),'ok']})],f:[['kc','a1',2,'bad'],['ac','a1',2,'hc'],['ar','git',2]]})},
+{k:'conceito',s:()=>({e:[...nodes(),G('apps/'),...AR(),...APPS(),...AP()],f:[['ar','git',2]],l:[['apps','c1','d'],['apps','c2','d'],['c2','a2','d']]})},
+{k:'tradeoff',s:()=>({e:[...nodes(),G('main'),...FX(),...AP()],f:[['fs','git',2]],l:[['fk','a1','d'],['fk','a2','d']]})},
+{k:'resumo',s:()=>({e:[...nodes(),G('main'),AG('Synced'),...AP({b1:['Healthy','ok'],b2:['Healthy','ok']})],f:[['ag','git',2],['ag','a1',2,'hc'],['ag','a2',2,'hc']]})}
 ]})()}
 
 };};
-window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','tudo','hardening','sistema','isolamento','supply','runtime','istio','cilium'];
+window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','tudo','hardening','sistema','isolamento','supply','runtime','istio','cilium','gitops'];

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitOps: Flux and Argo CD — Kubernetes Visual</title>
+<meta name="description" content="Git becomes the source of truth: an agent inside the cluster pulls what’s in the repository and keeps the cluster matching it. Lesson from the visual, interactive Kubernetes course.">
+<meta name="author" content="André Luiz">
+<link rel="canonical" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/gitops/">
+<link rel="icon" href="https://andrentfs.github.io/kubernetes-visual/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/gitops/">
+<link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/gitops/">
+<link rel="alternate" hreflang="x-default" href="https://andrentfs.github.io/kubernetes-visual/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kubernetes Visual">
+<meta property="og:title" content="GitOps: Flux and Argo CD">
+<meta property="og:description" content="Git becomes the source of truth: an agent inside the cluster pulls what’s in the repository and keeps the cluster matching it.">
+<meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/en/lesson/gitops/">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="GitOps: Flux and Argo CD">
+<meta name="twitter:description" content="Git becomes the source of truth: an agent inside the cluster pulls what’s in the repository and keeps the cluster matching it.">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"GitOps: Flux and Argo CD","description":"Git becomes the source of truth: an agent inside the cluster pulls what’s in the repository and keeps the cluster matching it.","url":"https://andrentfs.github.io/kubernetes-visual/en/lesson/gitops/","inLanguage":"en","isAccessibleForFree":true,"timeRequired":"PT16M","educationalLevel":"Advanced","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<style>
+body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
+a{color:#1d4ed8}.bc{font-size:.85rem;color:#6b6259}.bc a{color:inherit}
+h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
+.chips span{display:inline-block;border:1.5px solid #211e1b;border-radius:99px;padding:.05rem .6rem;margin:0 .3rem .3rem 0;font-size:.8rem;background:#fffaf3}
+.cta{display:inline-block;margin:1rem 0;padding:.7rem 1.1rem;background:#cfe7b9;color:#211e1b;border:2px solid #211e1b;border-radius:10px;box-shadow:3px 3px 0 #211e1b;text-decoration:none;font-weight:700}
+.st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
+.st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
+.nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
+nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
+</style>
+</head>
+<body>
+<main>
+<p class="bc"><a href="../../../?lang=en">Kubernetes Visual</a> / Extras · <a href="../../../licao/gitops/" hreflang="pt-BR">Versão em português</a></p>
+<h1>GitOps: Flux and Argo CD</h1>
+<p class="lede">Git becomes the source of truth: an agent inside the cluster pulls what’s in the repository and keeps the cluster matching it.</p>
+<p class="chips"><span>16 min</span><span>Advanced</span><span>13 steps</span></p>
+<a class="cta" href="../../../?lang=en#gitops-1">▶ Open the interactive lesson</a>
+<p><small>This is the text version. The interactive lesson has the animated diagram for each step.</small></p>
+<h2>You will learn</h2>
+<ul><li>See the problem with manual deploys</li><li>Know the 4 GitOps principles</li><li>Understand pull instead of push</li><li>Watch drift get corrected</li><li>Install Flux with bootstrap</li><li>Use GitRepository and Kustomization</li><li>Understand the Argo CD Application</li><li>Turn on automated sync with prune and selfHeal</li><li>Build an app of apps</li><li>Choose between Flux and Argo CD</li></ul>
+<h2>Step by step</h2>
+<section class="st"><h3><span>Step 1 · Context</span>kubectl apply from a laptop</h3>
+<p>Today the store is deployed like this: someone runs kubectl apply from their own laptop, with admin access to the cluster.</p>
+<p>It works until someone changes something directly in the cluster with kubectl edit and doesn’t tell anyone. Nobody knows which version is right anymore, and the next deploy may wipe out the fix or bring the problem back.</p>
+<p class="nt warn"><b>Watch out:</b> If the right state only exists inside the cluster, there’s no history, no review and no safe way to roll back.</p></section>
+<section class="st"><h3><span>Step 2 · Concept</span>GitOps: Git as the source of truth</h3>
+<p>With GitOps, everything that should run in the cluster is written down in a Git repository. Changing the cluster becomes opening a pull request, reviewing it and merging.</p>
+<p>The OpenGitOps project sums it up in four principles.</p>
+
+<table><thead><tr><th>#</th><th>Principle</th></tr></thead><tbody><tr><td>1</td><td>Declarative: you describe the desired state (YAML), not the commands.</td></tr><tr><td>2</td><td>Versioned and immutable: the desired state is stored with its full history, as in Git.</td></tr><tr><td>3</td><td>Pulled automatically: an agent fetches the desired state from the source on its own.</td></tr><tr><td>4</td><td>Continuously reconciled: the agent keeps comparing the cluster with the desired state and fixes it.</td></tr></tbody></table></section>
+<section class="st"><h3><span>Step 3 · Concept</span>Pull, not push</h3>
+<p>Changes are applied by an agent running inside the cluster. It goes to Git every so often, sees what changed and applies it.</p>
+<p>The CI pipeline no longer needs the cluster’s admin credentials: it publishes the image and updates Git, and the cluster fetches the rest.</p>
+<p class="nt key"><b>Key idea:</b> With push, CI gets into the cluster. With pull, the cluster fetches from Git.</p></section>
+<section class="st"><h3><span>Step 4 · Concept</span>Reconciliation: the cluster goes back to matching Git</h3>
+<p>Someone changes a Deployment by hand with kubectl edit. Now the cluster differs from Git: that’s called drift.</p>
+<p>At the next reconciliation, the agent compares the two and reverts the change. To change something for real, the change has to go to Git.</p>
+<p class="nt warn"><b>Watch out:</b> An emergency fix made directly in the cluster disappears at the next reconciliation. Make the fix in Git, or pause reconciliation for that app first.</p></section>
+<section class="st"><h3><span>Step 5 · Solution</span>Flux: installing with bootstrap</h3>
+<p>Flux is a set of controllers in the flux-system namespace: source (fetches from Git, OCI and Helm repositories), kustomize (applies the manifests), helm (applies HelmReleases) and notification (alerts and webhooks).</p>
+<p>flux bootstrap github installs Flux in the cluster and writes its configuration to the repository itself (here, fleet-infra). From then on, even Flux is managed through Git.</p>
+
+<pre><code>flux bootstrap github --owner=$GITHUB_USER --repository=fleet-infra --branch=main --path=./clusters/my-cluster --personal</code></pre></section>
+<section class="st"><h3><span>Step 6 · Concept</span>GitRepository: where the state comes from</h3>
+<p>A GitRepository tells the source-controller which repository to watch, which branch and how often (interval: 1m).</p>
+<p>On each interval, it downloads the latest version and keeps it ready for the other controllers.</p>
+<p class="nt key"><b>Key idea:</b> apiVersion: source.toolkit.fluxcd.io/v1, kind: GitRepository, spec: url, ref.branch, interval.</p>
+<pre><code>flux create source git podinfo --url=https://github.com/stefanprodan/podinfo --branch=master --interval=1m --export</code></pre></section>
+<section class="st"><h3><span>Step 7 · Concept</span>Kustomization: what to apply and how</h3>
+<p>A Flux Kustomization says which folder of the repository to apply (path), from which source (sourceRef) and how often to reconcile (interval).</p>
+<p>With prune: true, whatever leaves Git leaves the cluster. And on every interval, Flux detects and corrects drift.</p>
+<p class="nt warn"><b>Watch out:</b> kind: Kustomization (kustomize.toolkit.fluxcd.io/v1) is a Flux object; kustomization.yaml is a Kustomize file. Similar names, different jobs.</p>
+<pre><code>flux create kustomization podinfo --source=podinfo --path=&quot;./kustomize&quot; --prune=true --interval=30m --export</code></pre></section>
+<section class="st"><h3><span>Step 8 · Solution</span>A commit becomes a deploy</h3>
+<p>You merge a commit that changes the image to v2. The source-controller downloads the new version, and the kustomize-controller applies it.</p>
+<p>To follow along, flux get kustomizations shows the applied revision and whether the last reconciliation succeeded.</p>
+
+<pre><code>flux get kustomizations</code></pre></section>
+<section class="st"><h3><span>Step 9 · Concept</span>Argo CD: the Application</h3>
+<p>In Argo CD, each app is an Application: an object that points to a repository (repoURL), a folder (path) and a version (targetRevision), and says where to apply it (destination).</p>
+<p>Argo CD compares the target state, in Git, with the live state, in the cluster. It shows whether they match (Synced) or not (OutOfSync) and whether the app is healthy (Healthy), in a web UI.</p>
+</section>
+<section class="st"><h3><span>Step 10 · Solution</span>Automated sync, prune and selfHeal</h3>
+<p>By default, Argo CD only shows the difference, and you sync when you want. With syncPolicy.automated, it applies whatever changed in Git on its own. It checks Git every 2 to 3 minutes.</p>
+<p>Two options are off by default: prune, which deletes from the cluster what left Git, and selfHeal, which reverts changes made directly in the cluster.</p>
+<p class="nt key"><b>Key idea:</b> syncPolicy: automated: prune: true, selfHeal: true.</p>
+<p class="nt warn"><b>Watch out:</b> Without selfHeal, a kubectl edit stays in the cluster until the next sync. Without prune, what you deleted from Git keeps running.</p></section>
+<section class="st"><h3><span>Step 11 · Concept</span>App of apps: an Application that creates Applications</h3>
+<p>With many apps, creating each Application by hand becomes a chore. In the app of apps pattern, a “parent” Application points to a Git folder that only contains other Applications.</p>
+<p>To add an app to the cluster, you put its Application YAML in that folder and merge. The parent creates the child, and the child creates the app’s resources.</p>
+<p class="nt good"><b>Good to know:</b> To generate many Applications from a template (for example, one per cluster), Argo CD also has ApplicationSet, which the docs recommend for bootstrapping new clusters.</p></section>
+<section class="st"><h3><span>Step 12 · Trade-off</span>Trade-off: Flux or Argo CD?</h3>
+<p>Both follow the same principles and solve the same problem. What changes is how you work day to day.</p>
+<p class="nt key"><b>Key idea:</b> Want everything through Git and the terminal? Flux fits. Want a UI where the team can see and sync apps? Argo CD fits.</p>
+<table><thead><tr><th></th><th>How it works</th></tr></thead><tbody><tr><td>Flux</td><td>Controllers and CRDs (GitRepository, Kustomization, HelmRelease). Driven through Git and the CLI; bootstrap puts Flux itself in Git.</td></tr><tr><td>Argo CD</td><td>The Application is the unit, with a web UI showing Synced/OutOfSync and the resource tree. Automated sync is optional; app of apps or ApplicationSet to scale.</td></tr></tbody></table></section>
+<section class="st"><h3><span>Step 13 · Summary</span>Summary</h3>
+<p>GitOps: the desired state lives in Git, and an agent inside the cluster pulls and reconciles it nonstop. A change made by hand becomes drift and gets reverted.</p>
+<p>Flux does it with GitRepository and Kustomization, with prune and drift correction on every interval. Argo CD does it with Applications and automated sync (prune and selfHeal), and scales with app of apps.</p>
+</section>
+<a class="cta" href="../../../?lang=en#gitops-1">▶ Open the interactive lesson</a>
+<nav class="pn"><a href="../../../en/lesson/cilium/" rel="prev">Previous lesson: Cilium: networking with eBPF</a></nav>
+</main>
+</body>
+</html>

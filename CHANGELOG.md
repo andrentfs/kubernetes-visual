@@ -4,6 +4,10 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added — Extras: GitOps with Flux and Argo CD
+- New lesson **GitOps: Flux and Argo CD** (13 steps, PT/EN) in the 07. Extras folder, suggested in the LinkedIn comments: the problem with manual deploys, the four OpenGitOps principles, pull instead of push, drift being reverted; then **Flux** (bootstrap, GitRepository, Kustomization with prune, a commit becoming a deploy) and **Argo CD** (Application, Synced/Healthy, automated sync with prune and selfHeal, which are off by default, and the **app of apps** pattern, with ApplicationSet as the docs’ recommendation for new clusters), closing with Flux vs Argo CD.
+- Sources checked on 3 Dec 2026 (opengitops.dev, Flux v2.10 and Argo CD stable docs) in [`docs/extras-references.md`](docs/extras-references.md).
+
 ### Added — “07. Extras” folder: Istio and Cilium
 - New folder **07. Extras** in the course menu, marked **“not on the exams”**, with two lessons of 10 steps each (PT/EN), suggested in the LinkedIn comments:
   - **Istio: service mesh and mTLS**: plain traffic inside the cluster, what istiod does, sidecar mode, PERMISSIVE vs STRICT (`PeerAuthentication`), ambient mode with ztunnel and HBONE, waypoints for layer 7, coming in through a Gateway API `Gateway` (`gatewayClassName: istio`), and sidecar vs ambient.
