@@ -329,4 +329,28 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/runtime/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/runtime/"/>
   </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/licao/istio/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/istio/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/istio/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/lesson/istio/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/istio/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/istio/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/licao/cilium/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/cilium/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/cilium/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/lesson/cilium/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/cilium/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/cilium/"/>
+  </url>
 </urlset>

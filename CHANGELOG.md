@@ -4,6 +4,16 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added — “07. Extras” folder: Istio and Cilium
+- New folder **07. Extras** in the course menu, marked **“not on the exams”**, with two lessons of 10 steps each (PT/EN), suggested in the LinkedIn comments:
+  - **Istio: service mesh and mTLS**: plain traffic inside the cluster, what istiod does, sidecar mode, PERMISSIVE vs STRICT (`PeerAuthentication`), ambient mode with ztunnel and HBONE, waypoints for layer 7, coming in through a Gateway API `Gateway` (`gatewayClassName: istio`), and sidecar vs ambient.
+  - **Cilium: networking with eBPF**: kube-proxy and iptables, the eBPF agent, `kubeProxyReplacement`, identity-based policies, layer 7 rules, WireGuard between nodes (node keys, not workload identity), mTLS with ztunnel (beta; the old Mutual Authentication is deprecated) and the Gateway (`gatewayClassName: cilium`), plus Cilium vs Istio.
+- **Encrypted traffic** in the diagrams: a new blue packet with a padlock (`tls` flow kind), with its own legend entry.
+- Facts checked against the official Istio (1.32.1) and Cilium (1.20.5) docs on 3 Dec 2026: [`docs/extras-references.md`](docs/extras-references.md).
+
+### Changed
+- **Course progress still counts the 27 exam lessons**: extras have their own counter in the folder, the header shows “Extra 1 of 2”, and the progress ring, the “27 lessons” count and the progress card ignore them.
+
 ### Changed — live traffic in the diagrams
 - **New traffic engine** (`js/renderer.js`), modelled on the behaviour of designed-to-scale.vercel.app (our own code): each dot moves at a **constant speed in px/s**, whatever the arrow's length. Before, the duration was fixed, so dots on short arrows crawled and dots on long ones raced, up to 4× apart. Dots are born continuously and **stop before the arrowhead**.
 - **Arrival**: a green ring grows and fades where the request arrives (0.45 s). Error flows end in a red burst with an X (0.65 s).

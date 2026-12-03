@@ -415,7 +415,50 @@ return[
 {k:'solucao',cmd:'grep audit /etc/kubernetes/manifests/kube-apiserver.yaml',s:()=>({e:[...N(),API(['--audit-log-path','ok']),AUD(['+ JSON','ok'])],f:[['apis','aud',2]]})},
 {k:'problema',cmd:'grep \'"resource":"secrets"\' /var/log/kubernetes/audit/audit.log | grep \'"verb":"delete"\'',s:()=>({e:[...N(),API(),AUD(['user: ci-bot','bad'])],f:[['apis','aud',1]]})},
 {k:'resumo',s:()=>({e:[...N({a1:'new',fb:['✓','ok']}),API(),AUD(['✓','ok'])],f:[['apis','aud',1],['a1','fa',1,'hc']]})}
+]})()},
+
+/* ---------- Módulo 07: Extras (fora das provas). Fontes: docs/extras-references.md ---------- */
+istio:{min:14,lvl:'adv',mod:6,extra:true,steps:(()=>{
+const AP=(st={})=>[pod('w0',0,0,'web','web',{ic:'web',b:st.w}),pod('a1',1,0,'ok','api',{b:st.a1}),pod('a2',2,3,'ok','api',{b:st.a2})];
+const X=b=>pod('x',0,5,'other',tl('attacker'),{ic:'user',b:b?[b,'bad']:null});
+const SC=()=>[pod('s0',0,1,'v2','envoy',{ic:'shield'}),pod('s1',1,1,'v2','envoy',{ic:'shield'}),pod('s2',2,4,'v2','envoy',{ic:'shield'})];
+const ZT=b=>[0,1,2].map(i=>pod('z'+i,i,5,'v2','ztunnel',{ic:'shield',b:i===0&&b?[b]:null}));
+const IOD=b=>blk('iod',...at(30,-12),'violet','istiod',{s:2.2,h:32,ic:'lock',b:b?[b]:null});
+const SCF=k=>[['s0','s1',2,'tls'],['s0','s2',2,'tls']];
+const ZTF=[['w0','z0',1],['z0','z1',2,'tls'],['z1','a1',1],['z0','z2',2,'tls'],['z2','a2',1]];
+const GW=b=>blk('gw',...at(16.9,-18),'yellow','Gateway',{ic:'globe',b:[b||'istio']});
+return[
+{k:'contexto',s:()=>({e:[...nodes(),...AP({a1:[tl('plain'),'bad']}),X()],f:[['w0','a1',2],['w0','a2',2],['x','a1',2]]})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP(),IOD(tl('certs')),...SC()],l:[['iod','s0','d'],['iod','s1','d'],['iod','s2','d']]})},
+{k:'solucao',cmd:'kubectl label namespace default istio-injection=enabled',s:()=>({e:[...nodes(),...AP(),IOD(),...SC(),X()],f:[...SCF(),['x','s1',2]]})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP({a1:['PERMISSIVE']}),IOD(),...SC(),X(tl('plain'))],f:[...SCF(),['x','s1',2]]})},
+{k:'solucao',cmd:'kubectl apply -n default -f peer-authentication.yaml',s:()=>({e:[...nodes(),...AP({a1:['STRICT','ok']}),IOD(),...SC(),X(tl('rejected'))],f:[...SCF(),['x','s1',2,'bad']]})},
+{k:'conceito',cmd:'kubectl label namespace default istio.io/dataplane-mode=ambient',s:()=>({e:[...nodes(),...AP(),IOD(),...ZT('HBONE')],f:ZTF})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP(),...ZT(),blk('wp',...at(16.9,-6.1),'violet','waypoint',{ic:'shield',b:['L7']})],f:[['w0','z0',1],['z0','wp',2,'tls'],['wp','z1',2,'tls'],['wp','z2',2,'tls'],['z1','a1',1],['z2','a2',1]]})},
+{k:'solucao',cmd:'kubectl apply -f gateway.yaml -f httproute.yaml',s:()=>({e:[...nodes(),users(9),GW(),...AP(),...ZT()],f:[['u','gw',3],['gw','z0',2,'tls'],...ZTF]})},
+{k:'tradeoff',s:()=>({e:[...nodes(),...AP(),...SC(),...ZT()],f:[['s0','s1',2,'tls'],['z0','z1',2,'tls']]})},
+{k:'resumo',s:()=>({e:[...nodes(),users(9),GW(),IOD(),...AP({a1:['STRICT','ok']}),...ZT()],f:[['u','gw',3],['gw','z0',2,'tls'],...ZTF]})}
+]})()},
+cilium:{min:14,lvl:'adv',mod:6,extra:true,steps:(()=>{
+const AP=(st={})=>[pod('w0',0,0,'web','web',{ic:'web',b:st.w}),pod('a0',0,2,'ok','api',{b:st.a0}),pod('a1',1,0,'ok','api',{b:st.a1}),pod('a2',2,0,'ok','api',{b:st.a2})];
+const KP=()=>[0,1,2].map(i=>pod('kp'+i,i,5,'other','kube-proxy',{ic:'loop',b:i===0?['iptables']:null}));
+const AG=b=>[0,1,2].map(i=>pod('ag'+i,i,4,'v2','cilium',{ic:'gauge',b:i===0&&b?[b]:null}));
+const ZT=()=>[0,1,2].map(i=>pod('z'+i,i,5,'v2','ztunnel',{ic:'shield'}));
+const X=b=>pod('x',1,2,'other',tl('attacker'),{ic:'user',b:b?[b,'bad']:null});
+const SVF=[['w0','sv',2],['sv','a1',1],['sv','a2',1]];
+const POL=b=>blk('pol',...at(30,-12),'violet','CiliumNetworkPolicy',{s:2.2,h:30,ic:'shield',b:b?[b]:null});
+return[
+{k:'contexto',s:()=>({e:[...nodes(),SV('api'),...AP(),...KP()],f:SVF})},
+{k:'conceito',s:()=>({e:[...nodes(),SV('api'),...AP(),...KP(),...AG('eBPF')],f:SVF})},
+{k:'solucao',cmd:'cilium install --set kubeProxyReplacement=true',s:()=>({e:[...nodes(),SV('eBPF'),...AP(),...AG()],f:SVF})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP({w:['app=web']}),...AG(),X(),POL('app=web → api')],l:[['pol','a1','d']],f:[['w0','a1',2],['x','a1',2,'bad']]})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP({a1:['GET ok','ok']}),...AG(),X('DELETE'),POL('L7: HTTP')],l:[['pol','a1','d']],f:[['w0','a1',2],['x','a1',2,'bad']]})},
+{k:'solucao',cmd:'cilium install --set encryption.enabled=true --set encryption.type=wireguard',s:()=>({e:[...nodes(),...AP({a0:[tl('sameNode')]}),...AG('WireGuard')],f:[['w0','a1',2,'tls'],['w0','a2',2,'tls'],['w0','a0',1]]})},
+{k:'conceito',cmd:'kubectl label namespace default io.cilium/mtls-enabled=true',s:()=>({e:[...nodes(),...AP(),...AG(),...ZT(),X(tl('plain'))],f:[['z0','z1',2,'tls'],['x','a1',2]]})},
+{k:'solucao',cmd:'cilium upgrade --set gatewayAPI.enabled=true',s:()=>({e:[...nodes(),users(9),blk('gw',...at(16.9,-18),'yellow','Gateway',{ic:'globe',b:['cilium']}),...AP(),...AG('Envoy')],f:[['u','gw',3],['gw','a1',2],['gw','a2',2]]})},
+{k:'tradeoff',s:()=>({e:[...nodes(),SV('eBPF'),...AP(),...AG(),...ZT()],f:[...SVF,['z0','z1',2,'tls']]})},
+{k:'resumo',s:()=>({e:[...nodes(),users(9),blk('gw',...at(16.9,-18),'yellow','Gateway',{ic:'globe',b:['cilium']}),...AP(),...AG('eBPF'),POL()],l:[['pol','a1','d']],f:[['u','gw',3],['gw','a1',2,'tls'],['gw','a2',2,'tls']]})}
 ]})()}
 
 };};
-window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','tudo','hardening','sistema','isolamento','supply','runtime'];
+window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','tudo','hardening','sistema','isolamento','supply','runtime','istio','cilium'];

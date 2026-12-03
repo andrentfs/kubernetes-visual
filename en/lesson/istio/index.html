@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Istio: service mesh and mTLS — Kubernetes Visual</title>
+<meta name="description" content="Encrypt and identify traffic between pods without changing code, and control what comes in through the gateway. Lesson from the visual, interactive Kubernetes course.">
+<meta name="author" content="André Luiz">
+<link rel="canonical" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/istio/">
+<link rel="icon" href="https://andrentfs.github.io/kubernetes-visual/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/istio/">
+<link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/istio/">
+<link rel="alternate" hreflang="x-default" href="https://andrentfs.github.io/kubernetes-visual/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kubernetes Visual">
+<meta property="og:title" content="Istio: service mesh and mTLS">
+<meta property="og:description" content="Encrypt and identify traffic between pods without changing code, and control what comes in through the gateway.">
+<meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/en/lesson/istio/">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Istio: service mesh and mTLS">
+<meta name="twitter:description" content="Encrypt and identify traffic between pods without changing code, and control what comes in through the gateway.">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Istio: service mesh and mTLS","description":"Encrypt and identify traffic between pods without changing code, and control what comes in through the gateway.","url":"https://andrentfs.github.io/kubernetes-visual/en/lesson/istio/","inLanguage":"en","isAccessibleForFree":true,"timeRequired":"PT14M","educationalLevel":"Advanced","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<style>
+body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
+a{color:#1d4ed8}.bc{font-size:.85rem;color:#6b6259}.bc a{color:inherit}
+h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
+.chips span{display:inline-block;border:1.5px solid #211e1b;border-radius:99px;padding:.05rem .6rem;margin:0 .3rem .3rem 0;font-size:.8rem;background:#fffaf3}
+.cta{display:inline-block;margin:1rem 0;padding:.7rem 1.1rem;background:#cfe7b9;color:#211e1b;border:2px solid #211e1b;border-radius:10px;box-shadow:3px 3px 0 #211e1b;text-decoration:none;font-weight:700}
+.st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
+.st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
+.nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
+nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
+</style>
+</head>
+<body>
+<main>
+<p class="bc"><a href="../../../?lang=en">Kubernetes Visual</a> / Extras · <a href="../../../licao/istio/" hreflang="pt-BR">Versão em português</a></p>
+<h1>Istio: service mesh and mTLS</h1>
+<p class="lede">Encrypt and identify traffic between pods without changing code, and control what comes in through the gateway.</p>
+<p class="chips"><span>14 min</span><span>Advanced</span><span>10 steps</span></p>
+<a class="cta" href="../../../?lang=en#istio-1">▶ Open the interactive lesson</a>
+<p><small>This is the text version. The interactive lesson has the animated diagram for each step.</small></p>
+<h2>You will learn</h2>
+<ul><li>Understand why internal traffic is a risk</li><li>Know what a service mesh does</li><li>Turn on sidecar mode</li><li>Tell PERMISSIVE from STRICT</li><li>Understand ambient mode (ztunnel)</li><li>Know when to use a waypoint</li><li>Come in through a Gateway API Gateway</li><li>Choose between sidecar and ambient</li></ul>
+<h2>Step by step</h2>
+<section class="st"><h3><span>Step 1 · Context</span>Inside the cluster, everything travels in the open</h3>
+<p>The store has the website (web) and the API, on different nodes. The website calls the API over the cluster network.</p>
+<p>By default that conversation is plain text: anyone who can see the network can read the data. And the API doesn’t know who is calling: any pod that reaches its IP gets an answer, including an attacker.</p>
+<p class="nt warn"><b>Watch out:</b> NetworkPolicy limits who talks to whom, but it doesn’t encrypt or prove who is calling.</p></section>
+<section class="st"><h3><span>Step 2 · Concept</span>What a service mesh does</h3>
+<p>A service mesh puts a proxy in the path of every conversation between pods. The proxy, not your code, encrypts, identifies and measures the traffic.</p>
+<p>In Istio, istiod drives the proxies: it hands out the configuration and issues the certificates that give each workload an identity, tied to its ServiceAccount.</p>
+<p class="nt key"><b>Key idea:</b> The app keeps speaking plain HTTP. The proxies are the ones speaking mTLS.</p></section>
+<section class="st"><h3><span>Step 3 · Solution</span>Sidecar mode: a proxy inside every pod</h3>
+<p>In the classic mode, Istio injects one extra container into each pod: the Envoy proxy, called a sidecar. All traffic in and out of the pod goes through it.</p>
+<p>To turn it on, you label the namespace with istio-injection=enabled. Injection happens when the pod is created, so existing pods have to be recreated.</p>
+
+<pre><code>kubectl label namespace default istio-injection=enabled</code></pre></section>
+<section class="st"><h3><span>Step 4 · Concept</span>PERMISSIVE: the default accepts both</h3>
+<p>Between two pods with sidecars, the conversation already goes out as mTLS: each side proves who it is with its certificate, and the data travels encrypted (the blue padlock in the diagram).</p>
+<p>But Istio’s default is PERMISSIVE: the destination accepts mTLS and plain text too. That’s why the attacker pod, outside the mesh, can still call the API.</p>
+<p class="nt warn"><b>Watch out:</b> PERMISSIVE exists so you can migrate gradually without breaking workloads that don’t have a sidecar yet. It isn’t the end state.</p></section>
+<section class="st"><h3><span>Step 5 · Solution</span>STRICT: only mTLS gets in</h3>
+<p>A PeerAuthentication with mtls.mode: STRICT makes the destination refuse plain text. Applied to a namespace, it covers that namespace; applied to istio-system, it covers the whole mesh.</p>
+<p>Now the attacker is blocked: it has no mesh certificate. The website still reaches the API, because its sidecar speaks mTLS.</p>
+<p class="nt key"><b>Key idea:</b> apiVersion: security.istio.io/v1, kind: PeerAuthentication, spec.mtls.mode: STRICT.</p>
+<pre><code>kubectl apply -n default -f peer-authentication.yaml</code></pre></section>
+<section class="st"><h3><span>Step 6 · Concept</span>Ambient mode: the mesh without sidecars</h3>
+<p>In ambient mode there’s no proxy inside the pod. Each node runs a ztunnel, a layer 4 proxy that handles mTLS. Between nodes, traffic travels in a tunnel called HBONE.</p>
+<p>To join the mesh, you only need the istio.io/dataplane-mode=ambient label on the namespace, with no pod restarts. Ambient mode has been stable (GA) since Istio 1.24.</p>
+<p class="nt good"><b>Good to know:</b> Fewer proxies to run and no extra container in your pods.</p>
+<pre><code>kubectl label namespace default istio.io/dataplane-mode=ambient</code></pre></section>
+<section class="st"><h3><span>Step 7 · Concept</span>Waypoint: when you need layer 7</h3>
+<p>The ztunnel doesn’t read HTTP: it handles connections, identity and mTLS (layer 4).</p>
+<p>For layer 7 rules, such as routing by path, retrying failed requests or authorizing by HTTP method, you add a waypoint: an optional Envoy proxy, per namespace, in the middle of the path.</p>
+<p class="nt key"><b>Key idea:</b> Ambient = ztunnel always (layer 4) + a waypoint only where you need layer 7.</p></section>
+<section class="st"><h3><span>Step 8 · Solution</span>Coming in through the gateway</h3>
+<p>Outside traffic comes in through a Gateway API Gateway, with gatewayClassName: istio. Istio creates a Deployment and a Service for that gateway on its own (for a Gateway named gateway, they are called gateway-istio).</p>
+<p>An HTTPRoute connects the Gateway to your Service: hostname, path and backendRefs. From the gateway inward, the conversation already goes as mTLS.</p>
+<p class="nt good"><b>Good to know:</b> It’s the same Gateway API recommended instead of Ingress: learn it once, use it across projects.</p>
+<pre><code>kubectl apply -f gateway.yaml -f httproute.yaml</code></pre></section>
+<section class="st"><h3><span>Step 9 · Trade-off</span>Trade-off: sidecar or ambient?</h3>
+<p>Both modes give you mTLS and identity. What changes is where the proxy runs and how many proxies there are.</p>
+<p class="nt key"><b>Key idea:</b> Both modes can live in the same mesh, and Istio documents how to migrate from sidecar to ambient gradually.</p>
+<table><thead><tr><th>Mode</th><th>How it works</th></tr></thead><tbody><tr><td>Sidecar</td><td>A proxy inside every pod. To join the mesh: label and recreate the pods. Layer 7 in every sidecar.</td></tr><tr><td>Ambient</td><td>One ztunnel per node + optional waypoint. To join: label, no restart. Layer 7 only where there’s a waypoint.</td></tr></tbody></table></section>
+<section class="st"><h3><span>Step 10 · Summary</span>Summary</h3>
+<p>Istio puts proxies in the traffic path: sidecars inside the pods or ztunnels on the nodes. They encrypt with mTLS and give each workload an identity.</p>
+<p>PERMISSIVE accepts everything to ease migration; STRICT refuses anyone who doesn’t speak mTLS. A waypoint comes in when you need layer 7, and the Gateway API Gateway is the front door.</p>
+</section>
+<a class="cta" href="../../../?lang=en#istio-1">▶ Open the interactive lesson</a>
+<nav class="pn"><a href="../../../en/lesson/runtime/" rel="prev">Previous lesson: Runtime security: Falco, threats and auditing</a><a href="../../../en/lesson/cilium/" rel="next">Next lesson: Cilium: networking with eBPF</a></nav>
+</main>
+</body>
+</html>
