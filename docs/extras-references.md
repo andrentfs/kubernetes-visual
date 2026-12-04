@@ -38,3 +38,36 @@ Consultado em **03/12/2026**. Versões na data: **Flux v2.10** (documentação) 
 | Application (CRD), estado alvo (Git) x estado vivo, sync status, health, refresh, sync | https://argo-cd.readthedocs.io/en/stable/core_concepts/ |
 | `syncPolicy.automated` com `prune` e `selfHeal`, os dois **desligados por padrão**; refresh a cada 120 s + até 60 s de jitter (`timeout.reconciliation`) | https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/ |
 | App of apps: uma Application que só contém outras Applications (aponta para um diretório com os manifests das filhas); o projeto recomenda ApplicationSet para fazer o bootstrap de clusters | https://argo-cd.readthedocs.io/en/stable/operator-manual/cluster-bootstrapping/ |
+
+## Revisão para especialistas (03/12/2026)
+
+### Istio (docs 1.32.1)
+
+| Fato | Fonte |
+|---|---|
+| Injeção por *mutating admission webhook* na criação do pod; container `istio-proxy` | https://istio.io/latest/docs/setup/additional-setup/sidecar-injection/ |
+| `istio-init` precisa de `NET_ADMIN`/`NET_RAW` para o redirecionamento por iptables; o Istio CNI faz o mesmo sem privilégio no pod; portas 15001 (saída), 15006 (entrada), 15008 (HBONE), 15090 (Prometheus) | https://istio.io/latest/docs/ops/deployment/application-requirements/ |
+| istiod: descoberta de serviços, configuração e certificados (CA); Envoy recebe certificado e chave do istio-agent via SDS; o agente renova antes de expirar | https://istio.io/latest/docs/ops/deployment/architecture/ e https://istio.io/latest/docs/concepts/security/ |
+| Identidade = ServiceAccount; principal no formato `<trust-domain>/ns/<ns>/sa/<sa>`; no certificado, URI SAN `spiffe://<trust-domain>/ns/<ns>/sa/<sa>` | https://istio.io/latest/docs/reference/config/security/authorization-policy/ e https://istio.io/v1.3/docs/concepts/security/#istio-security-vs-spiffe |
+| Entre dois proxies, o tráfego é promovido a mTLS automaticamente; PERMISSIVE aceita texto puro e mTLS | https://istio.io/latest/docs/concepts/security/ |
+| AuthorizationPolicy: ações ALLOW, DENY, CUSTOM; avaliação CUSTOM → DENY → ALLOW; sem política, tudo é permitido; com pelo menos um ALLOW aplicado, o resto é negado; `principals` exige mTLS | https://istio.io/latest/docs/concepts/security/ e https://istio.io/latest/docs/reference/config/security/authorization-policy/ |
+| HTTP negado: "RBAC: access denied"; TCP negado: conexão rejeitada | https://istio.io/latest/docs/tasks/security/authorization/authz-http/ e https://istio.io/latest/docs/tasks/security/authorization/authz-tcp/ |
+| Métricas padrão: `istio_requests_total`, `istio_request_duration_milliseconds`, `istio_tcp_sent_bytes_total`… | https://istio.io/latest/docs/reference/config/metrics/ |
+| Tracing: o app precisa repassar headers (`traceparent`, `tracestate`, `x-request-id`, B3) para os spans virarem um trace | https://istio.io/latest/docs/tasks/observability/distributed-tracing/overview/ |
+| Ambient: o istio-cni cria regras dentro do netns do pod e o ztunnel escuta ali (15001/15006/15008) | https://istio.io/latest/docs/ambient/architecture/traffic-redirection/ |
+| HBONE: HTTP CONNECT + mTLS + HTTP/2, porta 15008; cada túnel tem identidade de origem e destino | https://istio.io/latest/docs/ambient/architecture/hbone/ |
+| Waypoint: `istioctl waypoint apply -n default --enroll-namespace` → label `istio.io/use-waypoint=waypoint`; ztunnel só L4 | https://istio.io/latest/docs/ambient/usage/waypoint/ |
+| Política no ztunnel: só atributos L4 (principals, namespaces, ipBlocks, ports). ALLOW com atributo L7 → o ztunnel nega; DENY só com L7 → **não bloqueia nada**. Para L7, ligar a política ao waypoint (`targetRefs`) | https://istio.io/latest/docs/ambient/usage/l4-policy/ e https://istio.io/latest/docs/reference/config/security/authorization-policy/ |
+
+### eBPF, kube-proxy e Cilium (docs 1.20.5)
+
+| Fato | Fonte |
+|---|---|
+| eBPF: programas em sandbox no kernel, presos a ganchos; verificador garante término, sem memória fora dos limites nem variável não inicializada; JIT; helpers estáveis; mapas acessíveis pelo programa e pelo espaço de usuário | https://ebpf.io/what-is-ebpf/ |
+| kube-proxy em 1.37: iptables é o padrão; nftables GA desde 1.33 (verdict maps); IPVS descontinuado em 1.35, com remoção agendada; no iptables, o primeiro pacote de cada conexão percorre as regras de Service | https://kubernetes.io/fr/docs/reference/networking/virtual-ips/ , https://kubernetes.io/blog/2025/02/28/nftables-kube-proxy/ , https://kubernetes.io/blog/2026/11/16/ipvs-removal/ |
+| Ganchos do Cilium: XDP (no driver, o mais cedo possível), tc ingress/egress (políticas L3/L4 e redirecionamento), socket operations e send/recv (cgroup) | https://docs.cilium.io/en/stable/network/ebpf/intro/ |
+| Mapas do Cilium: conntrack, NAT, load balancer (Services), política por endpoint (identidade+porta+protocolo), ipcache (IP → identidade) | https://docs.cilium.io/en/stable/network/ebpf/maps/ |
+| Socket LB: no `connect()`/`sendmsg()` o IP do Service vira o do backend; sem NAT por pacote; bypass `socketLB.hostNamespaceOnly=true` (ex.: sidecar do Istio); aceleração XDP de NodePort/LoadBalancer com `loadBalancer.acceleration=native` | https://docs.cilium.io/en/stable/network/kubernetes/kubeproxy-free/ |
+| Identidades numéricas: 256–65535 locais ao cluster; identidades limitadas a 24 bits para caber no VXLAN/Geneve | https://docs.cilium.io/en/stable/internals/security-identities/ |
+| L7: Envoy como proxy do node para políticas HTTP; negado em L7 → 403 "Access denied"; negado em L3/L4 → pacote descartado (a conexão expira) | https://docs.cilium.io/en/stable/security/network/proxy/envoy/ e https://docs.cilium.io/en/stable/gettingstarted/demo/ |
+| Hubble: servidor no agente, Relay para o cluster, CLI e UI (mapa de dependências); `hubble observe --verdict DROPPED` mostra "Policy denied" | https://docs.cilium.io/en/stable/observability/hubble/ e https://docs.cilium.io/en/stable/observability/hubble/hubble-cli/ |

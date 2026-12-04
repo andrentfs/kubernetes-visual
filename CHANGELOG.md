@@ -4,6 +4,11 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Changed — Istio and Cilium/eBPF lessons rewritten for expert review (checked 2026-12-03)
+- **Istio (10 → 15 steps)**: new steps for istiod (control plane + CA), the sidecar inside the pod (mutating webhook, istio-init/Istio CNI, ports 15001/15006), SPIFFE identity via istio-agent and SDS, “mTLS ≠ authorization” (compromised in-mesh pod), observability (standard metrics, port 15090, header propagation for tracing) and where ambient policies are enforced (ztunnel L4 vs waypoint L7, including the ALLOW-with-L7 and DENY-L7-only traps). AuthorizationPolicy now covers evaluation order (CUSTOM → DENY → ALLOW) and the 403 “RBAC: access denied” response.
+- **Cilium (10 → 13 steps)**: new steps for eBPF itself (verifier, JIT, helpers; runs in the node kernel), eBPF maps (LB, CT, NAT, policy, ipcache) and hooks (XDP, tc, socket/cgroup). kube-proxy step reflects Kubernetes 1.37 (iptables default, nftables GA, IPVS deprecated). Socket LB at connect()/sendmsg, numeric identities (256–65535, 24 bits), L7 via the node’s Envoy (403 vs drop), Hubble verdicts, WireGuard limits, ztunnel (beta) and the `socketLB.hostNamespaceOnly` note for Istio sidecars.
+- New zoomed-in diagrams of a node and a pod; every claim is sourced in `docs/extras-references.md`.
+
 ### Changed — design review of the Extras (emil-design-eng checklist)
 - **Legend**: “encrypted traffic” now shows the same blue dot **with the padlock** used in the diagram.
 - **Menu**: the “not on the exams” tag sits on its own line under “07. Extras”, so the folder title no longer wraps awkwardly. The tag also shows in the collapsed rail tooltip and in the folder’s pop-out menu.

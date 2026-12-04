@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cilium: rede com eBPF — Kubernetes Visual</title>
-<meta name="description" content="Um CNI que leva balanceamento, políticas e criptografia para dentro do kernel de cada node. Lição do curso visual e interativo de Kubernetes.">
+<meta name="description" content="Como o eBPF leva balanceamento, políticas, observabilidade e criptografia para dentro do kernel, e o que o Cilium faz com isso. Lição do curso visual e interativo de Kubernetes.">
 <meta name="author" content="André Luiz">
 <link rel="canonical" href="https://andrentfs.github.io/kubernetes-visual/licao/cilium/">
 <link rel="icon" href="https://andrentfs.github.io/kubernetes-visual/favicon.svg" type="image/svg+xml">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Kubernetes Visual">
 <meta property="og:title" content="Cilium: rede com eBPF">
-<meta property="og:description" content="Um CNI que leva balanceamento, políticas e criptografia para dentro do kernel de cada node.">
+<meta property="og:description" content="Como o eBPF leva balanceamento, políticas, observabilidade e criptografia para dentro do kernel, e o que o Cilium faz com isso.">
 <meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/licao/cilium/">
 <meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -23,9 +23,9 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Cilium: rede com eBPF">
-<meta name="twitter:description" content="Um CNI que leva balanceamento, políticas e criptografia para dentro do kernel de cada node.">
+<meta name="twitter:description" content="Como o eBPF leva balanceamento, políticas, observabilidade e criptografia para dentro do kernel, e o que o Cilium faz com isso.">
 <meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Cilium: rede com eBPF","description":"Um CNI que leva balanceamento, políticas e criptografia para dentro do kernel de cada node.","url":"https://andrentfs.github.io/kubernetes-visual/licao/cilium/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT14M","educationalLevel":"Avançado","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Cilium: rede com eBPF","description":"Como o eBPF leva balanceamento, políticas, observabilidade e criptografia para dentro do kernel, e o que o Cilium faz com isso.","url":"https://andrentfs.github.io/kubernetes-visual/licao/cilium/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT20M","educationalLevel":"Avançado","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
 <style>
 body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
 main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
@@ -45,59 +45,72 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <main>
 <p class="bc"><a href="../../?lang=pt">Kubernetes Visual</a> / Extras · <a href="../../en/lesson/cilium/" hreflang="en">English version</a></p>
 <h1>Cilium: rede com eBPF</h1>
-<p class="lede">Um CNI que leva balanceamento, políticas e criptografia para dentro do kernel de cada node.</p>
-<p class="chips"><span>14 min</span><span>Avançado</span><span>10 passos</span></p>
+<p class="lede">Como o eBPF leva balanceamento, políticas, observabilidade e criptografia para dentro do kernel, e o que o Cilium faz com isso.</p>
+<p class="chips"><span>20 min</span><span>Avançado</span><span>13 passos</span></p>
 <a class="cta" href="../../?lang=pt#cilium-1">▶ Abrir a lição interativa</a>
 <p><small>Esta é a versão em texto. A lição interativa tem o diagrama animado de cada passo.</small></p>
 <h2>Você vai aprender</h2>
-<ul><li>Lembrar o papel do kube-proxy</li><li>Entender o que é eBPF</li><li>Tirar o kube-proxy do cluster</li><li>Ver políticas por identidade</li><li>Usar regras de camada 7</li><li>Criptografar entre nodes com WireGuard</li><li>Conhecer o mTLS com ztunnel (beta)</li><li>Entrar pelo Gateway do Cilium</li><li>Comparar Cilium e Istio</li></ul>
+<ul><li>Saber o que o kube-proxy faz e seus modos</li><li>Entender o eBPF: ganchos, verificador e JIT</li><li>Entender os mapas eBPF</li><li>Conhecer os ganchos que o Cilium usa</li><li>Tirar o kube-proxy do cluster</li><li>Ver políticas por identidade</li><li>Usar regras de camada 7</li><li>Investigar com o Hubble</li><li>Criptografar entre nodes com WireGuard</li><li>Conhecer o mTLS com ztunnel (beta)</li><li>Entrar pelo Gateway</li><li>Comparar Cilium e Istio</li></ul>
 <h2>Passo a passo</h2>
 <section class="st"><h3><span>Passo 1 · Contexto</span>Como um Service funciona sem o Cilium</h3>
-<p>Quando o site chama o Service api, quem escolhe o pod de destino é o kube-proxy, que roda em cada node.</p>
-<p>No modo mais comum, ele escreve regras de iptables no node. Em clusters grandes, com muitos Services, essas regras crescem e são reescritas a cada mudança.</p>
+<p>Quando o site chama o Service api, quem traduz o IP do Service para o IP de um pod é o kube-proxy, que roda em cada node. No Kubernetes 1.37, o modo padrão no Linux ainda é o iptables.</p>
+<p>No iptables, o primeiro pacote de cada conexão percorre as regras de Service uma a uma, e o conjunto de regras cresce com o número de Services e endpoints. O modo nftables, GA desde a 1.33, resolve boa parte disso com verdict maps, mas não é o padrão. O IPVS foi descontinuado na 1.35.</p>
 </section>
-<section class="st"><h3><span>Passo 2 · Conceito</span>eBPF: programas dentro do kernel</h3>
-<p>O Cilium é um CNI: o plugin que liga os pods à rede. Ele roda um agente em cada node.</p>
-<p>O agente carrega programas eBPF no kernel do node. eBPF permite rodar pequenos programas verificados dentro do kernel, no caminho de cada pacote, sem mudar o kernel.</p>
-<p class="nt key"><b>Ideia-chave:</b> Mesma rede, outro lugar de decisão: em vez de listas de regras, código no kernel.</p></section>
-<section class="st"><h3><span>Passo 3 · Solução</span>Trocando o kube-proxy por eBPF</h3>
-<p>Com kubeProxyReplacement=true, o Cilium assume os Services do tipo ClusterIP, NodePort e LoadBalancer, e o cluster pode rodar sem o kube-proxy.</p>
-<p>O site continua chamando o Service do mesmo jeito. A diferença é onde a decisão acontece: num programa eBPF, e não em regras de iptables.</p>
+<section class="st"><h3><span>Passo 2 · Conceito</span>eBPF: programas seguros dentro do kernel</h3>
+<p>eBPF permite rodar programas em sandbox dentro do kernel do Linux. Cada programa fica preso a um gancho (hook) e roda quando o evento acontece: um pacote passando por uma interface, uma chamada de sistema, uma função do kernel.</p>
+<p>Antes de carregar, o verificador do kernel confere o programa: ele precisa sempre terminar e não pode ler memória fora dos limites nem usar variável não inicializada. Depois, um compilador JIT transforma o bytecode em instruções da máquina. Para falar com o kernel, o programa usa funções auxiliares (helpers) de API estável.</p>
+<p class="nt key"><b>Ideia-chave:</b> O eBPF roda no kernel do node, não no pod do Cilium. O agente do Cilium gerencia os programas que o kernel executa.</p></section>
+<section class="st"><h3><span>Passo 3 · Conceito</span>Mapas eBPF: o estado que o kernel consulta</h3>
+<p>Programas eBPF guardam e compartilham dados em mapas: tabelas hash, arrays e outros tipos, lidos tanto pelo programa no kernel quanto por um processo no espaço de usuário.</p>
+<p>No Cilium, o agente mantém os mapas e os programas os consultam na hora de decidir: o de load balancer (Services e seus backends), o connection tracking, o NAT, a política de cada endpoint e o ipcache, que liga cada IP a uma identidade.</p>
+<p class="nt key"><b>Ideia-chave:</b> Em vez de percorrer uma lista de regras, o programa faz uma busca num mapa.</p></section>
+<section class="st"><h3><span>Passo 4 · Conceito</span>Onde o Cilium se prende</h3>
+<p>XDP: o ponto mais cedo possível, no driver da placa de rede, bom para descartar tráfego indesejado e acelerar NodePort e LoadBalancer. tc (traffic control), na entrada e na saída das interfaces: é onde o Cilium aplica as políticas de camada 3/4 e redireciona o tráfego.</p>
+<p>E ganchos de socket, presos a um cgroup: rodam em eventos de TCP e em cada envio, e permitem acelerar o caminho entre sockets do mesmo node.</p>
+</section>
+<section class="st"><h3><span>Passo 5 · Solução</span>Trocando o kube-proxy por eBPF</h3>
+<p>Com kubeProxyReplacement=true, o Cilium assume os Services ClusterIP, NodePort e LoadBalancer e os externalIPs, e o cluster pode rodar sem o kube-proxy.</p>
+<p>Para o tráfego dentro do cluster, a tradução acontece no próprio socket: no connect() (ou no sendmsg, em UDP), o IP do Service é trocado pelo de um backend, e o socket já fica ligado ao pod de destino. Não há NAT pacote a pacote. Para tráfego de fora, NodePort e LoadBalancer podem ser acelerados no XDP (loadBalancer.acceleration=native).</p>
 
 <pre><code>cilium install --set kubeProxyReplacement=true</code></pre></section>
-<section class="st"><h3><span>Passo 4 · Conceito</span>Políticas por identidade, não por IP</h3>
-<p>O Cilium dá a cada grupo de pods uma identidade calculada a partir dos labels. As políticas usam essa identidade, e não o IP.</p>
-<p>Quando um pod morre e outro nasce com IP novo, a regra continua valendo: os labels são os mesmos, então a identidade também. O Cilium aplica a NetworkPolicy comum e também a sua CiliumNetworkPolicy.</p>
-</section>
-<section class="st"><h3><span>Passo 5 · Conceito</span>Regras de camada 7: olhando o HTTP</h3>
-<p>A CiliumNetworkPolicy vai além de IP e porta: pode liberar um GET e recusar um DELETE, olhando o próprio pedido HTTP.</p>
-<p>Para isso, o tráfego coberto por essa regra passa por um proxy Envoy no node. É um controle que lembra um service mesh, mas sem sidecar nos pods.</p>
+<section class="st"><h3><span>Passo 6 · Conceito</span>Políticas por identidade, não por IP</h3>
+<p>O Cilium dá a cada conjunto de labels uma identidade numérica (no cluster, de 256 a 65535). Pods com os mesmos labels compartilham a identidade.</p>
+<p>A política de cada endpoint vira um mapa de identidade, porta e protocolo. Quando chega um pacote, o ipcache diz a identidade do IP de origem; no modo túnel (VXLAN ou Geneve), a identidade vai no cabeçalho, por isso é limitada a 24 bits. Pod novo com IP novo? Mesmos labels, mesma identidade.</p>
+<p class="nt warn"><b>Atenção:</b> Barrado em camada 3/4, o pacote é só descartado: quem chama fica esperando até a conexão expirar.</p></section>
+<section class="st"><h3><span>Passo 7 · Conceito</span>Regras de camada 7: olhando o HTTP</h3>
+<p>Uma CiliumNetworkPolicy pode olhar o HTTP: liberar GET e recusar DELETE. O tráfego coberto pela regra é desviado para o Envoy do node, que roda dentro do pod do agente ou num DaemonSet cilium-envoy, conforme a instalação.</p>
+<p>Quem chama percebe a diferença: barrado em camada 7, recebe 403 “Access denied”; barrado em camada 3/4, o pacote é descartado e a conexão expira.</p>
 <p class="nt warn"><b>Atenção:</b> Regra de camada 7 faz o tráfego passar por um proxy: use só onde precisar dela.</p></section>
-<section class="st"><h3><span>Passo 6 · Solução</span>Criptografia entre nodes com WireGuard</h3>
+<section class="st"><h3><span>Passo 8 · Conceito</span>Hubble: ver o que a rede está fazendo</h3>
+<p>O Hubble é a observabilidade do Cilium. O servidor roda dentro do agente, em cada node, e lê a visibilidade que o eBPF já produz. O Hubble Relay junta os nodes numa visão do cluster, e a Hubble UI desenha o mapa de dependências entre serviços.</p>
+<p>Para depurar uma política, hubble observe --verdict DROPPED mostra cada fluxo descartado e o motivo, como “Policy denied”.</p>
+<p class="nt good"><b>Bom saber:</b> Antes de culpar a aplicação, olhe o Hubble: ele mostra se o fluxo foi encaminhado (FORWARDED) ou descartado (DROPPED), e por quê.</p>
+<pre><code>hubble observe --verdict DROPPED</code></pre></section>
+<section class="st"><h3><span>Passo 9 · Solução</span>Criptografia entre nodes com WireGuard</h3>
 <p>Com encryption.type=wireguard, o tráfego de pod para pod que vai de um node a outro sai criptografado. Cada node tem o seu par de chaves.</p>
 <p>No mesmo node o pacote não sai da máquina e não é criptografado. E a chave é do node, não do workload: o WireGuard protege o caminho, mas não prova qual app está falando.</p>
 <p class="nt key"><b>Ideia-chave:</b> WireGuard: um cadeado no caminho entre nodes. mTLS: cada app prova quem é.</p>
 <pre><code>cilium install --set encryption.enabled=true --set encryption.type=wireguard</code></pre></section>
-<section class="st"><h3><span>Passo 7 · Conceito</span>mTLS com ztunnel (beta)</h3>
+<section class="st"><h3><span>Passo 10 · Conceito</span>mTLS com ztunnel (beta)</h3>
 <p>Para identidade por workload, o Cilium 1.19 trouxe uma integração com o ztunnel, o mesmo proxy de camada 4 do modo ambient do Istio. Você inscreve um namespace com o label io.cilium/mtls-enabled=true.</p>
 <p>Entre pods inscritos, o tráfego vai em mTLS, inclusive no mesmo node. Se um dos lados não estiver inscrito, segue sem criptografia, como o do pod invasor no diagrama.</p>
 <p class="nt warn"><b>Atenção:</b> Ainda é beta, só cobre TCP e não funciona junto com o Cluster Mesh. A antiga “Mutual Authentication” do Cilium foi descontinuada na versão 1.20 em favor do ztunnel.</p>
 <pre><code>kubectl label namespace default io.cilium/mtls-enabled=true</code></pre></section>
-<section class="st"><h3><span>Passo 8 · Solução</span>Entrando pelo Gateway do Cilium</h3>
+<section class="st"><h3><span>Passo 11 · Solução</span>Entrando pelo Gateway do Cilium</h3>
 <p>O Cilium também implementa a Gateway API, com gatewayClassName: cilium. Para isso ele precisa de kubeProxyReplacement=true, de gatewayAPI.enabled=true e dos CRDs da Gateway API instalados.</p>
-<p>O eBPF intercepta o tráfego que chega ao Service do Gateway e o entrega a um proxy Envoy no node, que aplica as rotas do HTTPRoute.</p>
+<p>O eBPF intercepta o tráfego que chega ao Service do Gateway e o entrega ao Envoy do node, que aplica as rotas do HTTPRoute.</p>
 <p class="nt good"><b>Bom saber:</b> São os mesmos objetos Gateway e HTTPRoute da lição do Istio: muda o gatewayClassName.</p>
 <pre><code>cilium upgrade --set gatewayAPI.enabled=true</code></pre></section>
-<section class="st"><h3><span>Passo 9 · Trade-off</span>Trade-off: Cilium ou Istio?</h3>
+<section class="st"><h3><span>Passo 12 · Trade-off</span>Trade-off: Cilium ou Istio?</h3>
 <p>Não é uma escolha de um ou outro: o Cilium é a rede do cluster (o CNI), e o Istio é uma camada por cima da rede. Dá para usar os dois juntos.</p>
-<p class="nt key"><b>Ideia-chave:</b> Precisa de rede rápida e políticas? Cilium. Precisa de mTLS por workload e controle de tráfego em camada 7? Um mesh como o Istio.</p>
-<table><thead><tr><th></th><th>Como funciona</th></tr></thead><tbody><tr><td>Cilium</td><td>CNI: a rede dos pods. eBPF no kernel + agente por node. Criptografia com WireGuard ou IPsec (chave do node); mTLS com ztunnel em beta. Camada 7: Envoy no node, por regra.</td></tr><tr><td>Istio</td><td>Service mesh, sobre um CNI. Sidecar no pod ou ztunnel por node. mTLS por workload. Camada 7: sidecar ou waypoint.</td></tr></tbody></table></section>
-<section class="st"><h3><span>Passo 10 · Resumo</span>Resumo</h3>
-<p>O Cilium troca regras de iptables por programas eBPF no kernel: balanceia Services, aplica políticas por identidade (até em HTTP) e criptografa o tráfego entre nodes.</p>
-<p>Para mTLS por workload, o caminho atual é o ztunnel, ainda em beta. E a entrada usa a mesma Gateway API do Istio, com gatewayClassName: cilium.</p>
+<p class="nt warn"><b>Atenção:</b> Com Istio em modo sidecar sobre o Cilium sem kube-proxy, a documentação do Cilium indica ligar o bypass do socket LB (socketLB.hostNamespaceOnly=true): o sidecar precisa ver o IP original do Service.</p>
+<table><thead><tr><th></th><th>Como funciona</th></tr></thead><tbody><tr><td>Cilium</td><td>CNI: a rede dos pods. eBPF no kernel + agente por node. Criptografia com WireGuard ou IPsec (chave do node); mTLS com ztunnel em beta. Camada 7: Envoy no node, por regra.</td></tr><tr><td>Istio</td><td>Service mesh, sobre um CNI. Sidecar no pod ou ztunnel por node. mTLS e autorização por workload. Camada 7: sidecar ou waypoint.</td></tr></tbody></table></section>
+<section class="st"><h3><span>Passo 13 · Resumo</span>Resumo</h3>
+<p>eBPF roda programas verificados no kernel, presos a ganchos (XDP, tc, socket), com o estado em mapas. O Cilium usa isso para balancear Services no socket, aplicar políticas por identidade (até em HTTP, via Envoy) e mostrar tudo no Hubble.</p>
+<p>Entre nodes, o WireGuard criptografa o caminho; para mTLS por workload, o caminho atual é o ztunnel, ainda em beta. E a entrada usa a mesma Gateway API do Istio, com gatewayClassName: cilium.</p>
 </section>
 <a class="cta" href="../../?lang=pt#cilium-1">▶ Abrir a lição interativa</a>
-<nav class="pn"><a href="../../licao/istio/" rel="prev">Lição anterior: Istio: service mesh e mTLS</a><a href="../../licao/gitops/" rel="next">Próxima lição: GitOps: Flux e Argo CD</a></nav>
+<nav class="pn"><a href="../../licao/istio/" rel="prev">Lição anterior: Istio: service mesh, mTLS e autorização</a><a href="../../licao/gitops/" rel="next">Próxima lição: GitOps: Flux e Argo CD</a></nav>
 </main>
 </body>
 </html>

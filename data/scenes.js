@@ -418,41 +418,57 @@ return[
 ]})()},
 
 /* ---------- Módulo 07: Extras (fora das provas). Fontes: docs/extras-references.md ---------- */
-istio:{min:14,lvl:'adv',mod:6,extra:true,steps:(()=>{
+istio:{min:20,lvl:'adv',mod:6,extra:true,steps:(()=>{
 const AP=(st={})=>[pod('w0',0,0,'web','web',{ic:'web',b:st.w}),pod('a1',1,0,'ok','api',{b:st.a1}),pod('a2',2,3,'ok','api',{b:st.a2})];
 const X=b=>pod('x',0,5,'other',tl('attacker'),{ic:'user',b:b?[b,'bad']:null});
-const SC=()=>[pod('s0',0,1,'v2','envoy',{ic:'shield'}),pod('s1',1,1,'v2','envoy',{ic:'shield'}),pod('s2',2,4,'v2','envoy',{ic:'shield'})];
+const RP=b=>pod('rp',0,2,'v2','report',{ic:'log',b:b?[b[0],b[1]||'']:null});
 const ZT=b=>[0,1,2].map(i=>pod('z'+i,i,5,'v2','ztunnel',{ic:'shield',b:i===0&&b?[b]:null}));
 const IOD=b=>blk('iod',...at(30,-12),'violet','istiod',{s:2.2,h:32,ic:'lock',b:b?[b]:null});
-const SCF=k=>[['s0','s1',2,'tls'],['s0','s2',2,'tls']];
-const ZTF=[['w0','z0',1],['z0','z1',2,'tls'],['z1','a1',1],['z0','z2',2,'tls'],['z2','a2',1]];
-const GW=b=>blk('gw',...at(16.9,-18),'yellow','Gateway',{ic:'globe',b:[b||'istio']});
+const MF=[['w0','a1',2,'tls'],['w0','a2',2,'tls']];
+const ZTF=[['z0','z1',2,'tls'],['z0','z2',2,'tls']];
+const GW=()=>blk('gw',...at(16.9,-18),'yellow','Gateway',{ic:'globe',b:['istio']});
+const ZN=()=>({id:'bn',t:'slab',x:0,y:-1,w:13,d:9,th:12,c:'paper',lb:'node-1'});
+const ZP=()=>({id:'zp',t:'slab',x:0.8,y:0,w:11.4,d:4.6,z:12,th:10,c:'yellow',lb:'pod web · iptables → :15001',lr:1});
 return[
 {k:'contexto',s:()=>({e:[...nodes(),...AP({a1:[tl('plain'),'bad']}),X()],f:[['w0','a1',2],['w0','a2',2],['x','a1',2]]})},
-{k:'conceito',s:()=>({e:[...nodes(),...AP(),IOD(tl('certs')),...SC()],l:[['iod','s0','d'],['iod','s1','d'],['iod','s2','d']]})},
-{k:'solucao',cmd:'kubectl label namespace default istio-injection=enabled',s:()=>({e:[...nodes(),...AP(),IOD(),...SC(),X()],f:[...SCF(),['x','s1',2]]})},
-{k:'conceito',s:()=>({e:[...nodes(),...AP({a1:['PERMISSIVE']}),IOD(),...SC(),X(tl('plain'))],f:[...SCF(),['x','s1',2]]})},
-{k:'solucao',cmd:'kubectl apply -n default -f peer-authentication.yaml',s:()=>({e:[...nodes(),...AP({a1:['STRICT','ok']}),IOD(),...SC(),X(tl('rejected'))],f:[...SCF(),['x','s1',2,'bad']]})},
-{k:'conceito',cmd:'kubectl label namespace default istio.io/dataplane-mode=ambient',s:()=>({e:[...nodes(),...AP(),IOD(),...ZT('HBONE')],f:ZTF})},
-{k:'conceito',s:()=>({e:[...nodes(),...AP(),...ZT(),blk('wp',...at(16.9,-6.1),'violet','waypoint',{ic:'shield',b:['L7']})],f:[['w0','z0',1],['z0','wp',2,'tls'],['wp','z1',2,'tls'],['wp','z2',2,'tls'],['z1','a1',1],['z2','a2',1]]})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP(),IOD('CA · xDS')],l:[['iod','w0','d'],['iod','a1','d'],['iod','a2','d']]})},
+{k:'conceito',cmd:'kubectl label namespace default istio-injection=enabled',s:()=>({e:[ZN(),ZP(),blk('ca',3,2.3,'orange','web',{z:22,s:2,h:32,ic:'box'}),blk('cl',10,2.3,'violet','istio-proxy',{z:22,s:2,h:32,ic:'shield',b:['Envoy']}),blk('out',10,6.9,'blue','api',{z:12,s:2,h:30,ic:'pod',b:['node-2']})],f:[['ca','cl',2],['cl','out',2,'tls']]})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP({w:['sa/web'],a1:['sa/api']}),IOD('CA')],l:[['iod','w0','d'],['iod','a1','d']]})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP({a1:['PERMISSIVE']}),IOD(),X(tl('plain'))],f:[...MF,['x','a1',2]]})},
+{k:'solucao',cmd:'kubectl apply -n default -f peer-authentication.yaml',s:()=>({e:[...nodes(),...AP({a1:['STRICT','ok']}),IOD(),X(tl('rejected'))],f:[...MF,['x','a1',2,'bad']]})},
+{k:'problema',s:()=>({e:[...nodes(),...AP({a1:['STRICT','ok']}),IOD(),RP([tl('compromised'),'bad'])],f:[...MF,['rp','a1',2,'tls']]})},
+{k:'solucao',cmd:'kubectl apply -n default -f allow-web-to-api.yaml',s:()=>({e:[...nodes(),...AP({a1:['ALLOW: sa/web','ok']}),IOD(),RP(['403','bad'])],f:[...MF,['rp','a1',2,'bad']]})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP(),blk('prom',...at(30,-12),'yellow','Prometheus',{s:2.2,h:30,ic:'gauge',b:[':15090']})],f:MF,l:[['prom','w0','d'],['prom','a1','d'],['prom','a2','d']]})},
+{k:'conceito',cmd:'kubectl label namespace default istio.io/dataplane-mode=ambient',s:()=>({e:[...nodes(),...AP(),IOD(),...ZT('HBONE :15008')],f:ZTF})},
+{k:'conceito',cmd:'istioctl waypoint apply -n default --enroll-namespace',s:()=>({e:[...nodes(),...AP(),...ZT(),blk('wp',...at(16.9,-6.1),'violet','waypoint',{ic:'shield',b:['L7']})],f:[['z0','wp',2,'tls'],['wp','z1',2,'tls'],['wp','z2',2,'tls']]})},
+{k:'tradeoff',s:()=>({e:[...nodes(),...AP({a1:['L4 ✓']}),...ZT(),blk('wp',...at(16.9,-6.1),'violet','waypoint',{ic:'shield',b:['L7 ✓']}),RP(['DENY L7?','bad'])],f:[['z0','wp',2,'tls'],['wp','z1',2,'tls'],['rp','z1',2,'tls']]})},
 {k:'solucao',cmd:'kubectl apply -f gateway.yaml -f httproute.yaml',s:()=>({e:[...nodes(),users(9),GW(),...AP(),...ZT()],f:[['u','gw',3],['gw','z0',2,'tls'],...ZTF]})},
-{k:'tradeoff',s:()=>({e:[...nodes(),...AP(),...SC(),...ZT()],f:[['s0','s1',2,'tls'],['z0','z1',2,'tls']]})},
-{k:'resumo',s:()=>({e:[...nodes(),users(9),GW(),IOD(),...AP({a1:['STRICT','ok']}),...ZT()],f:[['u','gw',3],['gw','z0',2,'tls'],...ZTF]})}
+{k:'tradeoff',s:()=>({e:[...nodes(),...AP({w:['+ sidecar']}),...ZT()],f:[['w0','a1',2,'tls'],['z0','z2',2,'tls']]})},
+{k:'resumo',s:()=>({e:[...nodes(),users(9),GW(),IOD(),...AP({a1:['STRICT + ALLOW','ok']}),...ZT()],f:[['u','gw',3],['gw','z0',2,'tls'],...ZTF]})}
 ]})()},
-cilium:{min:14,lvl:'adv',mod:6,extra:true,steps:(()=>{
+cilium:{min:20,lvl:'adv',mod:6,extra:true,steps:(()=>{
 const AP=(st={})=>[pod('w0',0,0,'web','web',{ic:'web',b:st.w}),pod('a0',0,2,'ok','api',{b:st.a0}),pod('a1',1,0,'ok','api',{b:st.a1}),pod('a2',2,0,'ok','api',{b:st.a2})];
 const KP=()=>[0,1,2].map(i=>pod('kp'+i,i,5,'other','kube-proxy',{ic:'loop',b:i===0?['iptables']:null}));
-const AG=b=>[0,1,2].map(i=>pod('ag'+i,i,4,'v2','cilium',{ic:'gauge',b:i===0&&b?[b]:null}));
+const AG=b=>[0,1,2].map(i=>pod('ag'+i,i,4,'v2','cilium-agent',{ic:'gauge',b:i===0&&b?[b]:null}));
 const ZT=()=>[0,1,2].map(i=>pod('z'+i,i,5,'v2','ztunnel',{ic:'shield'}));
 const X=b=>pod('x',1,2,'other',tl('attacker'),{ic:'user',b:b?[b,'bad']:null});
 const SVF=[['w0','sv',2],['sv','a1',1],['sv','a2',1]];
 const POL=b=>blk('pol',...at(30,-12),'violet','CiliumNetworkPolicy',{s:2.2,h:30,ic:'shield',b:b?[b]:null});
+const KN=()=>({id:'bn',t:'slab',x:0,y:-1,w:13,d:9,th:12,c:'paper',lb:'node-1 · kernel'});
+const KPOD=b=>[{id:'kp',t:'slab',x:0.6,y:0,w:4.2,d:3.6,z:12,th:10,c:'yellow',lb:'pod web',lr:1},blk('kw',2.7,1.8,'orange','web',{z:22,s:1.9,h:30,ic:'box',b:b?[b]:null})];
+const TC=b=>blk('tc',7.4,1.8,'violet','tc · eBPF',{z:12,s:2,h:30,ic:'shield',b:b?[b]:null});
+const NIC=b=>blk('nic',12,1.8,'grey','eth0',{z:12,s:1.9,h:28,ic:'srv',b:b?[b]:null});
+const MAP=b=>blk('map',7.4,6.4,'yellow',tl('maps'),{z:12,s:2,h:28,ic:'db',b:b?[b]:null});
+const AGN=()=>blk('agn',2.7,6.4,'violet','cilium-agent',{z:12,s:1.8,h:28,ic:'gauge'});
 return[
 {k:'contexto',s:()=>({e:[...nodes(),SV('api'),...AP(),...KP()],f:SVF})},
-{k:'conceito',s:()=>({e:[...nodes(),SV('api'),...AP(),...KP(),...AG('eBPF')],f:SVF})},
+{k:'conceito',s:()=>({e:[KN(),...KPOD(),TC(tl('verified')),NIC()],f:[['kw','tc',2],['tc','nic',2]]})},
+{k:'conceito',s:()=>({e:[KN(),...KPOD(),TC(),NIC(),MAP('ipcache · LB · CT'),AGN()],f:[['kw','tc',2],['tc','nic',2]],l:[['tc','map','d'],['agn','map','d']]})},
+{k:'conceito',s:()=>({e:[KN(),...KPOD('connect()'),TC('tc'),NIC('XDP'),MAP(),AGN()],f:[['kw','tc',2],['tc','nic',2]],l:[['tc','map','d']]})},
 {k:'solucao',cmd:'cilium install --set kubeProxyReplacement=true',s:()=>({e:[...nodes(),SV('eBPF'),...AP(),...AG()],f:SVF})},
-{k:'conceito',s:()=>({e:[...nodes(),...AP({w:['app=web']}),...AG(),X(),POL('app=web → api')],l:[['pol','a1','d']],f:[['w0','a1',2],['x','a1',2,'bad']]})},
-{k:'conceito',s:()=>({e:[...nodes(),...AP({a1:['GET ok','ok']}),...AG(),X('DELETE'),POL('L7: HTTP')],l:[['pol','a1','d']],f:[['w0','a1',2],['x','a1',2,'bad']]})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP({w:['id 48213']}),...AG(),X(),POL('app=web → api')],l:[['pol','a1','d']],f:[['w0','a1',2],['x','a1',2,'bad']]})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP({a1:['GET 200','ok']}),...AG(),X('DELETE 403'),POL('L7: HTTP')],l:[['pol','a1','d']],f:[['w0','a1',2],['x','a1',2,'bad']]})},
+{k:'conceito',cmd:'hubble observe --verdict DROPPED',s:()=>({e:[...nodes(),...AP(),...AG('Hubble'),X('Policy denied'),blk('hb',...at(30,-12),'yellow','Hubble Relay',{s:2.2,h:30,ic:'log'})],f:[['w0','a1',2],['x','a1',2,'bad']],l:[['hb','ag0','d'],['hb','ag1','d']]})},
 {k:'solucao',cmd:'cilium install --set encryption.enabled=true --set encryption.type=wireguard',s:()=>({e:[...nodes(),...AP({a0:[tl('sameNode')]}),...AG('WireGuard')],f:[['w0','a1',2,'tls'],['w0','a2',2,'tls'],['w0','a0',1]]})},
 {k:'conceito',cmd:'kubectl label namespace default io.cilium/mtls-enabled=true',s:()=>({e:[...nodes(),...AP(),...AG(),...ZT(),X(tl('plain'))],f:[['z0','z1',2,'tls'],['x','a1',2]]})},
 {k:'solucao',cmd:'cilium upgrade --set gatewayAPI.enabled=true',s:()=>({e:[...nodes(),users(9),blk('gw',...at(16.9,-18),'yellow','Gateway',{ic:'globe',b:['cilium']}),...AP(),...AG('Envoy')],f:[['u','gw',3],['gw','a1',2],['gw','a2',2]]})},

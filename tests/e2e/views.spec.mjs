@@ -263,7 +263,7 @@ for (const [lang, tag] of [['pt', 'fora da prova'], ['en', 'not on the exams']])
     await expect(page.locator('#side details[data-m="6"] summary .xtag')).toHaveText(tag);
     await expect(page.locator('#side .progc .ph span')).toHaveText(/\/ 27$/);
     await expect(page.locator('#prog')).toHaveText(lang === 'pt' ? 'Extra 1 de 3' : 'Extra 1 of 3');
-    await page.evaluate(() => { location.hash = 'istio-4'; });
+    await page.evaluate(() => { location.hash = 'istio-5'; });
     await expect(page.locator('#leg')).toContainText(lang === 'pt' ? 'tráfego criptografado' : 'encrypted traffic');
     expect(errors).toEqual([]);
   });
