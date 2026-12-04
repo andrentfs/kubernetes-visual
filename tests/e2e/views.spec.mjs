@@ -268,3 +268,19 @@ for (const [lang, tag] of [['pt', 'fora da prova'], ['en', 'not on the exams']])
     expect(errors).toEqual([]);
   });
 }
+
+// Barra de passos: nomes aparecem quando cabem; apertada, o nome aparece ao focar/passar o mouse.
+test('barra de passos: nomes quando cabem; apertada mostra o nome ao focar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, 'gitops-4', 'pt');
+  await expect(page.locator('#dots')).not.toHaveClass(/tight/);
+  await expect(page.locator('#dots .dot').nth(10).locator('em')).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(page.locator('#dots')).toHaveClass(/tight/);
+  const em = page.locator('#dots .dot').nth(10).locator('em');
+  await expect(em).toBeHidden();
+  await page.locator('#dots .dot').nth(10).locator('button').focus();
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+  await expect(em).toBeVisible();
+  await expect(em).toHaveText('App of apps');
+});

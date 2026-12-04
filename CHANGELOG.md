@@ -4,6 +4,13 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Changed — design review of the Extras (emil-design-eng checklist)
+- **Legend**: “encrypted traffic” now shows the same blue dot **with the padlock** used in the diagram.
+- **Menu**: the “not on the exams” tag sits on its own line under “07. Extras”, so the folder title no longer wraps awkwardly. The tag also shows in the collapsed rail tooltip and in the folder’s pop-out menu.
+- **Progress card**: no longer lists the Extras row; it only tracks the 27 exam lessons (the folder keeps its own 0/3 counter).
+- **Step bar**: step names are hidden only when the longest word doesn’t fit (measured with the real font), instead of a fixed 62 px per step. When the bar is tight, hovering or focusing a step with the keyboard shows its name in a small label, without moving the layout.
+- **GitOps lesson**: shorter step names (e.g. “Fonte”, “Aplicar”, “Auto sync”), so all 13 names fit on common screens.
+
 ### Added — Extras: GitOps with Flux and Argo CD
 - New lesson **GitOps: Flux and Argo CD** (13 steps, PT/EN) in the 07. Extras folder, suggested in the LinkedIn comments: the problem with manual deploys, the four OpenGitOps principles, pull instead of push, drift being reverted; then **Flux** (bootstrap, GitRepository, Kustomization with prune, a commit becoming a deploy) and **Argo CD** (Application, Synced/Healthy, automated sync with prune and selfHeal, which are off by default, and the **app of apps** pattern, with ApplicationSet as the docs’ recommendation for new clusters), closing with Flux vs Argo CD.
 - Sources checked on 3 Dec 2026 (opengitops.dev, Flux v2.10 and Argo CD stable docs) in [`docs/extras-references.md`](docs/extras-references.md).
