@@ -4,6 +4,14 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added — questions inside the lessons and spaced review (ADR-008, pilot: module 01)
+- **Guess before you see**: before a key step, the diagram pauses and asks what will happen; the answer is revealed by the animation (“See what happens ▶”). Always skippable. Placed only where the outcome is counterintuitive (about 1 every 4–5 steps, never in the first 2).
+- **Point it out**: click the right component in the diagram (also works with Tab + Enter). The card moves so it never covers the target.
+- **Check what stuck**: 3 questions at the end of each lesson.
+- **Review** (`#revisao`): spaced repetition with Leitner boxes (wrong → 10 min; right → 1, 3, 7, 14, 30 days), lessons mixed, options shuffled, counter in the menu and a banner at the top of the lessons. Saved in the browser.
+- **Exam seals**: each question shows the exam domain and weight from the official CNCF curriculum (checked 2026-12-04), e.g. “KCNA · Kubernetes Fundamentals · 44%”.
+- Pilot covers *Why Kubernetes?*, *Anatomy of a cluster* and *Container images* (17 questions, PT/EN). New tests: 7 unit (scheduler), 5 content, 6 E2E.
+
 ### Fixed — step tables in narrow boxes
 - Collapsed menu: completed folders also show their count (✓ 3/3), like every other folder.
 - Tables inside a step (e.g. the rollout summary) broke words letter by letter on phones and in the full-screen text panel. Cells now wrap between words, the first column wraps too, and a table that still doesn’t fit scrolls sideways.

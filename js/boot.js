@@ -10,7 +10,7 @@
   window.K8S_LANG=l;
   try{if(localStorage.getItem('k8s-side')==='0')document.body.classList.add('sidecol')}catch(e){}  // menu lateral recolhido
   function add(src,cb){var s=document.createElement('script');s.src=src;s.async=false;if(cb){s.onload=cb;s.onerror=cb}document.head.appendChild(s)}
-  ['i18n/'+l+'.js','js/content.js','js/renderer.js','js/ui.js'].forEach(function(src){add(src)});
+  ['i18n/'+l+'.js','js/content.js','js/renderer.js','js/recall/ui.js','js/ui.js'].forEach(function(src){add(src)});
   /** Carrega scripts sob demanda, em ordem, e chama cb depois do último (ex.: o simulador). */
   var loaded={};
   window.K8S_load=function(list,cb){

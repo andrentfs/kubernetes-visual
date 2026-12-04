@@ -485,3 +485,78 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
    a 1ª coluna também quebra; se ainda não couber, a tabela rola de lado (04/12/2026) */
 .panel .tbl th,.panel .tbl td,.tbl th,.tbl td{overflow-wrap:normal;word-break:normal}
 .tbl tbody th{white-space:normal}
+
+/* ───────── Perguntas das lições e revisão (ADR-008) ─────────
+   Animação pela skill de design: entra com escala .96→1 em 200 ms ease-out (nunca de 0), botão afunda .97 em 160 ms,
+   certo/errado por cor e ícone (sem tremer: aparece dezenas de vezes), teclado sem animação extra. */
+.dia{position:relative}
+.rq{position:absolute;left:50%;bottom:14px;z-index:6;width:min(640px,calc(100% - 28px));box-sizing:border-box;padding:12px 14px 10px;container-type:inline-size;background:var(--card);border:1.5px solid var(--ink);border-radius:14px;box-shadow:2px 3px 0 var(--drop),0 18px 40px -18px rgba(40,30,20,.45);
+  opacity:0;transform:translate(-50%,8px) scale(.96);transform-origin:50% 100%;transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out)}
+.rq.in{opacity:1;transform:translate(-50%,0) scale(1)}
+.rq:focus{outline:none}.rq:focus-visible{outline:2.5px solid var(--k8s);outline-offset:3px}
+.dia.asking .dfoot .cap{visibility:hidden}
+@container (min-width:520px){.rq .rqo{grid-template-columns:1fr 1fr}}
+.rq .rqq{margin-bottom:8px}.rq .rqb{padding:7px 9px;font-size:12.5px}
+.rq[data-pos=top]{bottom:auto;top:70px;transform-origin:50% 0;transform:translate(-50%,-8px) scale(.96)}
+.rq[data-pos=top].in{transform:translate(-50%,0) scale(1)}
+.rqtop{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:6px}
+.rqk{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.rqk svg,.rchk h3 svg,.rvlink svg,.rvrb svg,.rvban>svg{width:16px;height:16px;flex:none}
+.seal{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--yel);border:1px solid light-dark(#e6c98e,#7a6230);white-space:nowrap}
+.rqq{margin:2px 0 10px;font-weight:700;line-height:1.45}
+.rqh{margin:-4px 0 8px;font-size:12px;color:var(--muted)}
+.rqo{display:grid;gap:7px}
+.rqb{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:22px minmax(0,1fr) 18px;align-items:center;gap:9px;padding:8px 10px;border:1.5px solid var(--line2);border-radius:10px;background:var(--paper2);font-size:13px;line-height:1.4;
+  transition:transform 160ms var(--ease-out),background-color 200ms ease,border-color 200ms ease}
+.rqb kbd{display:grid;place-items:center;width:20px;height:20px;border:1px solid var(--line2);border-radius:5px;font:700 10.5px "JetBrains Mono",monospace;background:var(--card)}
+.rqb:hover:not(:disabled){border-color:var(--ink)}
+.rqb:active:not(:disabled){transform:scale(.97)}
+.rqb:focus-visible{outline:2.5px solid var(--k8s);outline-offset:2px}
+.rqb:disabled{cursor:default}
+.rqb.ok{background:var(--green);border-color:#4d8a46}.rqb.ok i::before{content:'✓';font-weight:800;color:#2f6a2a}
+.rqb.bad{background:var(--red);border-color:var(--redink)}.rqb.bad i::before{content:'✗';font-weight:800;color:var(--redink)}
+.rqb:disabled:not(.ok):not(.bad){opacity:.6}
+.rqf{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 200ms var(--ease-out),opacity 200ms ease;font-size:12.8px;line-height:1.5}
+.rqf>*{min-height:0}
+.answered .rqf,.rqf:not(:empty){grid-template-rows:1fr;opacity:1;margin-top:9px}
+.rqf b.ok{color:#2f6a2a}.rqf b.bad{color:var(--redink)}.rqf small{display:block;margin-top:4px;color:var(--muted)}
+.rqa{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+.rqskip{all:unset;cursor:pointer;font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:6px 2px}
+.rqskip:focus-visible{outline:2px solid var(--k8s);outline-offset:2px;border-radius:4px}
+.rqa .rqgo{min-height:40px;margin-left:auto}
+/* “Aponte no desenho”: blocos viram botões */
+#sv.picking #fg>g.ent[role=button]{cursor:pointer}
+#sv.picking #fg>g.ent[role=button] path.ol{transition:stroke-width 150ms var(--ease-out)}
+#sv.picking #fg>g.ent[role=button]:hover path.ol,#sv.picking #fg>g.ent[role=button]:focus-visible path.ol{stroke-width:4}
+#sv.picking #fg>g.ent[role=button]:focus{outline:none}
+@keyframes rqpulse{0%{filter:drop-shadow(0 0 0 rgba(95,174,87,0))}35%{filter:drop-shadow(0 0 10px rgba(95,174,87,.95))}100%{filter:drop-shadow(0 0 0 rgba(95,174,87,0))}}
+@keyframes rqbad{0%,100%{filter:none}30%{filter:drop-shadow(0 0 9px rgba(192,57,43,.9))}}
+@keyframes rqshow{0%,100%{filter:none}25%,75%{filter:drop-shadow(0 0 11px rgba(95,174,87,1))}50%{filter:drop-shadow(0 0 2px rgba(95,174,87,.4))}}
+#fg>g.ent.hit-ok{animation:rqpulse 700ms var(--ease-out)}
+#fg>g.ent.hit-bad{animation:rqbad 600ms ease}
+#fg>g.ent.hit-show{animation:rqshow 1200ms ease}
+/* Confira se ficou (último passo) e página Revisão */
+.rchk{margin-top:16px;padding-top:14px;border-top:1.5px dashed var(--line2)}
+.rchk h3{display:flex;align-items:center;gap:7px;margin:0 0 10px;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
+.rqc{padding:12px 0;border-bottom:1px solid var(--line)}.rqc:last-of-type{border-bottom:0}
+.rqsum{margin:8px 0 0;font-size:13px}.rqsum:empty{display:none}
+.rv{padding:22px 24px;max-width:780px;margin:0 auto}.rv h1{margin:0 0 6px}.rv .lede{margin:0 0 14px;color:var(--muted)}
+.rvn{font-weight:800;margin:0 0 4px}.rvempty{padding:18px;border:1.5px dashed var(--line2);border-radius:12px;color:var(--muted)}
+.rvl{font-size:11.5px;color:var(--muted)}
+.rvdone{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--green);border:1.5px solid #4d8a46;font-weight:800;animation:rvdone 500ms var(--ease-back)}
+@keyframes rvdone{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+/* menu: atalho para a Revisão com o número de perguntas vencidas */
+.rvlink{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:9px 12px;border:1.5px solid var(--line2);border-radius:12px;color:inherit;text-decoration:none;font-weight:700;font-size:13px}
+.rvlink:hover{border-color:var(--ink)}
+.rvlink i,.rvrb i{margin-left:auto;font-style:normal;font:700 11px "JetBrains Mono",monospace;color:var(--muted)}
+.rvlink.has i,.rvrb.has i{color:#fff;background:var(--redink);border-radius:999px;padding:1px 7px}
+.rail .rvrb{text-decoration:none;color:inherit}
+.rail .rvrb i{margin:0}
+.rail .rvrb small{font-size:8.5px}
+.rvban{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;margin-bottom:12px;border:1.5px solid var(--ink);border-radius:14px;background:var(--yel);box-shadow:1.5px 2.5px 0 var(--drop)}
+.rvban[hidden]{display:none}
+.rvban>b{flex:1;min-width:160px}
+.rvban .pop{min-height:38px}
+.rvlater{all:unset;cursor:pointer;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion:reduce){.rq{transform:translate(-50%,0);transition:opacity 200ms ease}.rq.in{transform:translate(-50%,0)}.rqb{transition:background-color 200ms ease,border-color 200ms ease}.rqb:active:not(:disabled){transform:none}.rvdone{animation:none}}
+@media (max-width:700px){.rq,.rq[data-pos=top]{order:1;position:relative;left:auto;top:auto;bottom:auto;width:auto;margin:10px 8px 8px;padding:12px;transform:translateY(8px) scale(.96)}.rq.in,.rq[data-pos=top].in{transform:none}}
