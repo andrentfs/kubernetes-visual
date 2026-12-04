@@ -101,7 +101,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p>With maxSurge: 0 and maxUnavailable: 1, the order flips: an old pod leaves first to make room. If the new one never becomes ready, the store sits through the stuck rollout with 2 of 3 pods, as in the diagram.</p>
 <p class="nt warn"><b>Watch out:</b> They can’t both be 0: the rollout would have no way to make progress.</p>
 <table><thead><tr><th>Setting</th><th>Stuck rollout, 3 replicas</th></tr></thead><tbody><tr><td>maxSurge 1, maxUnavailable 0 (default with 3 replicas)</td><td>4 pods: 3 old ones serve + 1 new one that never becomes ready</td></tr><tr><td>maxSurge 0, maxUnavailable 1</td><td>3 pods: 2 old ones serve + 1 new one that never becomes ready</td></tr></tbody></table></section>
-<section class="st"><h3><span>Step 12 · Solution</span>The rollout deadline: progressDeadlineSeconds</h3>
+<section class="st"><h3><span>Step 12 · Solution</span>The rollout has a deadline</h3>
 <p>The Deployment doesn’t wait silently forever. After progressDeadlineSeconds without progress (600 seconds by default), it sets the Progressing condition to False with reason ProgressDeadlineExceeded. kubectl rollout status prints the error and exits with a non-zero code: that’s what makes the pipeline fail.</p>
 <p>Kubernetes doesn’t roll back on its own: it only reports, and the controller keeps retrying. The decision is yours, with kubectl rollout undo, or a delivery tool on top of it.</p>
 <p class="nt key"><b>Key idea:</b> Readiness probe + maxUnavailable: 0 + rollout status in the pipeline: a bad version stops at the first pod and the pipeline flags it.</p>

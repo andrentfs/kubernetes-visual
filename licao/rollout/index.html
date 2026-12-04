@@ -101,7 +101,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p>Com maxSurge: 0 e maxUnavailable: 1, a ordem se inverte: um pod antigo sai primeiro para abrir espaço. Se o novo nunca fica pronto, a loja passa o rollout travado com 2 de 3 pods, como no diagrama.</p>
 <p class="nt warn"><b>Atenção:</b> Os dois não podem ser 0 ao mesmo tempo: o rollout não teria como andar.</p>
 <table><thead><tr><th>Ajuste</th><th>Rollout travado, 3 réplicas</th></tr></thead><tbody><tr><td>maxSurge 1, maxUnavailable 0 (padrão com 3 réplicas)</td><td>4 pods: 3 antigos atendem + 1 novo que não fica pronto</td></tr><tr><td>maxSurge 0, maxUnavailable 1</td><td>3 pods: 2 antigos atendem + 1 novo que não fica pronto</td></tr></tbody></table></section>
-<section class="st"><h3><span>Passo 12 · Solução</span>O prazo do rollout: progressDeadlineSeconds</h3>
+<section class="st"><h3><span>Passo 12 · Solução</span>O rollout tem prazo</h3>
 <p>O Deployment não espera em silêncio para sempre. Depois de progressDeadlineSeconds sem progresso (o padrão é 600 segundos), ele marca a condição Progressing como False, com o motivo ProgressDeadlineExceeded. O kubectl rollout status mostra o erro e sai com código diferente de zero: é isso que faz a pipeline falhar.</p>
 <p>O Kubernetes não volta atrás sozinho: ele só avisa, e o controller continua tentando. Quem decide é você, com kubectl rollout undo, ou uma ferramenta de entrega acima dele.</p>
 <p class="nt key"><b>Ideia-chave:</b> Readiness probe + maxUnavailable: 0 + rollout status na pipeline: a versão ruim para no primeiro pod e a pipeline acusa.</p>
