@@ -103,7 +103,7 @@ escala:{min:12,lvl:'int',mod:2,steps:[
 {k:'tradeoff',s:()=>({e:[...nodes({2:{st:'new'}}),UE(9),hpa('hi','2 → 7'),SVE(),pod('e0',0,1,'ok','api',{m:96}),pod('e1',1,1,'ok','api',{m:97}),...others(),pod('e6',2,1,'pend','api',{b:[tl('booting')]}),pod('e7',2,0,'pend','api'),pod('e8',2,2,'pend','api')],f:[['u','sv',4],['sv','e0',2,'heavy'],['sv','e1',2,'heavy'],['sv','e0',1,'bad']]})},
 {k:'resumo',s:()=>({e:[...nodes(),UE(9),hpa('',tl('auto')),SVE(),pod('e0',0,1,'ok','api',{m:60}),pod('e1',1,1,'ok','api',{m:61}),pod('e6',2,1,'ok','api',{m:59})],f:[['u','sv',3],['sv','e0',1],['sv','e1',1],['sv','e6',1]]})}
 ]},
-rollout:{min:11,lvl:'int',mod:2,steps:[
+rollout:{min:14,lvl:'int',mod:2,steps:[
 {k:'contexto',s:()=>({e:[...nodes(),UR6(),SV(),pod('r1a',0,1,'ok','v1'),pod('r1b',1,1,'ok','v1'),pod('r1c',2,1,'ok','v1')],f:[['u','sv',3],['sv','r1a',1],['sv','r1b',1],['sv','r1c',1]]})},
 {k:'problema',s:()=>({e:[...nodes(),UR6(),SV(tl('maint'),undefined,undefined),pod('r1a',0,1,'dead','v1'),pod('r1b',1,1,'dead','v1'),pod('r1c',2,1,'dead','v1')],f:[['u','sv',4,'bad']]})},
 {k:'solucao',cmd:'kubectl set image deployment/api api=loja/api:2.0',s:()=>({e:[...nodes(),UR6(),SV(),pod('r1a',0,1,'ok','v1'),pod('r1b',1,1,'ok','v1'),pod('r1c',2,1,'ok','v1'),pod('r2a',0,3,'pend','v2')],f:[['u','sv',3],['sv','r1a',1],['sv','r1b',1],['sv','r1c',1]]})},
@@ -113,6 +113,9 @@ rollout:{min:11,lvl:'int',mod:2,steps:[
 {k:'solucao',cmd:'kubectl rollout status deployment/api',s:()=>({e:[...nodes(),UR6(),SV(),pod('r2a',0,3,'v2','v2'),pod('r2b',1,3,'v2','v2'),pod('r2c',2,3,'v2','v2')],f:[['u','sv',3],['sv','r2a',1],['sv','r2b',1],['sv','r2c',1]]})},
 {k:'problema',s:()=>({e:[...nodes(),UR6(),SV(),pod('r2a',0,3,'v2','v2',{b:['500','bad']}),pod('r2b',1,3,'v2','v2'),pod('r2c',2,3,'v2','v2',{b:['500','bad']})],f:[['u','sv',3],['sv','r2a',1,'bad'],['sv','r2b',1],['sv','r2c',1,'bad']]})},
 {k:'solucao',cmd:'kubectl rollout undo deployment/api',s:()=>({e:[...nodes(),UR6(),SV(),pod('r3a',0,1,'new','v1'),pod('r3b',1,1,'new','v1'),pod('r3c',2,1,'new','v1')],f:[['u','sv',3],['sv','r3a',1],['sv','r3b',1],['sv','r3c',1]]})},
+{k:'problema',cmd:'kubectl set image deployment/api api=loja/api:2.1',s:()=>({e:[...nodes(),UR6(),SV(),pod('r3a',0,1,'ok','v1'),pod('r3b',1,1,'ok','v1'),pod('r3c',2,1,'ok','v1'),pod('r4a',0,3,'pend','v2.1',{b:['Not Ready','bad']}),pod('k2',0,5,'other','kubelet',{ic:'srv'})],f:[['u','sv',3],['sv','r3a',1],['sv','r3b',1],['sv','r3c',1],['k2','r4a',2,'hc']]})},
+{k:'conceito',s:()=>({e:[...nodes(),UR6(),SV(),pod('r3b',1,1,'ok','v1'),pod('r3c',2,1,'ok','v1'),pod('r4a',0,3,'pend','v2.1',{b:['Not Ready','bad']})],f:[['u','sv',3],['sv','r3b',1],['sv','r3c',1]]})},
+{k:'solucao',cmd:'kubectl rollout status deployment/api',s:()=>({e:[...nodes(),UR6(),SV(),pod('r3a',0,1,'ok','v1'),pod('r3b',1,1,'ok','v1'),pod('r3c',2,1,'ok','v1'),pod('r4a',0,3,'pend','v2.1',{b:['ProgressDeadlineExceeded','bad']})],f:[['u','sv',3],['sv','r3a',1],['sv','r3b',1],['sv','r3c',1]]})},
 {k:'conceito',s:()=>({e:[...nodes(),UR6(),SV(),pod('r3a',0,1,'ok','v1'),pod('r3b',1,1,'dead','v1',{b:[tl('frozen'),'bad']}),pod('r3c',2,1,'ok','v1'),pod('k1',1,3,'other','kubelet',{ic:'srv'})],f:[['u','sv',3],['sv','r3a',2],['sv','r3c',2],['k1','r3b',2,'hc']]})},
 {k:'resumo',s:()=>({e:[...nodes(),UR6(),SV(),pod('r3a',0,1,'ok','v1'),pod('r3b',1,1,'new','v1',{b:[tl('restarted'),'ok']}),pod('r3c',2,1,'ok','v1')],f:[['u','sv',3],['sv','r3a',1],['sv','r3b',1],['sv','r3c',1]]})}
 ]},

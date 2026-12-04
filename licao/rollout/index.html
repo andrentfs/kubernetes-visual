@@ -25,7 +25,7 @@
 <meta name="twitter:title" content="Atualizar sem derrubar">
 <meta name="twitter:description" content="Publicar uma versão nova com a loja cheia, sem um segundo fora do ar, e voltar atrás se der errado.">
 <meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Atualizar sem derrubar","description":"Publicar uma versão nova com a loja cheia, sem um segundo fora do ar, e voltar atrás se der errado.","url":"https://andrentfs.github.io/kubernetes-visual/licao/rollout/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT11M","educationalLevel":"Intermediário","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Atualizar sem derrubar","description":"Publicar uma versão nova com a loja cheia, sem um segundo fora do ar, e voltar atrás se der errado.","url":"https://andrentfs.github.io/kubernetes-visual/licao/rollout/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT14M","educationalLevel":"Intermediário","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
 <style>
 body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
 main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
@@ -46,11 +46,11 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p class="bc"><a href="../../?lang=pt">Kubernetes Visual</a> / Operação · <a href="../../en/lesson/rollout/" hreflang="en">English version</a></p>
 <h1>Atualizar sem derrubar</h1>
 <p class="lede">Publicar uma versão nova com a loja cheia, sem um segundo fora do ar, e voltar atrás se der errado.</p>
-<p class="chips"><span>11 min</span><span>Intermediário</span><span>11 passos</span></p>
+<p class="chips"><span>14 min</span><span>Intermediário</span><span>14 passos</span></p>
 <a class="cta" href="../../?lang=pt#rollout-1">▶ Abrir a lição interativa</a>
 <p><small>Esta é a versão em texto. A lição interativa tem o diagrama animado de cada passo.</small></p>
 <h2>Você vai aprender</h2>
-<ul><li>Entender por que parar tudo para atualizar é ruim</li><li>Saber como funciona um rolling update</li><li>Desfazer uma versão ruim com rollback</li><li>Diferenciar readiness e liveness probes</li></ul>
+<ul><li>Entender por que parar tudo para atualizar é ruim</li><li>Saber como funciona um rolling update</li><li>Desfazer uma versão ruim com rollback</li><li>Ver onde um rollout travado para com maxSurge e maxUnavailable</li><li>Diferenciar readiness e liveness probes</li></ul>
 <h2>Passo a passo</h2>
 <section class="st"><h3><span>Passo 1 · Contexto</span>A versão 2.0 está pronta</h3>
 <p>A loja roda com 3 pods da versão 1.0 da API. A equipe terminou a 2.0, com um carrinho novo, e quer publicar hoje à tarde, com a loja cheia.</p>
@@ -91,14 +91,29 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p>O processo é o mesmo rolling update, só que ao contrário: liga pods 1.0, espera ficarem prontos, desliga os 2.0. Em um ou dois minutos a loja está como antes, sem sair do ar.</p>
 <p class="nt key"><b>Ideia-chave:</b> Como voltar atrás é fácil e seguro, publicar versões novas deixa de dar medo. Times que publicam com frequência dependem disso.</p>
 <pre><code>kubectl rollout undo deployment/api</code></pre></section>
-<section class="st"><h3><span>Passo 10 · Conceito</span>Liveness probe: “ainda está vivo?”</h3>
+<section class="st"><h3><span>Passo 10 · Problema</span>E se o pod novo nunca fica pronto?</h3>
+<p>Na semana seguinte sai a 2.1. Dessa vez o bug quebra a conexão com o banco, e o /health responde erro: o pod novo liga, mas a readiness probe nunca diz sim.</p>
+<p>O rollout para ali. Com 3 réplicas e os valores padrão, o Deployment criou só 1 pod novo e manteve os 3 antigos atendendo. O cliente não percebe nada; só quem acompanha o rollout vê que ele não anda.</p>
+<p class="nt key"><b>Ideia-chave:</b> Um rollout parado não derruba a loja: os pods antigos só saem depois que os novos ficam prontos.</p>
+<pre><code>kubectl set image deployment/api api=loja/api:2.1</code></pre></section>
+<section class="st"><h3><span>Passo 11 · Conceito</span>maxSurge e maxUnavailable decidem onde ele para</h3>
+<p>maxSurge é quantos pods podem existir além das réplicas; maxUnavailable é quantos podem faltar. O padrão é 25% para os dois, com o maxSurge arredondando para cima e o maxUnavailable para baixo. Com 3 réplicas, isso dá 1 a mais e 0 a menos: por isso os 3 antigos ficaram no passo anterior.</p>
+<p>Com maxSurge: 0 e maxUnavailable: 1, a ordem se inverte: um pod antigo sai primeiro para abrir espaço. Se o novo nunca fica pronto, a loja passa o rollout travado com 2 de 3 pods, como no diagrama.</p>
+<p class="nt warn"><b>Atenção:</b> Os dois não podem ser 0 ao mesmo tempo: o rollout não teria como andar.</p>
+<table><thead><tr><th>Ajuste</th><th>Rollout travado, 3 réplicas</th></tr></thead><tbody><tr><td>maxSurge 1, maxUnavailable 0 (padrão com 3 réplicas)</td><td>4 pods: 3 antigos atendem + 1 novo que não fica pronto</td></tr><tr><td>maxSurge 0, maxUnavailable 1</td><td>3 pods: 2 antigos atendem + 1 novo que não fica pronto</td></tr></tbody></table></section>
+<section class="st"><h3><span>Passo 12 · Solução</span>O prazo do rollout: progressDeadlineSeconds</h3>
+<p>O Deployment não espera em silêncio para sempre. Depois de progressDeadlineSeconds sem progresso (o padrão é 600 segundos), ele marca a condição Progressing como False, com o motivo ProgressDeadlineExceeded. O kubectl rollout status mostra o erro e sai com código diferente de zero: é isso que faz a pipeline falhar.</p>
+<p>O Kubernetes não volta atrás sozinho: ele só avisa, e o controller continua tentando. Quem decide é você, com kubectl rollout undo, ou uma ferramenta de entrega acima dele.</p>
+<p class="nt key"><b>Ideia-chave:</b> Readiness probe + maxUnavailable: 0 + rollout status na pipeline: a versão ruim para no primeiro pod e a pipeline acusa.</p>
+<pre><code>kubectl rollout status deployment/api</code></pre></section>
+<section class="st"><h3><span>Passo 13 · Conceito</span>Liveness probe: “ainda está vivo?”</h3>
 <p>Às vezes um programa trava sem morrer: o processo continua ligado, mas não responde a nada. Para o sistema operacional, ele parece vivo.</p>
 <p>A liveness probe é outro health check do kubelet: “você ainda responde?”. Se o pod falha algumas vezes seguidas, o kubelet reinicia o container. A readiness tira do Service; a liveness reinicia.</p>
 </section>
-<section class="st"><h3><span>Passo 11 · Resumo</span>Resumo: atualizar sem medo</h3>
+<section class="st"><h3><span>Passo 14 · Resumo</span>Resumo: atualizar sem medo</h3>
 <p>O container travado foi reiniciado pelo kubelet e voltou para o Service sozinho.</p>
 <p class="nt good"><b>Bom saber:</b> Para trocas ainda mais cautelosas existem estratégias como canary (mandar só 5% dos clientes para a versão nova) e blue-green (duas cópias completas, troca instantânea).</p>
-<table><thead><tr><th>Recurso</th><th>Pergunta</th><th>O que faz</th></tr></thead><tbody><tr><td>Rolling update</td><td>Como trocar?</td><td>Um pod por vez, sem parar</td></tr><tr><td>Readiness</td><td>Pode atender?</td><td>Tira ou põe no Service</td></tr><tr><td>Liveness</td><td>Está vivo?</td><td>Reinicia o container</td></tr><tr><td>Rollback</td><td>Deu errado?</td><td>Volta à versão anterior</td></tr></tbody></table></section>
+<table><thead><tr><th>Recurso</th><th>Pergunta</th><th>O que faz</th></tr></thead><tbody><tr><td>Rolling update</td><td>Como trocar?</td><td>Um pod por vez, sem parar</td></tr><tr><td>Readiness</td><td>Pode atender?</td><td>Tira ou põe no Service</td></tr><tr><td>Liveness</td><td>Está vivo?</td><td>Reinicia o container</td></tr><tr><td>maxSurge / maxUnavailable</td><td>Em que ritmo?</td><td>Pods a mais / a menos na troca</td></tr><tr><td>Rollback</td><td>Deu errado?</td><td>Volta à versão anterior</td></tr></tbody></table></section>
 <a class="cta" href="../../?lang=pt#rollout-1">▶ Abrir a lição interativa</a>
 <nav class="pn"><a href="../../licao/sched/" rel="prev">Lição anterior: Scheduling: recursos, afinidade e taints</a><a href="../../licao/probes/" rel="next">Próxima lição: Health checks: readiness, liveness e startup</a></nav>
 </main>

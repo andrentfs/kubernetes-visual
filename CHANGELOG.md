@@ -4,6 +4,12 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added — stuck rollout in “Updating without downtime” (11 → 14 steps; checked against the Kubernetes Deployment docs, 2026-12-03)
+- **Stuck**: version 2.1 fails its readiness probe; with 3 replicas and the defaults (maxSurge 25% rounds up to 1, maxUnavailable 25% rounds down to 0) the Deployment creates 1 new pod and keeps the 3 old ones serving.
+- **maxSurge**: what each setting means, why they can’t both be 0, and the same stuck rollout with maxSurge 0 / maxUnavailable 1 (an old pod leaves first, so only 2 of 3 serve).
+- **Deadline**: progressDeadlineSeconds (600 s by default) → condition Progressing=False, reason ProgressDeadlineExceeded; `kubectl rollout status` exits non-zero; Kubernetes reports but does not roll back on its own.
+- Suggested in a LinkedIn comment. **Menu**: the counts (0/3, 0/7…) in the open menu no longer shrink on two-line items, so they all end at the same right edge.
+
 ### Changed — diagrams always animate; menu alignment
 - **Animation**: the diagrams now animate the same way for everyone, including people whose system has “reduce motion” turned on (before, they saw packets standing still unless they clicked “Animate”). The extra “Animate” button was removed. To stop the motion, use the Pause button. Interface controls (menus, buttons) still follow the system setting.
 - **Menu**: in items whose name wraps to two lines, the arrow, the folder and the count line up with the first line. In the progress card, names wrap like in the menu instead of being cut with “…”.

@@ -479,3 +479,5 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
 .rail .rb i,.rail .rb i.ok{position:static;font-size:8.5px;font-weight:700;line-height:1.2;border:0;background:none;padding:0;color:var(--muted)}
 .rail .rb i.ok{color:var(--green4,#2f6a2a)}
 .progc li b{margin-top:1px}
+/* Menu aberto: a contagem (0/3, 0/7…) não encolhe quando o nome quebra linha, então todas terminam na mesma borda direita */
+.side summary>span{flex:none;text-align:right;min-width:3.4em}
