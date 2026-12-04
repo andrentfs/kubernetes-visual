@@ -481,3 +481,7 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
 .progc li b{margin-top:1px}
 /* Menu aberto: a contagem (0/3, 0/7…) não encolhe quando o nome quebra linha, então todas terminam na mesma borda direita */
 .side summary>span{flex:none;text-align:right;min-width:3.4em}
+/* Tabelas dos passos: em caixas estreitas o texto quebra entre palavras (não letra por letra);
+   a 1ª coluna também quebra; se ainda não couber, a tabela rola de lado (04/12/2026) */
+.panel .tbl th,.panel .tbl td,.tbl th,.tbl td{overflow-wrap:normal;word-break:normal}
+.tbl tbody th{white-space:normal}

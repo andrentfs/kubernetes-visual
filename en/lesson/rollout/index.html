@@ -112,6 +112,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 </section>
 <section class="st"><h3><span>Step 14 · Summary</span>Summary: updating without fear</h3>
 <p>The frozen container was restarted by the kubelet and rejoined the Service on its own.</p>
+<p>Updating without downtime takes several pieces: the rolling update swaps one pod at a time, probes decide who can take customers, maxSurge and maxUnavailable set the pace, and rollback undoes what went wrong.</p>
 <p class="nt good"><b>Good to know:</b> For even more careful releases there are strategies like canary (sending only 5% of customers to the new version) and blue-green (two full copies, instant switch).</p>
 <table><thead><tr><th>Feature</th><th>Question</th><th>What it does</th></tr></thead><tbody><tr><td>Rolling update</td><td>How to swap?</td><td>One pod at a time, no stop</td></tr><tr><td>Readiness</td><td>Can it serve?</td><td>Adds or removes from the Service</td></tr><tr><td>Liveness</td><td>Is it alive?</td><td>Restarts the container</td></tr><tr><td>maxSurge / maxUnavailable</td><td>How fast?</td><td>Pods extra / missing during the swap</td></tr><tr><td>Rollback</td><td>Did it go wrong?</td><td>Goes back to the last version</td></tr></tbody></table></section>
 <a class="cta" href="../../../?lang=en#rollout-1">▶ Open the interactive lesson</a>

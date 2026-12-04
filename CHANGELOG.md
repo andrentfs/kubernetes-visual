@@ -4,6 +4,10 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Fixed — step tables in narrow boxes
+- Tables inside a step (e.g. the rollout summary) broke words letter by letter on phones and in the full-screen text panel. Cells now wrap between words, the first column wraps too, and a table that still doesn’t fit scrolls sideways.
+- Rollout summary: a sentence tying the lesson together (rolling update, probes, maxSurge/maxUnavailable, rollback) before the table.
+
 ### Added — stuck rollout in “Updating without downtime” (11 → 14 steps; checked against the Kubernetes Deployment docs, 2026-12-03)
 - **Stuck**: version 2.1 fails its readiness probe; with 3 replicas and the defaults (maxSurge 25% rounds up to 1, maxUnavailable 25% rounds down to 0) the Deployment creates 1 new pod and keeps the 3 old ones serving.
 - **maxSurge**: what each setting means, why they can’t both be 0, and the same stuck rollout with maxSurge 0 / maxUnavailable 1 (an old pod leaves first, so only 2 of 3 serve).

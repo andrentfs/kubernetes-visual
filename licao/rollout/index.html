@@ -112,6 +112,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 </section>
 <section class="st"><h3><span>Passo 14 · Resumo</span>Resumo: atualizar sem medo</h3>
 <p>O container travado foi reiniciado pelo kubelet e voltou para o Service sozinho.</p>
+<p>Atualizar sem sair do ar junta várias peças: o rolling update troca um pod por vez, as probes dizem quem pode receber clientes, maxSurge e maxUnavailable dão o ritmo e o rollback desfaz o que deu errado.</p>
 <p class="nt good"><b>Bom saber:</b> Para trocas ainda mais cautelosas existem estratégias como canary (mandar só 5% dos clientes para a versão nova) e blue-green (duas cópias completas, troca instantânea).</p>
 <table><thead><tr><th>Recurso</th><th>Pergunta</th><th>O que faz</th></tr></thead><tbody><tr><td>Rolling update</td><td>Como trocar?</td><td>Um pod por vez, sem parar</td></tr><tr><td>Readiness</td><td>Pode atender?</td><td>Tira ou põe no Service</td></tr><tr><td>Liveness</td><td>Está vivo?</td><td>Reinicia o container</td></tr><tr><td>maxSurge / maxUnavailable</td><td>Em que ritmo?</td><td>Pods a mais / a menos na troca</td></tr><tr><td>Rollback</td><td>Deu errado?</td><td>Volta à versão anterior</td></tr></tbody></table></section>
 <a class="cta" href="../../?lang=pt#rollout-1">▶ Abrir a lição interativa</a>
