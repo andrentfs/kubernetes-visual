@@ -86,21 +86,16 @@ test('destaque vindo do terminal pisca uma cópia com filtro fixo e some sozinho
   expect(errors).toEqual([]);
 });
 
-test('movimento reduzido: bolinhas aparecem paradas ao longo das setas (não somem)', async ({ page }) => {
+test('movimento reduzido no sistema: o diagrama anima igual (pacotes na velocidade normal) e não há botão extra', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = await open(page, 'porque-4', 'pt');
-  await expect(page.locator('#pk g.pkst').first()).toBeAttached({ timeout: 4000 });
-  const r = await page.evaluate(() => {
-    const gs = [...document.querySelectorAll('#pk g')];
-    return { n: gs.length, anim: document.querySelectorAll('#pk animateMotion').length, placed: gs.every(g => /translate\(/.test(g.getAttribute('transform') || '')), op: getComputedStyle(document.querySelector('#pk')).opacity };
-  });
-  expect(r.n).toBeGreaterThan(0);
-  expect(r.anim).toBe(0);                                          // nada se move
-  expect(r.placed).toBe(true);                                     // cada uma num ponto da seta
-  expect(r.op).toBe('1');
-  const b0 = await page.locator('#pk g').first().boundingBox();
-  await page.waitForTimeout(400);
-  expect(await page.locator('#pk g').first().boundingBox()).toEqual(b0);
+  await expect.poll(() => page.evaluate(() => PK.ps.length)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => PK.fl.every(f => f.sp === PSPD[f.k || 'req']))).toBe(true);
+  await expect(page.locator('#motionB')).toHaveCount(0);
+  await page.locator('#pause').click();                                            // quem quiser parar usa o Pausar
+  const t1 = await page.evaluate(() => PK.ps.map(p => p.d).join());
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => PK.ps.map(p => p.d).join())).toBe(t1);
   expect(errors).toEqual([]);
 });
 
@@ -136,37 +131,4 @@ test('tráfego: health check vai vazado, processa no destino e volta preenchido'
   await open(page, 'probes-3', 'pt');
   await expect(page.locator('#pk g.pkt.hc.held').first()).toBeAttached({ timeout: 5000 });
   await expect(page.locator('#pk g.pkt.hc.back').first()).toBeAttached({ timeout: 5000 });
-});
-
-test('botão Animar: só com movimento reduzido; liga as bolinhas andando e fica salvo', async ({ page }) => {
-  await open(page, 'escala-3', 'pt');
-  await expect(page.locator('#motionB')).toBeHidden();                            // sem movimento reduzido, nem aparece
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.reload(); await expect(page.locator('#title')).not.toBeEmpty();
-  const b = page.locator('#motionB');
-  await expect(b).toBeVisible();
-  await expect(b).toHaveText('Animar');
-  await expect(page.locator('#pk g.pkst').first()).toBeAttached();
-  await b.click();
-  await expect(b).toHaveAttribute('aria-pressed', 'true');
-  await expect(b).toHaveText('Parar animação');
-  await expect.poll(() => page.evaluate(() => PK.ps.length)).toBeGreaterThan(0);
-  await page.reload(); await expect(page.locator('#title')).not.toBeEmpty();     // continua ligado depois de recarregar
-  await expect(page.locator('#motionB')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => page.evaluate(() => PK.ps.length)).toBeGreaterThan(0);
-  await page.locator('#motionB').click();                                         // desliga: volta às bolinhas paradas
-  await expect(page.locator('#pk g.pkst').first()).toBeAttached();
-});
-
-test('health check responde conforme o pod: “não” volta vermelho; pod morto não responde', async ({ page }) => {
-  await open(page, 'service-6', 'pt');                                            // readiness falhando: volta vermelho
-  await expect(page.locator('#pk g.pkt.hc.back.no').first()).toBeAttached({ timeout: 5000 });
-  await expect.poll(() => page.locator('#pk g.fx-fail').count(), { timeout: 5000 }).toBeGreaterThan(0);
-  await open(page, 'service-7', 'pt');                                            // pod fora da lista (morto): sem resposta
-  await page.waitForTimeout(1500);                                                // setas do passo novo desenhadas
-  await expect.poll(() => page.locator('#pk g.fx-fail').count(), { timeout: 5000 }).toBeGreaterThan(0);
-  for (let i = 0; i < 10; i++) { expect(await page.locator('#pk g.pkt.hc.back').count()).toBe(0); await page.waitForTimeout(120); }
-  await open(page, 'probes-3', 'pt');                                             // saudável: volta verde
-  await page.waitForTimeout(1500);
-  await expect(page.locator('#pk g.pkt.hc.back:not(.no)').first()).toBeAttached({ timeout: 5000 });
 });

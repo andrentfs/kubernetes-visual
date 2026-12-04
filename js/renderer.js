@@ -6,9 +6,10 @@
 const sv=$('#sv'),bg=$('#bg'),fg=$('#fg'),lk=$('#lk'),pk=$('#pk'),live=new Map();
 const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
 // "Animar mesmo assim": quem tem movimento reduzido no sistema pode ligar as animações do diagrama (salvo no navegador)
-const MOTION_ON=()=>{try{return localStorage.getItem('k8s-motion')==='on'}catch(e){return false}};
-const RM={get matches(){return RMQ.matches&&!MOTION_ON()}};
-document.documentElement.classList.toggle('motion-on',MOTION_ON());
+// Os diagramas sempre animam, mesmo com “reduzir movimento” no sistema: o movimento é o conteúdo da aula
+// (quem quiser parar usa o botão Pausar). Só controles da interface seguem a preferência do sistema.
+const RM={matches:false};
+document.documentElement.classList.add('motion-on');
 let ENTER=0,cur=null,paused=false,sortT,lineT,lastScene=null,vb=null,vbAnim=0;
 const depth=e=>e.t==='block'?(e.x+e.y+(e.z||0)/40):-999;
 function camFor(sc){let b=[1e9,1e9,-1e9,-1e9];sc.e.forEach(e=>{const q=bounds(e);b=[Math.min(b[0],q[0]),Math.min(b[1],q[1]),Math.max(b[2],q[2]),Math.max(b[3],q[3])]});
@@ -60,7 +61,7 @@ function paint(sc,fresh,quick){if(quick){sv.classList.add('qk');clearTimeout(qkT
   if(!g){g=document.createElementNS(NS,'g');g.setAttribute('class','ent');g.style.transition='none';g.style.opacity=0;g.style.transform=`translate(${f1(x)}px,${f1(ty-(anim?(fresh?90:44):0))}px)`;(e.t==='slab'?bg:fg).appendChild(g);live.set(e.id,g)}
   g._gone=0;g.dataset.k=depth(e);const sig=JSON.stringify({...e,x:0,y:0,z:0});
   if(g.dataset.sig!==sig){g.innerHTML=R[e.t](e);g.dataset.sig=sig}
-  if(isNew){g.getBoundingClientRect();if(anim){g.classList.add('drop');g.style.transition='';g.style.transitionDelay=dly[e.id]+'ms';clearTimeout(g._dt);g._dt=setTimeout(()=>{g.classList.remove('drop');g.style.transitionDelay=''},dly[e.id]+900)}else g.style.transition=''}
+  if(isNew){g.getBoundingClientRect();if(anim){g.classList.add('drop');g.style.transition='';g.style.transitionDelay=dly[e.id]+'ms';clearTimeout(g._dt);g._dt=setTimeout(()=>{g.classList.remove('drop');g.style.transitionDelay=''},dly[e.id]+900)}else{g.style.transition='';if(!quick){const dl=Math.min(dly[e.id]*.5,500);g.style.transitionDelay=dl+'ms';clearTimeout(g._dt);g._dt=setTimeout(()=>{g.style.transitionDelay=''},dl+500)}}}
   g.style.transform=`translate(${f1(x)}px,${f1(ty)}px)`;
   requestAnimationFrame(()=>{g.style.opacity=1})});
  live.forEach((g,id)=>{if(!seen.has(id)&&!g._gone){g._gone=1;g.style.opacity=0;setTimeout(()=>{if(g._gone){g.remove();live.delete(id)}},quick?0:480)}});
@@ -84,8 +85,7 @@ function drawLinks(){if(!lastScene)return;const{sc,by}=lastScene;let a='';const 
   // health check responde conforme o alvo: morto/congelado não responde; com selo de erro responde "não"; senão "sim"
   const T=by[q],ans=k!=='hc'?'':T.st==='dead'?'none':(T.b&&T.b[1]==='bad')?'no':'yes';F.push({d,n,k,ans})});
  lk.innerHTML=a;pkStop();pk.innerHTML='';lk.style.opacity=1;pk.style.opacity=0;
- if(RM.matches){F.forEach(f=>{const P=pkPath(f.d),L=P.getTotalLength(),end=pkEnd(f.k,L);for(let i=0;i<f.n;i++){const pt=P.getPointAtLength(end*(i+.5)/f.n),g=pkEl(f.k);g.classList.add('pkst');g.setAttribute('transform',`translate(${f1(pt.x)},${f1(pt.y)})`)}});pk.style.opacity=1}
- else{lk.querySelectorAll('path.lnk:not(.d):not(.hc)').forEach((p,i)=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;p.style.transition=`stroke-dashoffset .55s cubic-bezier(.4,0,.2,1) ${i*70}ms`;p.getBoundingClientRect();p.style.strokeDashoffset=0});const n=lk.querySelectorAll('path').length;pkStart(F);setTimeout(()=>{pk.style.opacity=1},Math.min(1200,n*70+420))}
+ {lk.querySelectorAll('path.lnk:not(.d):not(.hc)').forEach((p,i)=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;p.style.transition=`stroke-dashoffset .55s cubic-bezier(.4,0,.2,1) ${i*70}ms`;p.getBoundingClientRect();p.style.strokeDashoffset=0});const n=lk.querySelectorAll('path').length;pkStart(F);setTimeout(()=>{pk.style.opacity=1},Math.min(1200,n*70+420))}
  if(paused)sv.pauseAnimations()}
 /* ---------- tráfego: pacotes em velocidade constante, chegada com anel, health check vai e volta ----------
    Um laço (requestAnimationFrame) anda cada pacote N px/s pela seta, qualquer que seja o comprimento dela.

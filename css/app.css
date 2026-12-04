@@ -237,7 +237,8 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
 @container (max-width:880px){.ovl{position:relative;top:0;left:0;right:0;padding:12px 12px 0}.mets{max-width:none}}
 @media(max-width:1280px){.search kbd{display:none}}
 @media(max-width:1200px){.tabs span{display:none}.tabs button{padding:0 11px}}
-@media(prefers-reduced-motion:reduce){html:not(.motion-on) .ent,html:not(.motion-on) #lk,html:not(.motion-on) #pk,.side{transition:none}html:not(.motion-on) .pp{animation:none}}
+/* Movimento reduzido: sem quedas, câmera e trocas de lugar; fica só o essencial e suave (aparecer com fade e pacotes mais lentos nas setas) */
+@media(prefers-reduced-motion:reduce){html:not(.motion-on) .ent{transition:opacity .4s ease}html:not(.motion-on) #lk,html:not(.motion-on) #pk{transition:opacity .4s ease}.side{transition:none}html:not(.motion-on) .pp{animation:none}}
 .refv{margin:10px 4px 0;font-size:11px;line-height:1.45;color:var(--muted)}.refv a{color:inherit;text-decoration:underline}
 .exam h3{flex-wrap:wrap}.exseg{display:inline-flex;margin-left:auto;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}.exseg button{all:unset;cursor:pointer;font:700 11px "JetBrains Mono",monospace;padding:3px 9px;color:var(--ink)}.exseg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}.exseg button:focus-visible{outline:2px solid var(--k8s);outline-offset:-2px}.exno{font-size:12.5px;line-height:1.5;color:var(--muted);margin:6px 0 0}
 
@@ -466,3 +467,15 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
  .dots.tight .dot:not(.on):hover em{display:block}
  .dots.tight:has(.dot:not(.on):hover) .dot.on em{visibility:hidden}
 }
+
+/* Menu: itens de duas linhas alinham chevron, pasta e contagem pela primeira linha (03/12/2026) */
+.side summary{align-items:flex-start}
+.side summary>.chev{margin-top:3px}.side summary>svg:not(.chev){margin-top:1px;flex:none}
+.side summary>span{line-height:1.5}
+/* Progresso: nomes quebram linha como no menu, em vez de cortar com “…” */
+.progc li{white-space:normal;align-items:flex-start}.progc li .pl{overflow:visible;text-overflow:clip}.progc li span{white-space:nowrap}
+/* Menu recolhido: a contagem fica dentro do botão, embaixo do número (em todas as pastas, no mesmo lugar) */
+.rail .rb{height:56px;gap:1px}
+.rail .rb i,.rail .rb i.ok{position:static;font-size:8.5px;font-weight:700;line-height:1.2;border:0;background:none;padding:0;color:var(--muted)}
+.rail .rb i.ok{color:var(--green4,#2f6a2a)}
+.progc li b{margin-top:1px}

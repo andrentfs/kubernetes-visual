@@ -4,6 +4,11 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Changed — diagrams always animate; menu alignment
+- **Animation**: the diagrams now animate the same way for everyone, including people whose system has “reduce motion” turned on (before, they saw packets standing still unless they clicked “Animate”). The extra “Animate” button was removed. To stop the motion, use the Pause button. Interface controls (menus, buttons) still follow the system setting.
+- **Menu**: in items whose name wraps to two lines, the arrow, the folder and the count line up with the first line. In the progress card, names wrap like in the menu instead of being cut with “…”.
+- **Collapsed menu**: the count sits inside each folder button, under its number, in the same place for every folder (no more tags hanging over the button edge).
+
 ### Fixed — labels overlapping in the diagrams, and consistency of the step bar and menu
 - **Diagram labels never overlap**: the renderer now places each label in a free spot. Node and pod names move along the front edges, names under blocks move down or to the side, and tags above blocks rise or shift sideways (with a dotted line back to their block). This fixed overlaps in 114 steps across the course, the Cilium node/pod close-ups included.
 - **New automated check**: the diagram audit fails if any label touches another label or sits on top of another block, in every step of all 30 lessons, in both languages.

@@ -141,7 +141,7 @@ $('#svw').addEventListener('pointerdown',()=>{$('#svw')._u=1});$('#full').addEve
 const ro=new ResizeObserver(()=>{if(lastScene)setVB(camFor(lastScene.sc));const d=$('#dots');if(cur&&d)dotsFit(d,L[cur[0]])});ro.observe(sv);
 function applyUI(){document.documentElement.lang=LANG==='pt'?'pt-BR':'en';document.querySelectorAll('[data-t]').forEach(n=>{n.textContent=U_(n.dataset.t)});document.querySelectorAll('[data-ta]').forEach(n=>{n.setAttribute('aria-label',U_(n.dataset.ta));n.title=U_(n.dataset.ta)});document.querySelectorAll('[data-tp]').forEach(n=>{n.placeholder=U_(n.dataset.tp)});
  $('#pauseL').textContent=U_(paused?'resume':'pause');$('#pause').setAttribute('aria-label',U_(paused?'resume':'pause'));$('#langB b').textContent=LANG.toUpperCase();
- document.querySelectorAll('#langM button').forEach(b=>b.setAttribute('aria-checked',b.dataset.l===LANG));if(typeof motionUI==='function')motionUI()}
+ document.querySelectorAll('#langM button').forEach(b=>b.setAttribute('aria-checked',b.dataset.l===LANG))}
 function setLang(l){if(l===LANG)return;try{localStorage.setItem('k8s-lang',l)}catch(e){}window.K8S_loadLang(l,()=>{if(!window.TXT[l]||!window.TXT[l].les)return;LANG=l;buildL();cur=null;show()})}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(v==='learn'){location.hash=window._lastLesson||`${L[0].id}-1`}else location.hash=v});
 $('#cert').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){location.hash=`${L[+g.dataset.go].id}-1`}});
@@ -208,6 +208,3 @@ document.addEventListener('keydown',e=>{if((e.key==='t'||e.key==='T')&&document.
  r.addEventListener('pointerleave',()=>{clearTimeout(wt);clearTimeout(ct);ct=setTimeout(()=>r.classList.remove('warm'),300)})})();
 
 // Botão "Animar": só aparece para quem tem movimento reduzido no sistema; a escolha fica salva no navegador.
-function motionUI(){const b=$('#motionB');if(!b)return;b.hidden=!RMQ.matches;const on=MOTION_ON();b.setAttribute('aria-pressed',String(on));b.querySelector('span').textContent=U_(on?'motionOff':'motionOn');b.title=U_('motionTip')}
-$('#motionB').addEventListener('click',()=>{const on=!MOTION_ON();try{localStorage.setItem('k8s-motion',on?'on':'off')}catch(e){}document.documentElement.classList.toggle('motion-on',on);motionUI();replay()});
-RMQ.addEventListener&&RMQ.addEventListener('change',()=>{motionUI();if(VIEW==='learn')replay()});
