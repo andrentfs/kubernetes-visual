@@ -5,6 +5,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Fixed — step tables in narrow boxes
+- Collapsed menu: completed folders also show their count (✓ 3/3), like every other folder.
 - Tables inside a step (e.g. the rollout summary) broke words letter by letter on phones and in the full-screen text panel. Cells now wrap between words, the first column wraps too, and a table that still doesn’t fit scrolls sideways.
 - Rollout summary: a sentence tying the lesson together (rolling update, probes, maxSurge/maxUnavailable, rollback) before the table.
 
