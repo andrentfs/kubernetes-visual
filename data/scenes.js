@@ -95,7 +95,7 @@ escala:{min:12,lvl:'int',mod:2,steps:[
 {k:'problema',s:()=>({e:[...nodes({},2),UE(9),hpa(),SVE(),pod('e0',0,1,'ok','api',{m:95}),pod('e1',1,1,'ok','api',{m:94})],f:[['u','sv',4],['sv','e0',3,'heavy'],['sv','e1',3,'heavy'],['sv','e0',1,'bad']]})},
 {k:'tradeoff',s:()=>({e:[...nodes({},2),UE(9),hpa(),SVE(),pod('e0',0,1,'pend','api',{b:[tl('restarting'),'bad']}),pod('e1',1,1,'ok','api',{m:99,b:['2 → 4 CPU']})],f:[['u','sv',4],['sv','e1',4,'heavy'],['sv','e1',1,'bad']]})},
 {k:'solucao',cmd:'kubectl scale deployment api --replicas=4',s:()=>({e:[...nodes({},2),UE(9),hpa(),SVE(),pod('e0',0,1,'ok','api',{m:50}),pod('e1',1,1,'ok','api',{m:49}),pod('e2',0,0,'new','api'),pod('e3',1,0,'new','api')],f:[['u','sv',4],['sv','e0',2,'heavy'],['sv','e1',2,'heavy'],['sv','e2',2,'heavy'],['sv','e3',2,'heavy']]})},
-{k:'conceito',s:()=>({e:[...nodes({},2),UE(9),hpa(),SVE(),pod('e0',0,1,'ok','api',{m:50,b:['request: 0.5 CPU']}),pod('e1',1,1,'ok','api',{m:49}),pod('e2',0,0,'ok','api'),pod('e3',1,0,'ok','api')],f:[['u','sv',3],['sv','e0',1],['sv','e1',1],['sv','e2',1],['sv','e3',1]]})},
+{k:'conceito',s:()=>({e:[...nodes({},2),UE(9),hpa(),SVE(),pod('e0',0,1,'ok','api',{m:50}),pod('e1',1,1,'ok','api',{m:49}),pod('e2',0,0,'ok','api',{b:['request: 0.5 CPU']}),pod('e3',1,0,'ok','api')],f:[['u','sv',3],['sv','e0',1],['sv','e1',1],['sv','e2',1],['sv','e3',1]]})},
 {k:'solucao',cmd:'kubectl autoscale deployment api --cpu-percent=70 --min=2 --max=10',s:()=>({e:[...nodes({},2),UE(9),hpa('hi','4 → 6'),SVE(),pod('e0',0,1,'ok','api',{m:66}),pod('e1',1,1,'ok','api',{m:64}),pod('e2',0,0,'ok','api'),pod('e3',1,0,'ok','api'),pod('e4',0,2,'new','api'),pod('e5',1,2,'new','api')],l:[['hpa','e4','d']],f:[['u','sv',4],['sv','e0',1,'heavy'],['sv','e1',1,'heavy'],['sv','e2',1],['sv','e3',1],['sv','e4',1],['sv','e5',1]]})},
 {k:'problema',cmd:'kubectl get pods --field-selector=status.phase=Pending',s:()=>({e:[...nodes({},2),UE(9),hpa('hi','6 → 7'),SVE(),pod('e0',0,1,'ok','api',{m:82}),pod('e1',1,1,'ok','api',{m:80}),pod('e2',0,0),pod('e3',1,0),pod('e4',0,2),pod('e5',1,2),...others(),pod('e6',2,1,'pend','api',{b:['Pending','bad'],z:0})],f:[['u','sv',4],['sv','e0',1,'heavy'],['sv','e1',1,'heavy'],['sv','e2',1],['sv','e3',1],['sv','e4',1],['sv','e5',1]]})},
 {k:'solucao',s:()=>({e:[...nodes({2:{st:'new'}}),UE(9),hpa('',tl('pods7')),SVE(),pod('e0',0,1,'ok','api',{m:63}),pod('e1',1,1,'ok','api',{m:62}),pod('e2',0,0),pod('e3',1,0),pod('e4',0,2),pod('e5',1,2),...others(),pod('e6',2,1,'new','api',{m:58})],f:[['u','sv',4],...['e0','e1','e2','e3','e4','e5','e6'].map(p=>['sv',p,1])]})},
@@ -421,7 +421,7 @@ return[
 istio:{min:20,lvl:'adv',mod:6,extra:true,steps:(()=>{
 const AP=(st={})=>[pod('w0',0,0,'web','web',{ic:'web',b:st.w}),pod('a1',1,0,'ok','api',{b:st.a1}),pod('a2',2,3,'ok','api',{b:st.a2})];
 const X=b=>pod('x',0,5,'other',tl('attacker'),{ic:'user',b:b?[b,'bad']:null});
-const RP=b=>pod('rp',0,2,'v2','report',{ic:'log',b:b?[b[0],b[1]||'']:null});
+const RP=b=>pod('rp',0,5,'v2','report',{ic:'log',b:b?[b[0],b[1]||'']:null});
 const ZT=b=>[0,1,2].map(i=>pod('z'+i,i,5,'v2','ztunnel',{ic:'shield',b:i===0&&b?[b]:null}));
 const IOD=b=>blk('iod',...at(30,-12),'violet','istiod',{s:2.2,h:32,ic:'lock',b:b?[b]:null});
 const MF=[['w0','a1',2,'tls'],['w0','a2',2,'tls']];
@@ -454,12 +454,12 @@ const ZT=()=>[0,1,2].map(i=>pod('z'+i,i,5,'v2','ztunnel',{ic:'shield'}));
 const X=b=>pod('x',1,2,'other',tl('attacker'),{ic:'user',b:b?[b,'bad']:null});
 const SVF=[['w0','sv',2],['sv','a1',1],['sv','a2',1]];
 const POL=b=>blk('pol',...at(30,-12),'violet','CiliumNetworkPolicy',{s:2.2,h:30,ic:'shield',b:b?[b]:null});
-const KN=()=>({id:'bn',t:'slab',x:0,y:-1,w:13,d:9,th:12,c:'paper',lb:'node-1 · kernel'});
-const KPOD=b=>[{id:'kp',t:'slab',x:0.6,y:0,w:4.2,d:3.6,z:12,th:10,c:'yellow',lb:'pod web',lr:1},blk('kw',2.7,1.8,'orange','web',{z:22,s:1.9,h:30,ic:'box',b:b?[b]:null})];
-const TC=b=>blk('tc',7.4,1.8,'violet','tc · eBPF',{z:12,s:2,h:30,ic:'shield',b:b?[b]:null});
-const NIC=b=>blk('nic',12,1.8,'grey','eth0',{z:12,s:1.9,h:28,ic:'srv',b:b?[b]:null});
-const MAP=b=>blk('map',7.4,6.4,'yellow',tl('maps'),{z:12,s:2,h:28,ic:'db',b:b?[b]:null});
-const AGN=()=>blk('agn',2.7,6.4,'violet','cilium-agent',{z:12,s:1.8,h:28,ic:'gauge'});
+const KN=()=>({id:'bn',t:'slab',x:0,y:-1,w:16,d:11,th:12,c:'paper',lb:'node-1 · kernel'});
+const KPOD=b=>[{id:'kp',t:'slab',x:0.7,y:0.6,w:4.4,d:4.4,z:12,th:10,c:'yellow',lb:'pod web',lr:1},blk('kw',2.9,2.8,'orange','web',{z:22,s:1.9,h:30,ic:'box',b:b?[b]:null})];
+const TC=b=>blk('tc',8.6,2.8,'violet','tc · eBPF',{z:12,s:2,h:30,ic:'shield',b:b?[b]:null});
+const NIC=b=>blk('nic',14.2,2.8,'grey','eth0',{z:12,s:1.9,h:28,ic:'srv',b:b?[b]:null});
+const MAP=b=>blk('map',12,8.6,'yellow',tl('maps'),{z:12,s:2,h:28,ic:'db',b:b?[b]:null});
+const AGN=()=>blk('agn',4,8.6,'violet','cilium-agent',{z:12,s:1.8,h:28,ic:'gauge'});
 return[
 {k:'contexto',s:()=>({e:[...nodes(),SV('api'),...AP(),...KP()],f:SVF})},
 {k:'conceito',s:()=>({e:[KN(),...KPOD(),TC(tl('verified')),NIC()],f:[['kw','tc',2],['tc','nic',2]]})},
@@ -480,7 +480,7 @@ const G=b=>blk('git',...at(28,-20),'orange','Git',{s:2.3,h:34,ic:'log',b:b?[b]:n
 const AP=(o={})=>[pod('a1',1,0,o.st1||'ok','api',{b:o.b1}),pod('a2',2,0,o.st2||'ok','api',{b:o.b2})];
 const AG=b=>pod('ag',0,1,'v2',tl('gitopsAgent'),{ic:'loop',b:b?[b]:null});
 const FX=(hi)=>[pod('fs',0,0,'v2','source',{ic:'link',b:hi==='s'?['GitRepository']:null}),pod('fk',0,1,'v2','kustomize',{ic:'loop',b:hi==='k'?['Kustomization']:null}),pod('fh',0,3,'v2','helm',{ic:'box'}),pod('fn',0,4,'v2','notification',{ic:'log'})];
-const AR=(b)=>[pod('ar',0,0,'v2','repo-server',{ic:'link'}),pod('ac',0,1,'v2','controller',{ic:'loop',b:b?[b]:null}),pod('as',0,3,'v2','argocd-server',{ic:'web'})];
+const AR=(b)=>[pod('ar',0,0,'v2','repo-server',{ic:'link'}),pod('ac',0,2,'v2','controller',{ic:'loop',b:b?[b]:null}),pod('as',0,4,'v2','argocd-server',{ic:'web'})];
 const APPS=()=>[blk('apps',...at(16.9,-18),'violet','Application: apps',{s:2.2,h:30,ic:'loop',b:['app of apps']}),blk('c1',...at(4,-13),'violet','loja-web',{s:2,h:26,ic:'loop'}),blk('c2',...at(30,-12),'violet','loja-api',{s:2,h:26,ic:'loop'})];
 return[
 {k:'contexto',s:()=>({e:[...nodes(),kub('apply'),...AP({b1:[tl('manualEdit'),'bad']})],f:[['kc','a1',2],['kc','a2',2]]})},

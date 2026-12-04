@@ -25,14 +25,30 @@ function fitSizes(list){const bl=list.filter(e=>e.t==='block');if(bl.length<2)re
  const box=(e,k)=>{const[x,y]=P(e.x,e.y),a=e.s*k*UX,b=e.s*k*UY,z=e.z||0;return[x-a,y-z-b-e.h*k,x+a,y-z+b]};
  const worst=k=>{let w=0;for(let i=0;i<bl.length;i++)for(let j=i+1;j<bl.length;j++){const p=box(bl[i],k),q=box(bl[j],k),ox=Math.min(p[2],q[2])-Math.max(p[0],q[0]),oy=Math.min(p[3],q[3])-Math.max(p[1],q[1]);if(ox>0&&oy>0){const ar=Math.min((p[2]-p[0])*(p[3]-p[1]),(q[2]-q[0])*(q[3]-q[1]));w=Math.max(w,ox*oy/ar)}}return w};
  let k=1;while(k>.6&&worst(k)>.08)k-=.04;if(k<1)bl.forEach(e=>{e.s*=k;e.h*=k})}
-function deconflict(list){const blocks=list.filter(e=>e.t==='block'),placed=[];
- const body=e=>{const[x,y]=P(e.x,e.y),a=e.s*UX,b=e.s*UY,z=e.z||0;return[x-a,y-z-b-e.h,x+a,y-z+b]};
- blocks.filter(e=>e.b||e.m!=null).sort((p,q)=>depth(q)-depth(p)).forEach(e=>{const[x,y]=P(e.x,e.y),a=e.s*UX,b=e.s*UY,z=e.z||0,bw=e.b?e.b[0].length*7.8+20:0,top=y-z-b-e.h;
-  const rs=[];if(e.b)rs.push([x-bw/2-3,top-29,x+bw/2+3,top-5]);if(e.m!=null){const mx=x+a*.55+MW/2-10,my=y-z-e.h-b*.55;rs.push([mx-MW/2-2,my-12,mx+MW/2+2,my+12])}
+function deconflict(list){const blocks=list.filter(e=>e.t==='block'),slabs=list.filter(e=>e.t==='slab'),placed=[];
+ const body=e=>{const[x,y]=P(e.x,e.y),a=e.s*UX,b=e.s*UY,z=e.z||0;return[x-a*.86,y-z-b-e.h+4,x+a*.86,y-z+b-2]};
+ const pr=(cx,cy,t)=>{const w=[...String(t)].length*7.8+20;return[cx-w/2-3,cy-14,cx+w/2+3,cy+14]};
+ const area=(r,o)=>Math.max(0,Math.min(r[2],o[2])-Math.max(r[0],o[0]))*Math.max(0,Math.min(r[3],o[3])-Math.max(r[1],o[1]));
+ const cost=(r,skip)=>{let c=0;placed.forEach(o=>c+=area(r,o)*2);blocks.forEach(o=>{if(o!==skip)c+=area(r,body(o))});return c};
+ // 1) nomes que não cabem no bloco viram etiqueta: embaixo, ou um pouco mais para baixo/para o lado se houver conflito
+ blocks.forEach(e=>{e._lo=null});
+ blocks.filter(e=>e.lb&&!labFs(e,e.s*UX,e.s*UY,e.h)).sort((p,q)=>depth(q)-depth(p)).forEach(e=>{const[x,y]=P(e.x,e.y),z=e.z||0,a=e.s*UX,b=e.s*UY,w=[...String(e.lb)].length*7.8+20;
+  const cand=[[0,b+20],[0,b+33],[-w*.35,b+24],[w*.35,b+24],[-w*.6,b+30],[w*.6,b+30],[0,b+46],[-(a+w/2-4),b-2],[a+w/2-4,b-2]];let best=null,bc=1e18;
+  cand.forEach((o,k)=>{const r=pr(x+o[0],y-z+o[1],e.lb),c=cost(r,e)+k*.5;if(c<bc){bc=c;best=o}});e._lo=best[0]===0&&best[1]===b+20?null:best;const o=best;placed.push(pr(x+o[0],y-z+o[1],e.lb))});
+ // 2) etiqueta do slab: o lugar mais livre ao longo das bordas da frente (começa pelo lado de sempre)
+ slabs.forEach(e=>{e._lp=null;if(!e.lb)return;const[x,y]=P(e.x,e.y),z=e.z||0,s0=e.lr?1:0,txt=e.st==='down'?e.lb+' · '+tl('down'):e.lb;let best=null,bc=1e18,k=0;
+  for(const side of[s0,1-s0])for(const t of[.5,.3,.7,.15,.85])for(const dy of[22,34]){const m=slabLabAt(e,side,t,dy),c=cost(pr(x+m[0],y-z+m[1],txt))+k++*.5;if(c<bc){bc=c;best=m}}
+  const m0=slabLabAt(e,s0);if(best[0]!==m0[0]||best[1]!==m0[1])e._lp=best;placed.push(pr(x+best[0],y-z+best[1],txt))});
+ // 3) selos acima dos blocos e medidores: sobem até achar espaço (com linha tracejada até o bloco)
+ blocks.filter(e=>e.b||e.m!=null).sort((p,q)=>depth(q)-depth(p)).forEach(e=>{const[x,y]=P(e.x,e.y),a=e.s*UX,b=e.s*UY,z=e.z||0,bw=e.b?[...e.b[0]].length*7.8+20:0,top=y-z-b-e.h;
+  const rs=[];if(e.b)rs.push([x-bw/2-3,top-31,x+bw/2+3,top-3]);if(e.m!=null){const mx=x+a*.55+MW/2-10,my=y-z-e.h-b*.55;rs.push([mx-MW/2-2,my-12,mx+MW/2+2,my+12])}
   const r0=[Math.min(...rs.map(q=>q[0])),Math.min(...rs.map(q=>q[1])),Math.max(...rs.map(q=>q[2])),Math.max(...rs.map(q=>q[3]))];
-  const obs=placed.concat(blocks.filter(o=>o!==e&&depth(o)>depth(e)).map(body));let off=0,r=r0;
-  for(let k=0;k<12;k++){const hit=obs.find(p=>r[0]<p[2]&&r[2]>p[0]&&r[1]<p[3]&&r[3]>p[1]);if(!hit)break;const d=r[3]-hit[1]+4;if(off+d>90)break;off+=d;r=[r[0],r[1]-d,r[2],r[3]-d]}
-  e._bo=off;placed.push(r)})}
+  const obs=placed.concat(blocks.filter(o=>o!==e).map(body));
+  const lift=dx=>{let off=0,r=[r0[0]+dx,r0[1],r0[2]+dx,r0[3]];for(let k=0;k<14;k++){const hit=obs.find(p=>r[0]<p[2]&&r[2]>p[0]&&r[1]<p[3]&&r[3]>p[1]);if(!hit)return[off,r];const d=r[3]-hit[1]+4;if(off+d>110)break;off+=d;r=[r[0],r[1]-d,r[2],r[3]-d]}return null};
+  // sem espaço subindo reto? tenta deslocar o selo um pouco para o lado (só o selo, não o medidor)
+  const sh=e.b&&e.m==null?[0,-.6,.6,-1,1]:[0];let pick=null;for(const k of sh){const r=lift(k*bw);if(r&&(!pick||r[0]+Math.abs(k)*40<pick[0]+Math.abs(pick[2])*40))pick=[r[0],r[1],k];if(pick&&pick[0]<=30)break}
+  if(!pick){const r=lift(0)||[0,r0];pick=[r[0],r[1],0]}
+  e._bo=pick[0];e._bx=pick[2]*bw||0;placed.push(pick[1])})}
 let qkT=0;
 function paint(sc,fresh,quick){if(quick){sv.classList.add('qk');clearTimeout(qkT);qkT=setTimeout(()=>sv.classList.remove('qk'),400)}(sc.dead||[]).forEach(id=>{const e=sc.e.find(x=>x.id===id);if(e)e.st='dead'});fitSizes(sc.e);deconflict(sc.e);
  if(fresh){live.forEach(g=>g.remove());live.clear();[...bg.querySelectorAll(':scope>g.ent'),...fg.querySelectorAll(':scope>g.ent')].forEach(g=>g.remove())}else{const keep=new Set(live.values());[...bg.querySelectorAll(':scope>g.ent'),...fg.querySelectorAll(':scope>g.ent')].forEach(g=>{if(!keep.has(g))g.remove()})}

@@ -1,6 +1,6 @@
 // Navegação entre Aprender, CKA e CKAD; tema e idioma.
 import { test, expect } from '@playwright/test';
-import { open, hermetic } from './helpers.mjs';
+import { open, hermetic, go } from './helpers.mjs';
 
 test('voltar de CKA/CKAD/CKS para Aprender não deixa o painel de certificação visível', async ({ page }) => {
   await open(page, 'pods-3');
@@ -269,18 +269,27 @@ for (const [lang, tag] of [['pt', 'fora da prova'], ['en', 'not on the exams']])
   });
 }
 
-// Barra de passos: nomes aparecem quando cabem; apertada, o nome aparece ao focar/passar o mouse.
-test('barra de passos: nomes quando cabem; apertada mostra o nome ao focar', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page, 'gitops-4', 'pt');
-  await expect(page.locator('#dots')).not.toHaveClass(/tight/);
-  await expect(page.locator('#dots .dot').nth(10).locator('em')).toBeVisible();
-  await page.setViewportSize({ width: 1024, height: 800 });
-  await expect(page.locator('#dots')).toHaveClass(/tight/);
-  const em = page.locator('#dots .dot').nth(10).locator('em');
-  await expect(em).toBeHidden();
-  await page.locator('#dots .dot').nth(10).locator('button').focus();
-  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
-  await expect(em).toBeVisible();
-  await expect(em).toHaveText('App of apps');
+// Barra de passos: a mesma regra em todas as lições. Em telas de desktop todos os nomes aparecem
+// (embaixo de cada passo ou alternando em duas linhas) e nenhum nome encosta em outro.
+test('barra de passos: mesmo modo em todas as lições, todos os nomes visíveis e sem sobreposição', async ({ page }) => {
+  for (const [w, h] of [[1440, 900], [1280, 800], [1024, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await open(page, 'intro-1', 'pt');
+    let mode = null;
+    for (const hash of ['intro-1', 'istio-1', 'cilium-7', 'gitops-4', 'rbac-1']) {
+      await go(page, hash);
+      await page.waitForTimeout(150);
+      const r = await page.evaluate(() => {
+        const d = document.querySelector('#dots'), ems = [...d.querySelectorAll('.dot em')];
+        const rs = ems.map(e => e.getBoundingClientRect()), hidden = rs.filter(q => !q.width).length;
+        let hits = 0; for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (a.width && b.width && a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1) hits++; }
+        return { cls: d.className, hidden, hits };
+      });
+      mode ??= r.cls;
+      expect(r.cls, `${w}px ${hash}`).toBe(mode);
+      expect(r.cls, `${w}px ${hash}`).not.toMatch(/tight/);
+      expect(r.hidden, `${w}px ${hash}: nomes escondidos`).toBe(0);
+      expect(r.hits, `${w}px ${hash}: nomes encostando`).toBe(0);
+    }
+  }
 });

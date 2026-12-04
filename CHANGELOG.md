@@ -4,6 +4,13 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Fixed — labels overlapping in the diagrams, and consistency of the step bar and menu
+- **Diagram labels never overlap**: the renderer now places each label in a free spot. Node and pod names move along the front edges, names under blocks move down or to the side, and tags above blocks rise or shift sideways (with a dotted line back to their block). This fixed overlaps in 114 steps across the course, the Cilium node/pod close-ups included.
+- **New automated check**: the diagram audit fails if any label touches another label or sits on top of another block, in every step of all 30 lessons, in both languages.
+- **Cilium close-ups** (eBPF, maps, hooks): more room between pod, tc program, eth0, maps and the agent. **Argo CD**: the three pods on node-1 are spread out.
+- **Step bar**: the same rule for every lesson. On desktop, every step name is shown. When names don’t fit under their own step, they alternate between two rows, and that choice is made for the whole course at the current screen width (no longer lesson by lesson). Istio step 8 is now called “Política” / “Policy”.
+- **Collapsed menu**: every folder shows its count (e.g. 0/7, muted when nothing is done yet), or ✓ when complete, instead of showing counts only on some folders.
+
 ### Changed — Istio and Cilium/eBPF lessons rewritten for expert review (checked 2026-12-03)
 - **Istio (10 → 15 steps)**: new steps for istiod (control plane + CA), the sidecar inside the pod (mutating webhook, istio-init/Istio CNI, ports 15001/15006), SPIFFE identity via istio-agent and SDS, “mTLS ≠ authorization” (compromised in-mesh pod), observability (standard metrics, port 15090, header propagation for tracing) and where ambient policies are enforced (ztunnel L4 vs waypoint L7, including the ALLOW-with-L7 and DENY-L7-only traps). AuthorizationPolicy now covers evaluation order (CUSTOM → DENY → ALLOW) and the 403 “RBAC: access denied” response.
 - **Cilium (10 → 13 steps)**: new steps for eBPF itself (verifier, JIT, helpers; runs in the node kernel), eBPF maps (LB, CT, NAT, policy, ipcache) and hooks (XDP, tc, socket/cgroup). kube-proxy step reflects Kubernetes 1.37 (iptables default, nftables GA, IPVS deprecated). Socket LB at connect()/sendmsg, numeric identities (256–65535, 24 bits), L7 via the node’s Envoy (403 vs drop), Hubble verdicts, WireGuard limits, ztunnel (beta) and the `socketLB.hostNamespaceOnly` note for Istio sidecars.

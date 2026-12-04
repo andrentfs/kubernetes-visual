@@ -41,7 +41,7 @@ function buildRail(mods,cnt,li0){
  const r=$('#rail');if(!r)return;const curMod=li0>=0?L[li0].mod:-1,R=2*Math.PI*15,nC=CORE().length,dC=doneCore(),pd=dC/nC;
  r.setAttribute('aria-label',U_('sideShow'));
  r.innerHTML=`<button type="button" class="rb top" id="railOpen" data-tip="${esc(U_('sideShow'))} ( [ )" aria-label="${esc(U_('sideShow'))}" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 7 5 5-5 5M13 7l5 5-5 5"/></svg></button><hr>`+
-  mods.map((m,mi)=>{const[d,t]=cnt(mi),tip=`0${mi+1}. ${m}${L.some(l=>l.mod===mi&&l.x)?' · '+U_('extraTag'):''} · ${d}/${t}`;return`<button type="button" class="rb${mi===curMod?' cur':''}${mi===FLY?' open':''}" data-m="${mi}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" aria-haspopup="true" aria-expanded="${mi===FLY}">${FOLD(FOLDC[mi%FOLDC.length])}<small>0${mi+1}</small>${d===t?'<i class="ok" aria-hidden="true">✓</i>':d?`<i aria-hidden="true">${d}/${t}</i>`:''}</button>`}).join('')+
+  mods.map((m,mi)=>{const[d,t]=cnt(mi),tip=`0${mi+1}. ${m}${L.some(l=>l.mod===mi&&l.x)?' · '+U_('extraTag'):''} · ${d}/${t}`;return`<button type="button" class="rb${mi===curMod?' cur':''}${mi===FLY?' open':''}" data-m="${mi}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" aria-haspopup="true" aria-expanded="${mi===FLY}">${FOLD(FOLDC[mi%FOLDC.length])}<small>0${mi+1}</small>${d===t?'<i class="ok" aria-hidden="true">✓</i>':`<i class="${d?'':'z'}" aria-hidden="true">${d}/${t}</i>`}</button>`}).join('')+
   `<hr><div class="ring" data-tip="${esc(U_('railProg').replace('{d}',dC).replace('{t}',nC))}" tabindex="0" role="img" aria-label="${esc(U_('railProg').replace('{d}',dC).replace('{t}',nC))}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--green3)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(pd*R).toFixed(1)} ${R.toFixed(1)}" transform="rotate(-90 18 18)"/></svg><b>${dC}/${nC}</b></div>`;
  if(FLY>=0){$('#fly').setAttribute('data-instant','');openFly(FLY,false)}
  sideLabels();
@@ -117,7 +117,14 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(hv==='quiz'||hv.sta
  paint(st.s(),fresh,quick);
  if(window.K8STERM){const o=LANG;LANG='en';let se;try{se=st.s()}finally{LANG=o}K8STERM.step({lesson:les.id,step:si,title:st.h,cmd:st.cmd,sc:se,lang:LANG,hostOf})}}
 /* Barra de passos: esconde os nomes (modo "apertado") só quando a palavra mais longa não cabe no espaço de cada passo. */
-function dotsFit(d,les){const em=d.querySelector('em'),c=(window._mc=window._mc||document.createElement('canvas').getContext('2d'));if(em)c.font=getComputedStyle(em).font;const ww=Math.max(...les.steps.flatMap(s=>s.n.split(/\s+/)).map(w=>c.measureText(w).width));d.classList.toggle('tight',d.clientWidth/les.steps.length<Math.max(48,ww+10))}
+function dotsFit(d,les){const em=d.querySelector('em'),c=(window._mc=window._mc||document.createElement('canvas').getContext('2d'));if(!em)return;c.font=getComputedStyle(em).font;const cw=d.clientWidth;
+ // O modo vale para o curso todo (mesma regra em todas as lições): decide pela lição mais apertada, nesta largura de tela.
+ // norm: cada nome cabe embaixo do seu passo · stg: nomes alternam em duas linhas (cada um ganha o espaço de 2 passos) · tight: só o passo atual
+ const need=l=>{const n=l.steps.length,ww=Math.max(...l.steps.flatMap(s=>s.n.split(/\s+/)).map(w=>c.measureText(w).width)),fw=Math.max(...l.steps.map(s=>c.measureText(s.n).width));return{n,ww,fw}};
+ const all=(window.L||L).filter(l=>l&&l.steps).map(need),slot=x=>cw/x.n;
+ const norm=all.every(x=>slot(x)>=Math.max(48,x.ww+10)),stg=!norm&&all.every(x=>2*slot(x)-6>=x.ww);
+ const two=all.some(x=>x.fw>2*slot(x)-6);
+ d.classList.toggle('tight',!norm&&!stg);d.classList.toggle('stg',stg);d.style.setProperty('--stg',(stg&&two?30:16)+'px')}
 function step(d){const[li,si]=PEND||cur;let a=li,b=si+d;if(b>=L[a].steps.length){if(a<L.length-1){a++;b=0}else return}if(b<0){if(a>0){a--;b=L[a].steps.length-1}else return}go(a,b)}
 const drawer=o=>{side.classList.toggle('open',o);$('#scrim').classList.toggle('open',o)};
 const replay=()=>{const[li,si]=cur;paint(L[li].steps[si].s(),true)};
@@ -163,7 +170,15 @@ window.__dbg={L:()=>L,S,tl};window.__audit=()=>{if(!lastScene)return[];const{sc,
  const inside=(p,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const[xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi))c=!c}return c};
  [...(sc.l||[]).map(x=>[x[0],x[1]]),...(sc.f||[]).map(x=>[x[0],x[1]])].forEach(([p0,q0])=>{if(!by[p0]||!by[q0])return;const[p,q,dr]=route(p0,q0,by,sc),m=dr.match(/M([-\d.]+) ([-\d.]+)L([-\d.]+) ([-\d.]+)/).slice(1).map(Number),L=Math.hypot(m[2]-m[0],m[3]-m[1]);
   const hits=[];const sl=sc.e.filter(e=>e.t==='slab');bl.forEach(e=>{if(e.id===p||e.id===q)return;if(by[p].t==='slab'&&hostOf(e,sl)===by[p])return;if(by[q].t==='slab'&&hostOf(e,sl)===by[q])return;const poly=hex(e);for(let t=.08;t<.93;t+=.06){if(inside([m[0]+(m[2]-m[0])*t,m[1]+(m[3]-m[1])*t],poly)){hits.push(e.id);break}}});
-  if(L<38||hits.length)out.push(p+'→'+q+(L<38?' short:'+Math.round(L):'')+(hits.length?' through:'+hits.join(','):''))});return out};
+  if(L<38||hits.length)out.push(p+'→'+q+(L<38?' short:'+Math.round(L):'')+(hits.length?' through:'+hits.join(','):''))});
+ // etiquetas: nenhuma etiqueta encosta em outra nem fica em cima de outro bloco (medido na tela)
+ // medido na posição final de cada elemento (não durante a animação)
+ const ov=(a,c)=>a[0]<c[2]&&a[2]>c[0]&&a[1]<c[3]&&a[3]>c[1],pills=[],bodies=[];
+ const seenA=new Set();sc.e.forEach(e=>{const g=live.get(e.id);if(!g||g._gone||seenA.has(e.id))return;seenA.add(e.id);const[x0,y0]=P(e.x,e.y),Y0=y0-(e.z||0);
+  g.querySelectorAll(':scope>g.pill').forEach(pl=>{const m=(pl.getAttribute('transform')||'').match(/translate\(([-\d.]+),([-\d.]+)\)/),q=pl.querySelector('rect').getBBox(),tx=x0+(m?+m[1]:0),ty=Y0+(m?+m[2]:0);pills.push({id:e.id,t:pl.textContent,r:[tx+q.x+1,ty+q.y+1,tx+q.x+q.width-1,ty+q.y+q.height-1]})});
+  const ol=g.querySelector(':scope>path.ol');if(ol){const q=ol.getBBox(),ix=q.width*.14,iy=q.height*.1;bodies.push({id:e.id,r:[x0+q.x+ix,Y0+q.y+iy,x0+q.x+q.width-ix,Y0+q.y+q.height-iy]})}});
+ pills.forEach((a,i)=>{pills.slice(i+1).forEach(b=>{if(ov(a.r,b.r))out.push(`label "${a.t}" × "${b.t}"`)});bodies.forEach(b=>{if(b.id!==a.id&&ov(a.r,b.r))out.push(`label "${a.t}" × ${b.id}`)})});
+ return out};
 addEventListener('hashchange',show);
 show();syncTheme();
 

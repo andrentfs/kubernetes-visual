@@ -34,7 +34,9 @@ user:'<circle cy="-4" r="4.5"/><path d="M-9 9c0-5 4-8 9-8s9 3 9 8"/>',
 lock:'<rect x="-8" y="-2" width="16" height="12" rx="2"/><path d="M-5 -2v-4a5 5 0 0 1 10 0v4"/>',
 link:'<path d="M-2 5-5 8a4 4 0 0 1-6-6l3-3M2-5l3-3a4 4 0 0 1 6 6l-3 3M-4 4l8-8"/>',
 shield:'<path d="M0 -11 9 -7v6c0 6-4 10-9 12-5-2-9-6-9-12v-6Z"/><path d="m-4 0 3 3 5-6"/>'};
-function lab(e,a,b,h,cls){const n=[...String(e.lb)].length,k=b/a;for(let fs=e.s<2.1?13.5:15;fs>=9.5;fs-=.5){const w=n*fs*.61,cap=fs*.72,top=b-h+3,bot=b-(w/2)*k-3;if(bot-top>=cap){return `<text x="0" y="${f1((top+bot)/2+cap/2)}" class="${cls}" style="font-size:${fs}px">${e.lb}</text>`}}return pill(0,b+20,e.lb)}
+// Tamanho de fonte que faz o nome caber na face do bloco (null = não cabe e vira etiqueta abaixo dele)
+function labFs(e,a,b,h){const n=[...String(e.lb)].length,k=b/a;for(let fs=e.s<2.1?13.5:15;fs>=9.5;fs-=.5){const w=n*fs*.61,cap=fs*.72,top=b-h+3,bot=b-(w/2)*k-3;if(bot-top>=cap)return[fs,(top+bot)/2+cap/2]}return null}
+function lab(e,a,b,h,cls){const r=labFs(e,a,b,h);if(r)return `<text x="0" y="${f1(r[1])}" class="${cls}" style="font-size:${r[0]}px">${e.lb}</text>`;const o=e._lo||[0,b+20];return pill(o[0],o[1],e.lb)}
 const R={
 block(e){const a=e.s*UX,b=e.s*UY,h=e.h,hot=e.m>=80&&e.st!=='dead',c=e.st==='dead'?'grey':hot?'red':e.c,r=Math.min(10,a*.18);
  const top=[[0,-b-h],[a,-h],[0,b-h],[-a,-h]],Rr=[[0,b-h],[a,-h],[a,0],[0,b]],out=[[0,-b-h],[a,-h],[a,0],[0,b],[-a,0],[-a,-h]];
@@ -46,8 +48,8 @@ block(e){const a=e.s*UX,b=e.s*UY,h=e.h,hot=e.m>=80&&e.st!=='dead',c=e.st==='dead
   if(e.st==='dead'){const k=Math.min(a*.3,12);s+=`<path d="M${-k} ${f1(-h-k*.6)}L${k} ${f1(-h+k*.6)}M${k} ${f1(-h-k*.6)}L${-k} ${f1(-h+k*.6)}" stroke="#c0392b" stroke-width="3.5" stroke-linecap="round"/>`}
   else if(e.ic)s+=`<g class="ic" transform="translate(0,${f1(-h)}) scale(${f1(Math.min(1,e.s/2))})">${IC[e.ic]}</g>`;
   s+=lab(e,a,b,h,'bt')}
- let y=-b-h-17-(e._bo||0);if(e._bo>6)s+=`<path d="M0 ${f1(-b-h-3)}V${f1(y+12)}" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="2 3"/>`;if(e.m!=null){s+=meter(a*.55+MW/2-10,-h-b*.55-(e._bo||0),e.m)}
- if(e.b)s+=pill(0,y,e.b[0],e.b[1]||'');
+ let y=-b-h-17-(e._bo||0),bx=e._bx||0;if(e._bo>6||bx)s+=`<path d="M0 ${f1(-b-h-3)}L${f1(bx*.55)} ${f1(y+12)}" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="2 3"/>`;if(e.m!=null){s+=meter(a*.55+MW/2-10,-h-b*.55-(e._bo||0),e.m)}
+ if(e.b)s+=pill(bx,y,e.b[0],e.b[1]||'');
  return s},
 slab(e){const t=e.th,c=[[0,0],[e.w*UX,e.w*UY],[(e.w-e.d)*UX,(e.w+e.d)*UY],[-e.d*UX,e.d*UY]],T=c.map(p=>[p[0],p[1]-t]),r=10;
  const down=e.st==='down',paper=(e.c==='paper'&&!down),fT=paper?'class="slT"':`fill="url(#g-${down?'red':e.c}-t)"`,fS=paper?'class="slS"':`fill="url(#g-${down?'red':e.c}-s)"`;
@@ -58,11 +60,13 @@ slab(e){const t=e.th,c=[[0,0],[e.w*UX,e.w*UY],[(e.w-e.d)*UX,(e.w+e.d)*UY],[-e.d*
  if(e.people){let f='';const n=e.people,cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),pal=['#a6c3e8','#afd59a','#f2b07a','#bfaae3','#f4c865'],list=[];
   for(let i=0;i<n;i++){const cx=(i%cols+.5)*e.w/cols,cy=(Math.floor(i/cols)+.5)*e.d/rows;list.push([cx,cy,pal[(i*7)%5]])}
   list.sort((p,q)=>(p[0]+p[1])-(q[0]+q[1])).forEach(([cx,cy,col],pi)=>{const[px,py]=P(cx,cy),y=py-t;f+=`<g class="pp" style="animation-delay:${350+pi*70}ms"><rect x="${f1(px-6)}" y="${f1(y-19)}" width="12" height="17" rx="6" fill="${col}" stroke="#211e1b" stroke-width="1.6"/><circle cx="${f1(px)}" cy="${f1(y-25)}" r="5.3" fill="${col}" stroke="#211e1b" stroke-width="1.6"/></g>`});s+=f}
- if(e.lb){const m=e.lr?[(c[2][0]+c[1][0])/2+10,(c[2][1]+c[1][1])/2+22]:[(c[3][0]+c[2][0])/2-8,(c[3][1]+c[2][1])/2+22];s+=pill(m[0],m[1],down?e.lb+' · '+tl('down'):e.lb,down?'bad':e.st==='new'?'ok':'')}
+ if(e.lb){const m=e._lp||slabLabAt(e,e.lr?1:0);s+=pill(m[0],m[1],down?e.lb+' · '+tl('down'):e.lb,down?'bad':e.st==='new'?'ok':'')}
  return s}
 };
+// Pontos candidatos para a etiqueta do slab, ao longo das duas bordas da frente (0 = esquerda, 1 = direita)
+function slabLabAt(e,side,t=.5,dy=22){const c=[[0,0],[e.w*UX,e.w*UY],[(e.w-e.d)*UX,(e.w+e.d)*UY],[-e.d*UX,e.d*UY]];const[p,q]=side?[c[2],c[1]]:[c[3],c[2]];return[p[0]+(q[0]-p[0])*t+(side?10:-8),p[1]+(q[1]-p[1])*t+dy]}
 function bounds(e){const[x,y]=P(e.x,e.y),z=e.z||0;
- if(e.t==='block'){const a=e.s*UX,b=e.s*UY,lw=e.b?e.b[0].length*7.8+20:0;return[x-Math.max(a+18,lw/2+6),y-z-b-e.h-(e.b?34:12)-(e._bo||0),x+Math.max(a+18,lw/2+6,e.m!=null?a*.55+MW:0),y-z+b+14]}
+ if(e.t==='block'){const a=e.s*UX,b=e.s*UY,lw=e.b?e.b[0].length*7.8+20:0,lo=e._lo,ow=lo?Math.abs(lo[0])+[...String(e.lb)].length*3.9+14:0;return[x-Math.max(a+18,lw/2+6,ow),y-z-b-e.h-(e.b?34:12)-(e._bo||0),x+Math.max(a+18,lw/2+6,e.m!=null?a*.55+MW:0,ow),y-z+b+14+(lo?Math.max(0,lo[1]-b-20):0)]}
  const c=[[0,0],[e.w*UX,e.w*UY],[(e.w-e.d)*UX,(e.w+e.d)*UY],[-e.d*UX,e.d*UY]];
  return[x+Math.min(...c.map(p=>p[0]))-(e.lb?60:10),y-z-e.th-(e.people?34:6),x+Math.max(...c.map(p=>p[0]))+10,y-z+Math.max(...c.map(p=>p[1]))+(e.lb?40:12)]}
 function shape(e){const[x,y]=P(e.x,e.y),z=e.z||0;
