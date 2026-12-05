@@ -30,13 +30,14 @@ O código supõe dois idiomas em vários pontos:
 
 ## Decisão (proposta)
 
-1. **Lista de idiomas em um lugar só** (`pt`, `en`, `my`), com o **inglês como reserva** para qualquer texto que falte em `my`. Os 24 pontos acima passam a consultar essa lista ou um dicionário por idioma, em vez de `LANG==='pt'?…:…`.
-2. **Perguntas em birmanês num arquivo à parte** (`i18n/my-data.js`, carregado só para `my`), indexado pelo id de cada pergunta. Os pares `[pt, en]` atuais não mudam, para não mexer em 700 perguntas que já funcionam.
-3. **CI:** a paridade continua estrita entre PT e EN. Para `my`, o teste **lista o que falta, mas não falha**. Assim, uma lição nova em PT/EN não fica travada esperando a tradução.
-4. **Páginas estáticas** em `my/lesson/<id>/`, com `hreflang="my"` e sitemap.
-5. **Fonte:** Noto Sans Myanmar (SIL Open Font License, gratuita), carregada só no idioma `my`. Conferir altura de linha nos cards, no diagrama e na barra de passos.
-6. **Tradução por módulo**, um PR por módulo com `lwin-99` marcado para revisar. Comandos, YAML e nomes de recursos do Kubernetes ficam em inglês. Até a revisão de um módulo, as lições dele mostram o aviso "tradução em revisão".
-7. **Crédito:** `lwin-99` como revisor do birmanês no README e no site, **só depois de ele aceitar e dizer como quer ser creditado**.
+1. **Lista de idiomas em um lugar só** (`pt`, `en`, `my`), com o **inglês como reserva** para qualquer texto que falte em `my`. Os pontos acima passam a consultar essa lista ou um dicionário por idioma, em vez de `LANG==='pt'?…:…`.
+2. **Perguntas de revisão em birmanês num arquivo à parte** (`i18n/my-data.js`, carregado só para `my`), indexado pelo id de cada pergunta. Os pares `[pt, en]` atuais não mudam.
+3. **Simulados (KCNA e KCSA) ficam em inglês no idioma `my`** (decisão do André em 05/12/2026): a prova é em inglês, e quem estuda precisa treinar com a língua da prova. Conferido em 05/12/2026 no handbook da Linux Foundation: as provas têm objetivos em inglês e, conforme a prova, em alemão, japonês ou chinês simplificado; birmanês não existe (https://docs.linuxfoundation.org/tc-docs/certification/lf-handbook2/language). Os botões e textos da tela do simulado seguem o idioma do site, com um aviso de que as questões ficam em inglês, como na prova. Isso tira as 400 perguntas do simulado da tradução.
+4. **CI:** a paridade continua estrita entre PT e EN. Para `my`, o teste **lista o que falta, mas não falha**. Assim, uma lição nova em PT/EN não fica travada esperando a tradução.
+5. **Páginas estáticas** em `my/lesson/<id>/`, com `hreflang="my"` e sitemap.
+6. **Fonte:** Noto Sans Myanmar (SIL Open Font License, gratuita), carregada só no idioma `my`. Conferir altura de linha nos cards, no diagrama e na barra de passos.
+7. **Tradução por módulo**, um PR por módulo com `lwin-99` marcado para revisar. Comandos, YAML e nomes de recursos do Kubernetes ficam em inglês. Até a revisão de um módulo, as lições dele mostram o aviso "tradução em revisão".
+8. **Crédito:** `lwin-99` como revisor do birmanês no README e no site, **só depois de ele aceitar e dizer como quer ser creditado**.
 
 ## Opções consideradas
 
@@ -56,6 +57,6 @@ O código supõe dois idiomas em vários pontos:
 
 1. [ ] André responde a issue #1 (convite para revisar e pergunta sobre o crédito).
 2. [ ] Preparar o código para N idiomas (itens 1–5), sem tradução, com todos os testes passando. PT e EN não mudam.
-3. [ ] Traduzir módulo a módulo (interface e rótulos primeiro, depois os módulos 01–07, depois as perguntas), um PR por módulo para `lwin-99` revisar.
+3. [ ] Traduzir módulo a módulo (interface e rótulos primeiro, depois os módulos 01–07, depois as perguntas de revisão; os simulados ficam em inglês), um PR por módulo para `lwin-99` revisar.
 4. [ ] Crédito no README e no site depois do aceite.
 5. [ ] Publicar só com autorização do André.
