@@ -1,6 +1,6 @@
 # ADR-009: Sugestões da comunidade: gRPC, JWT e entrega progressiva
 
-- **Status:** proposto (backlog; só planejamento, nada implementado). Retomar depois de terminar o [ADR-008](ADR-008-retrieval-and-spaced-review.md).
+- **Status:** proposto, plano detalhado em 04/12/2026 (pesquisa inicial feita; nada implementado). Aguarda o OK do André para começar.
 - **Data:** 04/12/2026
 - **Decide:** André Luiz
 - **Origem:** comentário de Joaquin Menchaca (Senior DevOps Lead) no post do LinkedIn sobre as lições Extras, em 04/12/2026
@@ -40,7 +40,11 @@ São quatro entregas, nesta ordem. Toda afirmação será conferida na documenta
 
 **Previsão (ADR-008):** “3 pods, 1 cliente gRPC, sem mesh: como fica a carga?”. A maioria das pessoas espera uma divisão igual.
 
-**A conferir:** documentação de balanceamento do Envoy/Istio para HTTP/2; o comportamento do kube-proxy, que balanceia conexões e não requisições; e se no ambient o balanceamento por requisição exige waypoint, já que o ztunnel trabalha em camada 4.
+**Conferido em 04/12/2026:**
+- O balanceamento do Service é por conexão. O gRPC usa HTTP/2, que mantém uma conexão TCP longa e multiplexa todas as requisições nela, então o balanceamento por conexão deixa de funcionar ([blog do Kubernetes, 2018](https://kubernetes.io/blog/2018/11/07/grpc-load-balancing-on-kubernetes-without-tears/)).
+- No ambient, o ztunnel só processa camada 4. Balanceamento HTTP por requisição é recurso de waypoint ([Istio: waypoints](https://istio.io/latest/docs/ambient/usage/waypoint/)). No modo sidecar, o próprio Envoy do pod faz isso.
+
+**Consequência para o texto:** no ambient sem waypoint, o gRPC continua desbalanceado. O passo mostra isso como pegadinha.
 
 ### B. Istio: passo novo “JWT” (quem é o usuário)
 
@@ -48,15 +52,26 @@ São quatro entregas, nesta ordem. Toda afirmação será conferida na documenta
 
 **Diagrama:** um usuário com token chega pelo Gateway e passa; um sem token recebe recusa.
 
-**Previsão:** “uma RequestAuthentication sozinha recusa pedidos sem token?”. É uma pegadinha conhecida, mas o comportamento exato vai ser **conferido na documentação** antes de virar pergunta.
+**Previsão:** “uma RequestAuthentication sozinha recusa pedidos sem token?”. Resposta conferida: **não**.
 
-**A conferir:** os campos da `RequestAuthentication` (`issuer`, `jwksUri`), o formato de `requestPrincipals`, o código de resposta para token inválido e para token ausente, e onde a regra é aplicada no ambient (waypoint).
+**Conferido em 04/12/2026** ([RequestAuthentication](https://istio.io/latest/docs/reference/config/security/request_authentication/), [recursos L7 no ambient](https://istio.io/latest/docs/ambient/usage/l7-features/)):
+- Pedido **sem token** é aceito, só que sem identidade autenticada. Pedido com **token inválido** é recusado.
+- Para exigir o token: uma `AuthorizationPolicy` com `requestPrincipals: ["*"]`. Ou `presence: REQUIRED` na regra JWT, que recusa com 401.
+- Campos: `issuer` (precisa bater com o `iss` do token) e `jwksUri` (chaves públicas; pode vir do OpenID Discovery).
+- No ambient, `RequestAuthentication` está em Beta e precisa de waypoint. Política presa ao waypoint só vale para o tráfego que passa por ele.
+
+**Mudança no plano:** em vez de um passo novo, o JWT entra no passo que já existe “Entrando pelo gateway”, que vira “Gateway e JWT”. Assim a lição do Istio vai de 15 para 16 passos (só o gRPC é passo novo). Em 04/12/2026, o teste da barra de passos falhou quando a lição de config ganhou um passo e tinha um nome longo; com 17 passos o Istio correria o mesmo risco em 1280 px. Os nomes novos serão curtos (“gRPC”, “Gateway e JWT”), e o teste confere.
 
 ### C. Cilium: IPsec explícito no passo de criptografia
 
 **Ideia:** deixar claro que existem os dois modos de criptografia transparente (IPsec e WireGuard) e o que muda entre eles, sem criar um passo novo. É o menor dos quatro itens.
 
-**A conferir:** a página de criptografia transparente do Cilium (modos, gerenciamento de chaves, limitações).
+**Conferido em 04/12/2026** ([Cilium: transparent encryption](https://docs.cilium.io/en/stable/security/network/encryption/), [IPsec](https://docs.cilium.io/en/stable/security/network/encryption-ipsec/)):
+- Três modos: IPsec, WireGuard e ztunnel (Beta).
+- IPsec: a chave fica no Secret `cilium-ipsec-keys` e a rotação é manual (chave nova com ID maior; as duas convivem por alguns minutos). WireGuard: o modo “strict” de entrada só existe com WireGuard.
+- Limitação comum: os primeiros pacotes para um endpoint recém-descoberto podem sair sem cifra, até o Cilium saber onde ele está.
+
+**Texto:** uma tabela IPsec × WireGuard no passo “WireGuard”, que passa a se chamar “Criptografia”.
 
 ### D. Lição nova nos Extras: “Entrega progressiva”
 
@@ -75,9 +90,15 @@ Cerca de 12 passos, no formato das outras lições (diagrama, texto PT/EN, pergu
 11. **Juntando tudo:** Git → Argo CD → canary com análise → promoção.
 12. **Resumo.**
 
-**Selos de prova:** só onde o currículo oficial cobrir (por exemplo, KCNA “Cloud Native Application Delivery”, se o tema estiver lá na data da consulta). O que não cair na prova fica marcado como “fora da prova”, como as outras lições Extras.
+**Selos de prova:** KCNA “Cloud Native Application Delivery · Application Delivery” (16%), conferido no currículo em 04/12/2026, que lista o subtema só pelo nome. A lição fica no módulo 07 com a etiqueta “fora da CKA, CKAD e CKS”.
 
-**A conferir:** Gateway API (`HTTPRoute`: `weight`, `matches`), documentação oficial do Argo Rollouts e do Flagger (estratégias, análise), documentação do Kargo (estágios, promoção), situação atual do Spinnaker/Kayenta (só como contexto histórico) e o currículo da KCNA.
+**Conferido em 04/12/2026:**
+- **Gateway API** ([traffic splitting](https://gateway-api.sigs.k8s.io/guides/traffic-splitting/)): `backendRefs[].weight` é proporcional (90 e 10 dão 90/10; o padrão é 1). Uma regra com `matches[].headers[]` manda só quem tem o cabeçalho para a versão nova, e a regra sem `matches` fica com o resto.
+- **Argo Rollouts** ([docs](https://argo-rollouts.readthedocs.io/en/stable/)): CRDs e controller com estratégias BlueGreen (serviço de preview e ativo) e Canary (degraus de peso com pausas). A análise pode liberar ou fazer rollback, com métricas de Prometheus, Datadog, Kayenta e outros. Traffic routers nativos: NGINX, ALB, APISIX, Istio, Linkerd e SMI. Gateway API entra por plugin ([argoproj-labs](https://rollouts-plugin-trafficrouter-gatewayapi.readthedocs.io/)), e o modo de plugin ainda é alfa.
+- **Flagger** ([docs](https://docs.flagger.app/)): operador de entrega progressiva graduado na CNCF, da família Flux. Faz canary, A/B testing e blue/green com espelhamento, usando mesh (Istio, Linkerd), Gateway API ou ingress, e métricas de Prometheus e outros.
+- **Kargo** ([conceitos](https://docs.kargo.io/user-guide/core-concepts/)), da Akuity: Warehouse (vigia os repositórios e empacota artefatos novos), Freight (o pacote de versões que viaja junto), Stage (um ambiente ou alvo) e Promotion (mudar o estado desejado de um Stage). O Kargo promove; o Argo CD faz o deploy.
+
+**Ainda a conferir na hora de escrever:** a situação atual do Spinnaker e do Kayenta (só contexto histórico), a licença do Kargo e as versões de cada projeto.
 
 ## Opções consideradas
 
@@ -93,9 +114,25 @@ Cerca de 12 passos, no formato das outras lições (diagrama, texto PT/EN, pergu
 - **Fica mais difícil:** a lição do Istio cresce para 17 passos. Se a barra de passos apertar, ela passa a usar a regra global de duas linhas, que já existe.
 - **Cuidado:** os projetos citados (Argo Rollouts, Flagger, Kargo) mudam rápido. Cada um entra com a versão e a data da consulta em `docs/extras-references.md`.
 
+## Plano detalhado (04/12/2026)
+
+| Etapa | O que entra | Tamanho | Perguntas (ADR-008) |
+| --- | --- | --- | --- |
+| 1. Fontes | Registrar tudo acima em `docs/extras-references.md`, com data e versão | pequeno | — |
+| 2. Istio | Passo novo **gRPC** (conexão × requisição, com medidores de CPU); passo “Entrando pelo gateway” vira **Gateway e JWT** | 15 → 16 passos | +1 previsão (“como fica a carga do gRPC?”), +1 previsão (“RequestAuthentication sozinha recusa?”), +2 de “Confira” |
+| 3. Cilium | Passo “WireGuard” vira **Criptografia**, com tabela IPsec × WireGuard e a limitação dos primeiros pacotes | 13 passos (igual) | +1 de “Confira” |
+| 4. Lição **Entrega progressiva** (`entrega`) | Os 12 passos da seção D, no módulo 07, depois de GitOps | 12 passos | 2 previsões, 2 “aponte”, 5 “Confira”, selo KCNA |
+| 5. Revisão | Testes (unitários, i18n, E2E, sobreposição), capturas e as fontes. **Mostrar ao André antes de publicar** | — | — |
+| 6. Publicação | CHANGELOG, mapa de cobertura, push com OK | — | — |
+| 7. LinkedIn | Rascunho de resposta ao Joaquin, para o André aprovar | — | — |
+
+**Diagrama da lição nova:** reaproveita o cenário da loja (Gateway, api v1 em azul e v2 em verde, medidores de erro) e o Argo CD da lição de GitOps, para a pessoa reconhecer as peças.
+
+**Riscos:** Argo Rollouts, Flagger e Kargo mudam rápido. O texto fica nos conceitos (degraus, análise, promoção) e cita comandos e campos só quando estiverem na documentação oficial da versão consultada.
+
 ## Plano (quando for retomado)
 
-1. [ ] Pesquisa e conferência das fontes de A–D, registradas em `docs/extras-references.md`.
+1. [ ] Pesquisa e conferência das fontes de A–D, registradas em `docs/extras-references.md` (pesquisa inicial feita em 04/12/2026, nesta ADR).
 2. [ ] A e B (passos no Istio) + C (Cilium), com perguntas do ADR-008, testes e capturas. **Mostrar ao André.**
 3. [ ] D (lição “Entrega progressiva”), com perguntas, testes e capturas. **Mostrar ao André.**
 4. [ ] CHANGELOG e publicação, só com autorização.
