@@ -195,9 +195,12 @@ addEventListener('resize',fitSoon);if(window.ResizeObserver){const h=$('.head');
 function fsLabel(){const d=$('#dia'),t=$('#fsTog');if(!t)return;const off=d.classList.contains('fsno');t.setAttribute('aria-expanded',String(!off));t.querySelector('span').textContent=U_(off?'fsShow':'fsHide');t.title=U_(off?'fsShow':'fsHide')+' (T)'}
 // Também vão o "Na prova" e o terminal (quando a lição tem): cada um deixa um marcador no lugar e volta para ele.
 const FSMOVE=['.step','#exam','#term'];
-document.addEventListener('fullscreenchange',()=>{const d=$('#dia'),side=$('#fsside');if(!d||!side)return;
- if(document.fullscreenElement===d){FSMOVE.forEach(q=>{const el=$(q);if(!el||el.parentNode===side)return;const mk=document.createComment('fs:'+q);el.before(mk);el._fsmk=mk;side.appendChild(el)});fsLabel()}
- else{FSMOVE.forEach(q=>{const el=$(q);if(el&&el._fsmk){el._fsmk.replaceWith(el);el._fsmk=null}});d.classList.remove('fsno')}fitSoon()});
+// O topo da lição (trilha, título, descrição e selos) também entra na tela cheia, numa faixa acima do diagrama.
+const FSH=new ResizeObserver(()=>{const d=$('#dia'),h=$('.head');if(d&&h&&h.parentNode===d)d.style.setProperty('--fshh',h.offsetHeight+'px')});
+document.addEventListener('fullscreenchange',()=>{const d=$('#dia'),side=$('#fsside');if(!d||!side)return;const hd=$('.head');
+ if(document.fullscreenElement===d){FSMOVE.forEach(q=>{const el=$(q);if(!el||el.parentNode===side)return;const mk=document.createComment('fs:'+q);el.before(mk);el._fsmk=mk;side.appendChild(el)});
+  if(hd&&hd.parentNode!==d){const mk=document.createComment('fs:.head');hd.before(mk);hd._fsmk=mk;d.prepend(hd);d.style.setProperty('--fshh',hd.offsetHeight+'px');FSH.observe(hd)}fsLabel()}
+ else{FSMOVE.forEach(q=>{const el=$(q);if(el&&el._fsmk){el._fsmk.replaceWith(el);el._fsmk=null}});if(hd&&hd._fsmk){FSH.unobserve(hd);hd._fsmk.replaceWith(hd);hd._fsmk=null;d.style.removeProperty('--fshh')}d.classList.remove('fsno')}fitSoon()});
 $('#fsTog').addEventListener('click',()=>{$('#dia').classList.toggle('fsno');fsLabel()});
 document.addEventListener('keydown',e=>{if((e.key==='t'||e.key==='T')&&document.fullscreenElement===$('#dia')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();$('#fsTog').click()}});
 

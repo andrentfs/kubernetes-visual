@@ -574,3 +574,14 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
 section.stage{container-type:inline-size}
 @container (max-width:880px){.head{grid-template-areas:"crumb chips" "title title" "lede lede"}}
 @container (max-width:640px){.head{grid-template-columns:minmax(0,1fr);grid-template-areas:"crumb" "title" "lede" "chips"}.chips{justify-content:flex-start;flex-wrap:wrap;padding-top:8px}}
+/* Tela cheia com o topo da lição (05/12/2026): faixa com trilha, título, descrição e selos acima do diagrama */
+.dia:fullscreen{padding-top:var(--fshh,0px)}
+.dia:fullscreen>.head{position:absolute;top:0;left:0;right:0;z-index:3;box-sizing:border-box;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"crumb chips" "title chips" "lede chips";align-items:center;row-gap:0;padding:14px 20px 12px;background:var(--paper);border-bottom:1px solid var(--line)}
+.dia:fullscreen:not(.fsno)>.head{right:var(--fsw)}
+.dia:fullscreen>.head h1{font-size:24px;margin:2px 0 0}
+.dia:fullscreen>.head .lede{margin:4px 0 0;font-size:13px}
+.dia:fullscreen>.head .chips{padding:0;flex-wrap:nowrap;justify-content:flex-end}
+.dia:fullscreen .ovl{top:calc(var(--fshh,0px) + 12px)}
+.dia.fsno .fsside{top:calc(50% + var(--fshh,0px)/2)}
+@media(max-aspect-ratio:1/1){.dia:fullscreen:not(.fsno)>.head{right:0}.dia:fullscreen>.head{grid-template-areas:"crumb" "title" "lede" "chips";grid-template-columns:minmax(0,1fr)}.dia:fullscreen>.head .chips{justify-content:flex-start;flex-wrap:wrap;padding-top:6px}.dia:fullscreen>.head .lede{display:none}}
+@container (max-width:880px){.dia:fullscreen .ovl{top:0}}
