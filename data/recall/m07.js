@@ -1,8 +1,8 @@
 /* Módulo 07 · Extras (fora das provas de prática, mas com selo KCNA/KCSA onde o currículo cobre): perguntas das lições (ADR-008).
-   Tudo sai do texto das lições Istio, Cilium, GitOps e Entrega progressiva, já conferido em docs/extras-references.md. */
+   Tudo sai do texto das lições Istio, Cilium, GitOps, Entrega progressiva e DevSecOps, já conferido em docs/extras-references.md. */
 (function () {
 const R = window.RQ, MESH = 'kcsa.plat:Service Mesh', PKI = 'kcsa.plat:PKI', CONN = 'kcsa.plat:Connectivity', OBSV = 'kcsa.plat:Observability',
-  NET = 'kcna.orch:Networking', NP = 'kcsa.fund:Network Policy', DEL = 'kcna.deliv:Application Delivery';
+  NET = 'kcna.orch:Networking', NP = 'kcsa.fund:Network Policy', DEL = 'kcna.deliv:Application Delivery', SUP = 'kcsa.plat:Supply Chain Security', ART = 'kcsa.over:Artifact Repository and Image Security', AUTO = 'kcsa.comply:Automation and Tooling', CFW = 'kcsa.comply:Compliance Frameworks';
 window.RECALL.push(
 // ───────── Istio (istio, 15) ─────────
 R('istio-p1', 'istio', 'predict', 5, [MESH],
@@ -226,6 +226,46 @@ R('m7-r7', 'entrega', 'module', 6, [DEL, NET],
   ['Você quer um canary 90/10 com a Gateway API. O que muda entre fazer isso no Istio e no Cilium?', 'You want a 90/10 canary with the Gateway API. What changes between doing it on Istio and on Cilium?'],
   [['Tudo: cada um tem o seu jeito de dividir o tráfego', 'Everything: each has its own way to split traffic'], ['Só o Cilium aceita weight num HTTPRoute', 'Only Cilium accepts weight in an HTTPRoute'], ['Só o gatewayClassName; o HTTPRoute com weight é o mesmo', 'Only the gatewayClassName; the HTTPRoute with weight is the same'], ['O Istio precisa de um Deployment por pod', 'Istio needs one Deployment per pod']], 2,
   ['A Gateway API é a mesma nos dois. O Argo Rollouts e o Flagger mudam esses pesos para você.', 'The Gateway API is the same on both. Argo Rollouts and Flagger change those weights for you.']),
+
+// ───────── DevSecOps além da prova (devsecops, 12) ─────────
+R('devsecops-p1', 'devsecops', 'predict', 3, [SUP],
+  ['A imagem api:v3 passou no scan no mês passado, com 0 CRITICAL. Hoje saiu um CVE crítico de uma biblioteca que ela usa. Como descobrir?', 'The api:v3 image passed the scan last month with 0 CRITICAL. Today a critical CVE came out for a library it uses. How do you find out?'],
+  [['Só refazendo o build da imagem', 'Only by rebuilding the image'], ['Escaneando de novo o SBOM guardado', 'By rescanning the stored SBOM'], ['Não dá: o scan antigo vale para sempre', 'You can’t: the old scan holds forever'], ['Só olhando os logs do pod', 'Only by reading the pod logs']], 1,
+  ['grype sbom:./sbom.json usa a lista de pacotes guardada, sem baixar a imagem. CVEs novos aparecem depois do build.', 'grype sbom:./sbom.json uses the stored package list without pulling the image. New CVEs show up after the build.']),
+R('devsecops-p2', 'devsecops', 'predict', 5, [ART],
+  ['No Harbor, “Prevent vulnerable images from running” está ligado em High. Um pod com uma imagem que acabou de ganhar um CVE crítico já está rodando. O que acontece?', 'In Harbor, “Prevent vulnerable images from running” is set to High. A pod is already running an image that just got a critical CVE. What happens?'],
+  [['O Harbor derruba o pod na hora', 'Harbor kills the pod immediately'], ['O kubelet apaga a imagem do node', 'The kubelet deletes the image from the node'], ['O pod continua; novos pulls dessa imagem falham', 'The pod keeps running; new pulls of that image fail'], ['Nada: o Harbor só escaneia no push', 'Nothing: Harbor only scans on push']], 2,
+  ['O Harbor é o registry: ele controla o pull, não os pods. O pod que já roda segue até ser recriado.', 'Harbor is the registry: it controls pulls, not pods. The running pod stays until it’s recreated.']),
+R('devsecops-p3', 'devsecops', 'predict', 7, [AUTO],
+  ['O ZAP baseline rodou no ambiente de teste e não deu nenhum FAIL. O app está livre de falhas como SQL injection?', 'ZAP baseline ran on the test environment with no FAIL. Is the app free of flaws like SQL injection?'],
+  [['Sim: o baseline testa todos os ataques conhecidos', 'Yes: the baseline tests every known attack'], ['Sim, se o código de saída for 0', 'Yes, if the exit code is 0'], ['Sim: o ZAP também lê o código-fonte', 'Yes: ZAP also reads the source code'], ['Não dá para dizer: o baseline só observa e não ataca', 'Can’t tell: the baseline only watches and doesn’t attack']], 3,
+  ['O scan ativo, que ataca de verdade, é o full scan. Rode só em ambientes seus ou autorizados.', 'The active scan, which really attacks, is the full scan. Run it only on systems you own or are authorized to test.']),
+R('devsecops-a1', 'devsecops', 'point', [6, 'zap'], [AUTO],
+  ['No desenho, clique na ferramenta que testa o app rodando, de fora.', 'In the diagram, click the tool that tests the running app from outside.'], null, 0,
+  ['É o ZAP: DAST. Ele vê o que só aparece com o app no ar, como cabeçalhos de segurança ausentes.', 'It’s ZAP: DAST. It sees what only shows up with the app live, like missing security headers.']),
+R('devsecops-a2', 'devsecops', 'point', [8, 'ks'], [CFW],
+  ['No desenho, clique na ferramenta que confere o cluster contra NSA, CIS e MITRE.', 'In the diagram, click the tool that checks the cluster against NSA, CIS and MITRE.'], null, 0,
+  ['É o Kubescape. Ele dá uma nota de conformidade e aponta o que está errado em cada recurso.', 'It’s Kubescape. It gives a compliance score and points out what’s wrong in each resource.']),
+R('devsecops-c1', 'devsecops', 'check', null, [SUP],
+  ['Qual é a divisão de trabalho entre o Syft e o Grype?', 'How do Syft and Grype split the work?'],
+  [['O Syft gera o SBOM; o Grype procura CVEs nele', 'Syft generates the SBOM; Grype looks for CVEs in it'], ['O Syft assina a imagem; o Grype verifica a assinatura', 'Syft signs the image; Grype verifies the signature'], ['O Syft é o registry; o Grype, o scanner dele', 'Syft is the registry; Grype is its scanner'], ['Os dois fazem DAST em ambientes diferentes', 'Both do DAST in different environments']], 0,
+  ['O Trivy faz as duas coisas sozinho. Escolha um scanner para barrar o pipeline e mantenha o critério.', 'Trivy does both on its own. Pick one scanner to gate the pipeline and keep the criteria.']),
+R('devsecops-c2', 'devsecops', 'check', null, [AUTO],
+  ['No CI, o zap-baseline.py terminou com código de saída 2. O que isso indica?', 'In CI, zap-baseline.py ended with exit code 2. What does that mean?'],
+  [['Pelo menos um FAIL', 'At least one FAIL'], ['Erro do próprio ZAP', 'An error in ZAP itself'], ['Pelo menos um WARN e nenhum FAIL', 'At least one WARN and no FAIL'], ['Tudo certo, sem alertas', 'All good, no alerts']], 2,
+  ['0 = ok, 1 = FAIL, 2 = WARN sem FAIL, 3 = outro erro. Um arquivo de configuração muda regras para FAIL ou IGNORE.', '0 = ok, 1 = FAIL, 2 = WARN without FAIL, 3 = other error. A config file can turn rules into FAIL or IGNORE.']),
+R('devsecops-c3', 'devsecops', 'check', null, [CFW],
+  ['O que faz kubescape scan framework nsa --compliance-threshold 80 quando a nota fica em 72%?', 'What does kubescape scan framework nsa --compliance-threshold 80 do when the score is 72%?'],
+  [['Corrige os manifests até chegar a 80', 'Fixes the manifests until it reaches 80'], ['Sai com código 1, e o pipeline para', 'Exits with code 1, and the pipeline stops'], ['Apaga os pods que reprovaram', 'Deletes the pods that failed'], ['Só avisa no log e sai com código 0', 'Only logs a warning and exits with code 0']], 1,
+  ['Comece com um limite que o projeto já atinge e suba aos poucos.', 'Start with a threshold the project already meets and raise it gradually.']),
+R('devsecops-c4', 'devsecops', 'check', null, [CFW],
+  ['O que é o OWASP Kubernetes Top Ten?', 'What is the OWASP Kubernetes Top Ten?'],
+  [['Um scanner de clusters da OWASP', 'An OWASP cluster scanner'], ['Uma lista priorizada de riscos em Kubernetes', 'A prioritized list of Kubernetes risks'], ['Uma prova de certificação da OWASP', 'An OWASP certification exam'], ['Um framework de compliance obrigatório', 'A mandatory compliance framework']], 1,
+  ['Não é ferramenta: diz o que procurar. A edição atual é a de 2025.', 'It isn’t a tool: it tells you what to look for. The current edition is 2025.']),
+R('devsecops-c5', 'devsecops', 'check', null, [CFW],
+  ['kube-bench e Kubescape: o que cada um olha mais?', 'kube-bench and Kubescape: what does each mostly look at?'],
+  [['Os dois só olham imagens de container', 'Both only look at container images'], ['O kube-bench testa o app; o Kubescape, a rede', 'kube-bench tests the app; Kubescape, the network'], ['O kube-bench olha workloads; o Kubescape, os nodes', 'kube-bench looks at workloads; Kubescape, the nodes'], ['O kube-bench: control plane e nodes (CIS); o Kubescape: workloads e manifests', 'kube-bench: control plane and nodes (CIS); Kubescape: workloads and manifests']], 3,
+  ['Um complementa o outro. O kube-bench aparece na lição de hardening.', 'They complement each other. kube-bench is in the hardening lesson.']),
 
 // ───────── Revisão do módulo 07 ─────────
 R('m7-r1', 'istio', 'module', 6, [MESH, CONN],

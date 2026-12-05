@@ -574,7 +574,29 @@ return[
 {k:'solucao',cmd:'kargo get stages --project loja',s:()=>({e:[...ENV(),blk('wh',...at(18,-24),'orange','Warehouse',{s:2.2,h:32,ic:'box',b:['Freight v2']}),blk('git',...at(28,-20),'orange','Git',{s:2.3,h:34,ic:'log',b:['prod: v2']}),pod('t0',0,1,'v2','v2',{b:[tl('verified'),'ok']}),pod('s0',1,1,'v2','v2',{b:[tl('verified'),'ok']}),pod('p0',2,1,'new','v2',{b:['Promotion']})],f:[['wh','git',2],['git','p0',2,'hc']]})},
 {k:'conceito',s:()=>({e:[...nodes(),users(9),GW('v1: 90 · v2: 10'),blk('git',...at(-9,-20),'orange','Git',{s:2.3,h:34,ic:'log',b:['Kargo']}),blk('ctl',...at(4,-13),'violet','Argo CD',{s:2.1,h:30,ic:'loop',b:['Rollout']}),...V1(),V2(),PR(['5xx 0,1%','ok'])],f:[...W(1),['git','ctl',2]],l:[['ctl','c1','d'],['prom','c1','d']]})},
 {k:'resumo',s:()=>({e:[...nodes(),users(9),GW('v2: 100'),...[0,1,2].map(i=>pod('a'+i,i,1,'v2','v2',{b:i===1?['Healthy','ok']:null})),PR(['✓','ok'])],f:[['u','gw',3],['gw','a0',2],['gw','a1',2],['gw','a2',2]]})}
+]})()},
+devsecops:{min:18,lvl:'adv',mod:6,extra:true,steps:(()=>{
+const CI=b=>blk('ci',...at(4,-20),'orange','CI',{s:2.1,h:30,ic:'loop',b:b?[b[0],b[1]||'']:null});
+const REG=(b,lb)=>blk('reg',...at(18,-24),'blue',lb||'registry',{s:2.2,h:32,ic:'db',b:b?[b[0],b[1]||'']:null});
+const T1=(lb,b,ic)=>blk('t1',...at(-8,-26),'yellow',lb,{s:2,h:28,ic:ic||'gauge',b:b?[b[0],b[1]||'']:null});
+const T2=(lb,b)=>blk('t2',...at(30,-12),'yellow',lb,{s:2.1,h:28,ic:'gauge',b:b?[b[0],b[1]||'']:null});
+const ZAP=b=>blk('zap',...at(-8,-26),'red','ZAP',{s:2,h:28,ic:'globe',b:b?[b[0],b[1]||'']:null});
+const KS=b=>blk('ks',...at(30,-12),'violet','kubescape',{s:2.2,h:30,ic:'shield',b:b?[b[0],b[1]||'']:null});
+const P=(o={})=>[...nodes(),pod('a0',0,1,'ok','api',{b:o.a0}),pod('a1',1,1,'ok','api',{b:o.a1}),pod('d2',2,1,'ok','db',{ic:'db',b:o.d2}),...(o.t?[pod('tt',0,0,'web',tl('testEnv'),{ic:'web',b:o.t})]:[])];
+return[
+{k:'contexto',s:()=>({e:[...P({a0:['K01','bad'],a1:['K02','bad'],d2:['K05','bad']}),CI(),REG()],f:[['ci','reg',2],['reg','a0',1],['reg','a1',1]]})},
+{k:'conceito',cmd:'syft loja/api:v3 -o cyclonedx-json=sbom.json',s:()=>({e:[...P(),CI(['sbom.json','ok']),REG(),T1('syft',['SBOM'],'log')],f:[['ci','reg',2]],l:[['t1','ci','d']]})},
+{k:'solucao',cmd:'grype sbom:./sbom.json',s:()=>({e:[...P({a0:['CVE?','bad']}),CI(['sbom.json']),REG(),T1('grype',['CRITICAL: 1','bad'])],l:[['t1','ci','d']]})},
+{k:'tradeoff',cmd:'trivy image loja/api:v3',s:()=>({e:[...P(),CI(),REG(),T1('trivy',['CRITICAL: 1']),T2('grype',['CRITICAL: 1'])],l:[['t1','reg','d'],['t2','reg','d']]})},
+{k:'solucao',s:()=>({e:[...nodes(),pod('a0',0,1,'ok','api'),pod('a1',1,1,'ok','api'),pod('x',2,1,'dead','api:v4',{b:['pull ✗','bad']}),CI(),REG(['CRITICAL ≥ High','bad'],'Harbor')],f:[['ci','reg',2],['reg','x',2,'bad']]})},
+{k:'conceito',cmd:'docker run -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://teste.loja.com',s:()=>({e:[...P({t:['WARN: 2','bad']}),ZAP(['baseline'])],f:[['zap','tt',1]]})},
+{k:'problema',cmd:'docker run -t ghcr.io/zaproxy/zaproxy:stable zap-full-scan.py -t https://teste.loja.com',s:()=>({e:[...P({t:['FAIL: 1','bad']}),ZAP([tl('attacks'),'bad'])],f:[['zap','tt',3,'bad']]})},
+{k:'conceito',cmd:'kubescape scan framework nsa',s:()=>({e:[...P({a0:['privileged','bad']}),KS(['NSA · CIS · MITRE'])],l:[['ks','a0','d'],['ks','a1','d'],['ks','d2','d']]})},
+{k:'solucao',cmd:'kubescape scan framework nsa --compliance-threshold 80',s:()=>({e:[...P(),CI(['72% < 80 · exit 1','bad']),REG(),KS()],l:[['ks','ci','d']]})},
+{k:'conceito',cmd:'helm upgrade --install kubescape kubescape/kubescape-operator -n kubescape --create-namespace',s:()=>({e:[...P({a1:['shell?','bad']}),...[0,1,2].map(i=>pod('k'+i,i,5,'other','kubescape',{ic:'shield'})),KS(['NetworkPolicy','ok'])],f:[['a1','ks',2,'bad']],l:[['ks','k0','d'],['ks','k2','d']]})},
+{k:'tradeoff',s:()=>({e:[...P({t:['DAST']}),CI(['SBOM · SCA']),REG(['scan on push'],'Harbor'),ZAP(),KS([tl('posture')])],f:[['ci','reg',2],['zap','tt',1]],l:[['ks','a1','d']]})},
+{k:'resumo',s:()=>({e:[...P({a0:['✓','ok']}),CI(['SBOM ✓','ok']),REG(['✓','ok'],'Harbor'),KS(['✓','ok'])],f:[['ci','reg',2],['reg','a0',1],['reg','a1',1]],l:[['ks','a0','d']]})}
 ]})()}
 
 };};
-window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','ecossistema','tudo','ameacas','hardening','sistema','isolamento','supply','runtime','istio','cilium','gitops','entrega'];
+window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','ecossistema','tudo','ameacas','hardening','sistema','isolamento','supply','runtime','istio','cilium','gitops','entrega','devsecops'];

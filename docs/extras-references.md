@@ -57,6 +57,22 @@ Versões documentadas na data da consulta: **Istio 1.32.1** e **Cilium 1.20.5**.
 | Kargo: verificação opcional de um Stage com `AnalysisTemplate` (as do Argo Rollouts), que gera um `AnalysisRun`; com sucesso, o Freight fica verificado e pode seguir | https://docs.kargo.io/user-guide/how-to-guides/verification |
 | Passos de promoção do Kargo incluem `git-clone`, `kustomize-set-image`, `git-commit`, `git-push`, `git-open-pr`, `wait-for-approval` e `argocd-update` | https://docs.kargo.io/user-guide/reference-docs/promotion-steps/ |
 
+## ADR-009: DevSecOps além da prova (05/12/2026)
+
+| Fato usado na lição | Fonte oficial |
+|---|---|
+| OWASP Kubernetes Top Ten: edição atual 2025 (K01 configurações inseguras de workload, K02 autorização permissiva demais, K03 falhas na gestão de Secrets, K04 falta de políticas no cluster, K05 falta de segmentação de rede, K06 componentes expostos demais, K07 componentes do cluster mal configurados e vulneráveis, K08 movimento lateral do cluster para a nuvem, K09 autenticação quebrada, K10 log e monitoramento insuficientes); há também a edição 2022; projeto em incubação; documento sob CC BY-NC-SA 4.0 (a lição só cita os nomes e resume) | https://kubernetes-top10.owasp.org/ |
+| Syft (Anchore, Apache 2.0): gera SBOM de imagem ou pasta; `syft <imagem> -o cyclonedx-json`; formatos CycloneDX, SPDX e Syft JSON | https://github.com/anchore/syft |
+| Grype (Anchore, Apache 2.0): procura vulnerabilidades em imagem, pasta ou SBOM; `grype sbom:./sbom.json` | https://github.com/anchore/grype |
+| Harbor: projeto graduado da CNCF (15/06/2020); Trivy é o scanner padrão (instalado com `--with-trivy`); outros scanners podem ser ligados | https://www.cncf.io/projects/harbor/ e https://goharbor.io/docs/main/administration/vulnerability-scanning/ |
+| Harbor, por projeto: “Automatically scan images on push”; “Prevent vulnerable images from running”: imagens com severidade igual ou maior que a escolhida não podem ser baixadas (pull) | https://goharbor.io/docs/main/working-with-projects/project-configuration/ |
+| ZAP: desde 24/09/2024 “ZAP by Checkmarx”, continua open source (Apache 2.0) e sob controle do ZAP Core Team | https://www.zaproxy.org/blog/2024-09-24-zap-has-joined-forces-with-checkmarx/ |
+| ZAP baseline: spider por cerca de 1 minuto, só scan passivo, sem ataques; `docker run -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t <url>`; saída 0 = ok, 1 = FAIL, 2 = WARN sem FAIL, 3 = outro erro | https://www.zaproxy.org/docs/docker/baseline-scan/ |
+| ZAP full scan: depois do spider roda o scan ativo, que faz ataques de verdade e pode demorar | https://www.zaproxy.org/docs/docker/full-scan/ |
+| Kubescape: CNCF desde 13/12/2022, Incubating desde 13/01/2025; Apache 2.0 | https://www.cncf.io/projects/kubescape/ e https://github.com/kubescape/kubescape |
+| Kubescape: `kubescape scan` (cluster atual), `kubescape scan deployment.yaml`, `kubescape scan framework nsa` / `mitre`, `kubescape scan image`, `--compliance-threshold 80` sai com código 1 abaixo do limite; operador com scan contínuo, vulnerabilidades, detecção em tempo de execução com eBPF e geração de NetworkPolicy | https://kubescape.io/docs/ e https://github.com/kubescape/kubescape |
+| Frameworks do Kubescape: NSA-CISA, CIS Kubernetes Benchmark, CIS EKS, CIS AKS, MITRE ATT&CK para Kubernetes | https://kubescape.io/docs/frameworks-and-controls/frameworks/ |
+
 ## GitOps, Flux e Argo CD
 
 Consultado em **03/12/2026**. Versões na data: **Flux v2.10** (documentação) e **Argo CD 3.x** (documentação "stable").

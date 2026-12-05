@@ -1,6 +1,6 @@
 # ADR-009: Sugestões da comunidade: gRPC, JWT e entrega progressiva
 
-- **Status:** aceito e em andamento (05/12/2026): A, B, C e D prontos; E a fazer.
+- **Status:** aceito e em andamento (05/12/2026): A, B, C, D e E prontos; falta publicar E, CHANGELOG e responder ao Joaquin.
 - **Data:** 04/12/2026
 - **Decide:** André Luiz
 - **Origem:** comentário de Joaquin Menchaca (Senior DevOps Lead) no post do LinkedIn sobre as lições Extras, em 04/12/2026
@@ -112,7 +112,7 @@ Primeira lista (pesquisa inicial em 05/12/2026; conferir de novo, com versão e 
 | Syft + Grype (+ Grant) | O Syft gera o SBOM; o Grype procura vulnerabilidades nele; o Grant confere licenças. Alternativa ao Trivy | Open source da Anchore (Apache 2.0) |
 | Harbor | Registry privado com scanner embutido (Trivy por padrão), políticas, RBAC e SBOM | CNCF Graduated desde 15/06/2020 |
 | ZAP (antes OWASP ZAP) | DAST: testa o app **rodando**, de fora, como um atacante faria (scan passivo e ativo), num ambiente de teste no pipeline | Open source (Apache 2.0); desde 24/09/2024 se chama “ZAP by Checkmarx”, com o time principal na Checkmarx |
-| OWASP Kubernetes Top Ten | Não é ferramenta: lista priorizada dos 10 riscos de Kubernetes (K01 configurações inseguras, K02 cadeia de suprimentos, K03 RBAC permissivo…). Serve de roteiro da lição | Projeto OWASP em incubação, versão 2022; texto sob CC BY-NC-SA 4.0: citar e resumir, não copiar |
+| OWASP Kubernetes Top Ten | Não é ferramenta: lista priorizada dos 10 riscos de Kubernetes (K01 configurações inseguras, K02 cadeia de suprimentos, K03 RBAC permissivo…). Serve de roteiro da lição | Projeto OWASP em incubação; texto sob CC BY-NC-SA 4.0: citar e resumir, não copiar. **Conferido em 05/12/2026: a edição atual é a de 2025** (a 2022 continua no site); a lição usa a de 2025 |
 
 Ideia de roteiro (cerca de 12 passos): o pipeline DevSecOps do commit ao pod, com os riscos do OWASP Kubernetes Top Ten como mapa → Syft gera o SBOM → Grype e Trivy escaneiam (mesma imagem, dois scanners) → Harbor barra imagem vulnerável no push → ZAP testa o app rodando num namespace de teste (DAST: o que o scanner de imagem não vê, como cabeçalhos e falhas da aplicação) → Kubescape mede a postura do cluster → comparação com o kube-bench → SAST × SCA × DAST × postura: quem acha o quê → trade-off (ruído de alertas, falso positivo, DAST só em ambiente de teste) → resumo. Diagrama no cenário da loja.
 
@@ -149,8 +149,9 @@ Ideia de roteiro (cerca de 12 passos): o pipeline DevSecOps do commit ao pod, co
 
 ## Plano (quando for retomado)
 
-1. [~] Pesquisa e conferência das fontes, registradas em `docs/extras-references.md`: A, B, C e D feitos em 05/12/2026; E fica para quando a lição for escrita.
+1. [x] Pesquisa e conferência das fontes, registradas em `docs/extras-references.md`: A, B, C, D e E feitos em 05/12/2026.
 2. [x] A e B (passos no Istio) + C (Cilium), com perguntas do ADR-008, testes e capturas (05/12/2026). **Mostrado ao André antes de publicar.**
 3. [x] D (lição “Entrega progressiva”, 12 passos), com perguntas, testes e capturas (05/12/2026). **Mostrar ao André.** Conferido na escrita: sem roteador de tráfego, o Argo Rollouts aproxima o peso pelo número de réplicas; no blue/green, a cópia antiga é desligada 30 s depois da troca por padrão; o Flagger usa `targetRef` e cria o `-primary`; a verificação do Kargo usa `AnalysisTemplate` do Argo Rollouts.
-4. [ ] CHANGELOG e publicação, só com autorização.
-5. [ ] Resposta ao Joaquin no LinkedIn contando o que entrou (rascunho para o André aprovar).
+4. [~] E (lição “DevSecOps além da prova”, 12 passos), com perguntas, testes e capturas (05/12/2026). **Mostrar ao André.**
+5. [ ] CHANGELOG e publicação, só com autorização.
+6. [ ] Resposta ao Joaquin no LinkedIn contando o que entrou (rascunho para o André aprovar).

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevSecOps beyond the exam: SBOM, Harbor, ZAP and Kubescape — Kubernetes Visual</title>
+<meta name="description" content="A security bonus with free tools: from the image SBOM to testing the running app and the cluster’s posture, with the OWASP Kubernetes Top Ten as the map. Lesson from the visual, interactive Kubernetes course.">
+<meta name="author" content="André Luiz">
+<link rel="canonical" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/devsecops/">
+<link rel="icon" href="https://andrentfs.github.io/kubernetes-visual/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/devsecops/">
+<link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/devsecops/">
+<link rel="alternate" hreflang="x-default" href="https://andrentfs.github.io/kubernetes-visual/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kubernetes Visual">
+<meta property="og:title" content="DevSecOps beyond the exam: SBOM, Harbor, ZAP and Kubescape">
+<meta property="og:description" content="A security bonus with free tools: from the image SBOM to testing the running app and the cluster’s posture, with the OWASP Kubernetes Top Ten as the map.">
+<meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/en/lesson/devsecops/">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DevSecOps beyond the exam: SBOM, Harbor, ZAP and Kubescape">
+<meta name="twitter:description" content="A security bonus with free tools: from the image SBOM to testing the running app and the cluster’s posture, with the OWASP Kubernetes Top Ten as the map.">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"DevSecOps beyond the exam: SBOM, Harbor, ZAP and Kubescape","description":"A security bonus with free tools: from the image SBOM to testing the running app and the cluster’s posture, with the OWASP Kubernetes Top Ten as the map.","url":"https://andrentfs.github.io/kubernetes-visual/en/lesson/devsecops/","inLanguage":"en","isAccessibleForFree":true,"timeRequired":"PT18M","educationalLevel":"Advanced","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<style>
+body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
+a{color:#1d4ed8}.bc{font-size:.85rem;color:#6b6259}.bc a{color:inherit}
+h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
+.chips span{display:inline-block;border:1.5px solid #211e1b;border-radius:99px;padding:.05rem .6rem;margin:0 .3rem .3rem 0;font-size:.8rem;background:#fffaf3}
+.cta{display:inline-block;margin:1rem 0;padding:.7rem 1.1rem;background:#cfe7b9;color:#211e1b;border:2px solid #211e1b;border-radius:10px;box-shadow:3px 3px 0 #211e1b;text-decoration:none;font-weight:700}
+.st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
+.st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
+.nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
+nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
+</style>
+</head>
+<body>
+<main>
+<p class="bc"><a href="../../../?lang=en">Kubernetes Visual</a> / Extras · <a href="../../../licao/devsecops/" hreflang="pt-BR">Versão em português</a></p>
+<h1>DevSecOps beyond the exam: SBOM, Harbor, ZAP and Kubescape</h1>
+<p class="lede">A security bonus with free tools: from the image SBOM to testing the running app and the cluster’s posture, with the OWASP Kubernetes Top Ten as the map.</p>
+<p class="chips"><span>18 min</span><span>Advanced</span><span>12 steps</span></p>
+<a class="cta" href="../../../?lang=en#devsecops-1">▶ Open the interactive lesson</a>
+<p><small>This is the text version. The interactive lesson has the animated diagram for each step.</small></p>
+<h2>You will learn</h2>
+<ul><li>Use the OWASP Kubernetes Top Ten as a map</li><li>Generate the SBOM with Syft</li><li>Scan the SBOM with Grype</li><li>Compare two scanners</li><li>Block vulnerable images in Harbor</li><li>Test the running app with ZAP (DAST)</li><li>Measure cluster posture with Kubescape</li><li>Put a compliance threshold in CI</li><li>Know which tool finds what</li></ul>
+<h2>Step by step</h2>
+<section class="st"><h3><span>Step 1 · Context</span>The map: OWASP Kubernetes Top Ten</h3>
+<p>The OWASP Kubernetes Top Ten is a prioritized list of the most common risks in clusters. It isn’t a tool: it tells you what to look for. The current edition is 2025.</p>
+<p>You’ve already seen many of the items in the course. This lesson brings in free tools that help find these problems before an attacker does.</p>
+<p class="nt warn"><b>Watch out:</b> The OWASP Kubernetes Top Ten text is CC BY-NC-SA 4.0. Only the item names appear here; read the full descriptions on the project site.</p>
+<table><thead><tr><th>Item (2025)</th><th>Where it shows up in the course</th></tr></thead><tbody><tr><td>K01 Insecure Workload Configurations</td><td>config, hardening, Kubescape (step 8)</td></tr><tr><td>K02 Overly Permissive Authorization Configurations</td><td>rbac</td></tr><tr><td>K03 Secrets Management Failures</td><td>config, storage</td></tr><tr><td>K05 Missing Network Segmentation Controls</td><td>netpol, Cilium</td></tr><tr><td>K07 Misconfigured And Vulnerable Cluster Components</td><td>hardening (kube-bench), Kubescape</td></tr><tr><td>K10 Inadequate Logging And Monitoring</td><td>observ, runtime (audit)</td></tr></tbody></table></section>
+<section class="st"><h3><span>Step 2 · Concept</span>Syft: the list of what’s inside the image</h3>
+<p>The SBOM (Software Bill of Materials) is the list of packages and versions inside the image. Syft, from Anchore (Apache 2.0), generates that list from an image or a folder.</p>
+<p>It writes CycloneDX, SPDX or Syft’s own format. The SBOM is stored with the image, in CI.</p>
+<p class="nt key"><b>Key idea:</b> syft loja/api:v3 -o cyclonedx-json=sbom.json</p>
+<pre><code>syft loja/api:v3 -o cyclonedx-json=sbom.json</code></pre></section>
+<section class="st"><h3><span>Step 3 · Solution</span>Grype: look for vulnerabilities in the SBOM</h3>
+<p>Grype, also from Anchore, looks for known vulnerabilities in an image, a folder or an SBOM. With grype sbom:./sbom.json, it doesn’t need to pull the image again.</p>
+<p>New CVEs are published after the build. Keeping the SBOM lets you rescan old images and find out one of them became vulnerable.</p>
+<p class="nt good"><b>Good to know:</b> Syft makes the list; Grype checks the list. Trivy, from the course lessons, does both on its own.</p>
+<pre><code>grype sbom:./sbom.json</code></pre></section>
+<section class="st"><h3><span>Step 4 · Trade-off</span>Trade-off: Trivy or Grype?</h3>
+<p>Both are free and scan the same image. Each uses its own vulnerability sources and its own rules to match packages to CVEs, so the numbers don’t always agree.</p>
+<p>The course keeps using Trivy, which also finds misconfigurations and secrets. Grype is a good second opinion, especially if you already keep SBOMs.</p>
+<p class="nt key"><b>Key idea:</b> Pick one scanner to gate the pipeline and keep the same severity criteria. Switching scanners midway changes what gets through.</p>
+<pre><code>trivy image loja/api:v3</code></pre></section>
+<section class="st"><h3><span>Step 5 · Solution</span>Harbor: the registry that scans and blocks</h3>
+<p>Harbor is a private registry, a CNCF graduated project since 2020. Its default scanner is Trivy, and you can plug in others.</p>
+<p>Per project, two options: scan every image on push, and prevent vulnerable images from running. With the second on, an image with severity equal to or above the chosen level can’t be pulled: the pull fails.</p>
+<p class="nt warn"><b>Watch out:</b> Harbor blocks the pull. A pod already running that image keeps running until it’s recreated.</p></section>
+<section class="st"><h3><span>Step 6 · Concept</span>ZAP: test the running app from outside</h3>
+<p>An image scanner looks at packages. It doesn’t see what only shows up with the app running, like missing security headers or flaws in the application itself. That’s DAST: testing the app from outside, as an attacker would.</p>
+<p>ZAP, now “ZAP by Checkmarx” and still open source (Apache 2.0), has a baseline scan: it crawls the site for about 1 minute and only watches the responses, without attacking. In CI, exit code 1 means FAIL, and 2 means WARN only.</p>
+<p class="nt key"><b>Key idea:</b> docker run -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://teste.loja.com</p>
+<pre><code>docker run -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://teste.loja.com</code></pre></section>
+<section class="st"><h3><span>Step 7 · Problem</span>Full scan: ZAP attacks for real</h3>
+<p>ZAP’s full scan runs the active scan after crawling: it performs real attacks and can take a long time.</p>
+<p>That’s why it runs against your own test environment, like the shop-test namespace, with fake data. The baseline, which doesn’t attack, is the one you can run with less worry.</p>
+<p class="nt warn"><b>Watch out:</b> Only full-scan systems you own or have written permission to test.</p>
+<pre><code>docker run -t ghcr.io/zaproxy/zaproxy:stable zap-full-scan.py -t https://teste.loja.com</code></pre></section>
+<section class="st"><h3><span>Step 8 · Concept</span>Kubescape: the cluster’s security posture</h3>
+<p>Kubescape, a CNCF incubating project (Apache 2.0), checks the cluster or the manifests against security frameworks: NSA-CISA, CIS Benchmark and MITRE ATT&amp;CK for Kubernetes.</p>
+<p>It flags, for example, a privileged pod or one without resource limits, and gives a compliance score. It works on the current cluster (kubescape scan) or on a file (kubescape scan deployment.yaml), before apply.</p>
+
+<pre><code>kubescape scan framework nsa</code></pre></section>
+<section class="st"><h3><span>Step 9 · Solution</span>A compliance threshold in CI</h3>
+<p>With --compliance-threshold 80, Kubescape exits with code 1 if the score falls below 80. The pipeline stops, and the manifest never reaches the cluster.</p>
+<p>Start with a threshold the project already meets and raise it gradually. A threshold that’s too high on day one just makes the team turn the check off.</p>
+<p class="nt key"><b>Key idea:</b> kubescape scan framework nsa --compliance-threshold 80</p>
+<pre><code>kubescape scan framework nsa --compliance-threshold 80</code></pre></section>
+<section class="st"><h3><span>Step 10 · Concept</span>Kubescape in the cluster: the operator</h3>
+<p>Installed with Helm, the Kubescape operator checks the cluster continuously, scans workload images, detects runtime threats with eBPF and can generate NetworkPolicies from observed traffic.</p>
+<p>kube-bench, from the hardening lesson, checks the CIS Benchmark for the control plane and nodes. Kubescape looks more at workloads and manifests. They complement each other.</p>
+
+<pre><code>helm upgrade --install kubescape kubescape/kubescape-operator -n kubescape --create-namespace</code></pre></section>
+<section class="st"><h3><span>Step 11 · Trade-off</span>Trade-off: who finds what</h3>
+<p>No tool covers everything. Each one looks at a different point on the path from code to pod.</p>
+<p class="nt key"><b>Key idea:</b> SAST, which reads source code, is outside this lesson. More tools bring more alerts: decide which ones gate the pipeline and which only warn.</p>
+<table><thead><tr><th>Type</th><th>Tool</th><th>Finds</th></tr></thead><tbody><tr><td>SCA (dependencies)</td><td>Syft + Grype, Trivy</td><td>Packages with known CVEs in the image</td></tr><tr><td>Registry</td><td>Harbor</td><td>Vulnerable image on push; blocks the pull</td></tr><tr><td>DAST</td><td>ZAP</td><td>Flaws in the running app: headers, responses, attacks</td></tr><tr><td>Posture</td><td>Kubescape, kube-bench</td><td>Misconfigurations in the cluster and manifests</td></tr></tbody></table></section>
+<section class="st"><h3><span>Step 12 · Summary</span>Summary</h3>
+<p>The OWASP Kubernetes Top Ten tells you what to look for. Syft generates the SBOM, and Grype (or Trivy) finds CVEs in it. Harbor scans on push and blocks pulls of vulnerable images.</p>
+<p>ZAP tests the running app in a test environment. Kubescape measures the cluster’s posture, gates CI with a threshold and watches the cluster with the operator.</p>
+</section>
+<a class="cta" href="../../../?lang=en#devsecops-1">▶ Open the interactive lesson</a>
+<nav class="pn"><a href="../../../en/lesson/entrega/" rel="prev">Previous lesson: Progressive delivery: canary, blue/green and promotion</a></nav>
+</main>
+</body>
+</html>
