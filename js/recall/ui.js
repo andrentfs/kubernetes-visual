@@ -232,8 +232,8 @@
   // Botão no menu e aviso no topo da lição (criados uma vez; textos atualizados a cada render)
   function mount() {
     const side = document.getElementById('side'), rail = document.getElementById('rail'), main = document.querySelector('.main');
-    if (side && !side.querySelector('[data-rv]')) { const a = document.createElement('a'); a.className = 'rvlink'; a.href = '#revisao'; a.dataset.rv = '1'; a.innerHTML = `${ICON.check}<span>${t().review}</span><i>0</i>`; side.prepend(a); }
-    if (rail && !rail.querySelector('[data-rv]')) { const a = document.createElement('a'); a.className = 'rb rvrb'; a.href = '#revisao'; a.dataset.rv = '1'; a.innerHTML = `${ICON.check}<small>${t().review}</small><i>0</i>`; const top = rail.querySelector('.rb'); rail.insertBefore(a, top); }
+    if (side && !side.querySelector('[data-rv]')) { const a = document.createElement('a'); a.className = 'rvlink'; a.href = '#revisao'; a.dataset.rv = '1'; a.innerHTML = `${ICON.check}<span>${t().review}</span><i>0</i>`; const pc = side.querySelector('.progc'); pc ? side.insertBefore(a, pc) : side.append(a); }
+    if (rail && !rail.querySelector('[data-rv]')) { const a = document.createElement('a'); a.className = 'rb rvrb'; a.href = '#revisao'; a.dataset.rv = '1'; a.innerHTML = `${ICON.check}<small>${t().review}</small><i>0</i>`; const ring = rail.querySelector('.ring'), hr = ring && ring.previousElementSibling; rail.insertBefore(a, hr && hr.tagName === 'HR' ? hr : ring); }
     if (main && !document.getElementById('rvban')) { const b = document.createElement('div'); b.id = 'rvban'; b.className = 'rvban'; b.hidden = true;
       b.innerHTML = `${ICON.check}<b></b><a class="pop go" href="#revisao"><span>${t().reviewNow}</span><b>→</b></a><button type="button" class="rvlater">${t().later}</button>`;
       b.querySelector('.rvlater').onclick = () => { try { sessionStorage.setItem('k8s-rv-later', '1'); } catch (e) {} b.hidden = true; };
