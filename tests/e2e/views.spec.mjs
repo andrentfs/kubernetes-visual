@@ -95,6 +95,7 @@ for (const id of ['cluster', 'nodefail']) {
     await expect(pressed(page)).toHaveText('CKS');
     await expect(exam(page).locator('.exno')).toContainText('CKS');
     await page.keyboard.press('ArrowRight');                       // outro passo da mesma lição: mantém a escolha
+    if (await page.locator('.rq').isVisible()) await page.keyboard.press('Escape');   // pula a pergunta do passo (ADR-008)
     await expect(page).toHaveURL(new RegExp(`#${id}-2$`));
     await expect(pressed(page)).toHaveText('CKS');
     await exam(page).locator('button[data-x="cka"]').click();
@@ -237,6 +238,7 @@ test('tela cheia mostra o texto do passo, navega, oculta com T e devolve o cart�
   const termShown = await page.locator('#term').evaluate(e => !e.hidden);
   if (termShown) await expect(side.locator('#term .thd')).toBeVisible();
   await side.locator('#next').click();
+  if (await page.locator('.rq').isVisible()) await page.keyboard.press('Escape');     // pula a pergunta do passo (ADR-008)
   await expect(page).toHaveURL(/#probes-4$/);
   await expect(side.locator('.step .sh')).toContainText('4 / 11');
   await page.keyboard.press('t');

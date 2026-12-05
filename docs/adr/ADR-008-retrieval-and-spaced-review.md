@@ -222,7 +222,7 @@ Os currículos serão reconferidos antes de cada módulo.
 2. [x] Componente de pergunta (opções e “aponte”) sobre o diagrama, com as animações da tabela.
 3. [x] **Piloto: módulo 01** (Por que Kubernetes?, Anatomia de um cluster, Imagens de container): previsões, “aponte” e “Confira se ficou”, em PT e EN. **Parar e mostrar para o André.**
 4. [x] Página Revisão, contador no menu e aviso na página inicial.
-5. [ ] Fase 2 (acima): +2 “fim” no piloto, revisão de módulo e as outras lições, um módulo por vez, cada um com testes e revisão do André.
+5. [x] Fase 2 (acima): +2 “fim” no piloto, revisão de módulo e as outras lições, um módulo por vez, cada um com testes e revisão do André.
 6. [ ] Reconferir os currículos KCNA/KCSA (com data) e fazer o mapa de lacunas currículo × lições; preencher as lacunas com conteúdo e fonte.
 7. [ ] Banco de questões em lotes por domínio até 200+ por prova, com selo, “rever no passo X” e ligação com a Revisão. Cada lote passa pelos testes e pela sua revisão.
-8. [ ] CHANGELOG, README e publicação, só com autorização.
+8. [x] CHANGELOG e publicação (autorizada pelo André em 04/12/2026). README fica para quando o banco 200+ existir.

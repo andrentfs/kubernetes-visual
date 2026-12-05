@@ -6,7 +6,7 @@
    Carregado antes de ui.js (ADR-003); usa L, LANG, go, $ e esc só na hora das chamadas. */
 (function () {
   const T = {
-    pt: { predict: 'Adivinhe antes de ver', point: 'Aponte no desenho', check: 'Confira se ficou', skip: 'Pular',
+    pt: { predict: 'Adivinhe antes de ver', point: 'Aponte no desenho', check: 'Confira se ficou', modRev: (n, m) => `Revisão do módulo ${n}${m ? ' · ' + m : ''}`, modLede: 'Perguntas que juntam as lições do módulo, misturadas como na prova.', skip: 'Pular',
       see: 'Ver o que acontece', cont: 'Continuar', right: 'Isso mesmo!', wrong: 'Não exatamente.', pickHint: 'Clique num bloco do desenho (ou use Tab e Enter).',
       reveal: 'Errou? Ótimo: é quando a resposta mais fica na memória.', score: (a, n) => `${a} de ${n} certas.`, back: 'Elas voltam na Revisão nos dias certos.',
       review: 'Revisão', due: n => n === 1 ? '1 pergunta para revisar' : `${n} perguntas para revisar`, reviewNow: 'Revisar agora', later: 'Depois',
@@ -14,7 +14,7 @@
       rvEmpty: 'Nada para revisar agora.', rvNext: d => `A próxima pergunta volta ${d}.`, rvNone: 'Responda às perguntas das lições e elas aparecem aqui nos dias certos.',
       rvDone: 'Revisão em dia', rvGo: 'Ir para a lição', rvStep: (t, s) => `rever: ${t}, passo ${s}`, of: 'de', boxes: 'Caixas',
       inMin: m => `em ${m} min`, inH: h => `em ${h} h`, inD: d => d === 1 ? 'amanhã' : `em ${d} dias`, now: 'agora', next: 'Próxima', train: 'Treino para a prova' },
-    en: { predict: 'Guess before you see', point: 'Point it out', check: 'Check what stuck', skip: 'Skip',
+    en: { predict: 'Guess before you see', point: 'Point it out', check: 'Check what stuck', modRev: (n, m) => `Module ${n} review${m ? ' · ' + m : ''}`, modLede: 'Questions that tie the module’s lessons together, mixed like in the exam.', skip: 'Skip',
       see: 'See what happens', cont: 'Continue', right: 'Exactly!', wrong: 'Not quite.', pickHint: 'Click a block in the diagram (or use Tab and Enter).',
       reveal: 'Got it wrong? Great: that’s when the answer sticks best.', score: (a, n) => `${a} of ${n} right.`, back: 'They’ll come back in Review on the right days.',
       review: 'Review', due: n => n === 1 ? '1 question to review' : `${n} questions to review`, reviewNow: 'Review now', later: 'Later',
@@ -50,7 +50,7 @@
     const dia = document.getElementById('dia'), el = document.createElement('div');
     el.className = 'rq ' + q.kind; el.setAttribute('role', 'region'); el.setAttribute('aria-label', q.kind === 'point' ? t().point : t().predict);
     el.innerHTML = `<div class="rqtop"><span class="rqk">${ICON[q.kind]}${q.kind === 'point' ? t().point : t().predict}</span>${seal(q)}</div>
-      <p class="rqq">${E(tx(q.q))}</p>${q.kind === 'point' ? `<p class="rqh">${t().pickHint}</p>` : opts(q)}${feedback}
+      <p class="rqq">${E(tx(q.q))}</p>${q.kind === 'point' ? `<p class="rqh">${t().pickHint}</p>` : opts(q, shuffled(q.opts.length))}${feedback}
       <div class="rqa"><button type="button" class="rqskip">${t().skip}</button><button type="button" class="pop go rqgo" hidden><span>${q.kind === 'predict' ? t().see : t().cont}</span><b>${q.kind === 'predict' ? '▶' : '→'}</b></button></div>`;
     dia.appendChild(el);
     place(el, q);
@@ -82,7 +82,7 @@
   function choose(i) {
     if (!open || open.done || open.q.kind === 'point') return;
     const q = open.q, bs = open.el.querySelectorAll('.rqb');
-    bs.forEach((b, k) => { b.disabled = true; if (k === q.ans) b.classList.add('ok'); if (k === i && i !== q.ans) b.classList.add('bad'); if (k === i) b.classList.add('pick'); });
+    bs.forEach(b => { const k = +b.dataset.i; b.disabled = true; if (k === q.ans) b.classList.add('ok'); if (k === i && i !== q.ans) b.classList.add('bad'); if (k === i) b.classList.add('pick'); });
     result(i === q.ans);
   }
   // “Aponte no desenho”: os blocos do diagrama viram botões
@@ -129,7 +129,7 @@
   function key(e) {
     if (!open) return false;
     if (e.target && e.target.closest && e.target.closest('.rq') && e.key === 'Enter') return false; // o botão focado responde
-    if (/^[1-4]$/.test(e.key) && !open.done && open.q.kind !== 'point') { choose(+e.key - 1); return true; }
+    if (/^[1-4]$/.test(e.key) && !open.done && open.q.kind !== 'point') { const b = open.el.querySelectorAll('.rqb')[+e.key - 1]; if (b) choose(+b.dataset.i); return true; }
     if (e.key === 'Escape') { finish(!open.done); return true; }
     if (e.key === 'Enter' && open.done) { finish(false); return true; }
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === ' ') return true;
@@ -138,7 +138,7 @@
 
   // ───────── Confira se ficou (último passo) ─────────
   function quizBlock(list, cls) {
-    return `<div class="${cls}">${list.map(q => `<div class="rqc" data-q="${q.id}"><div class="rqtop">${seal(q)}</div><p class="rqq">${E(tx(q.q))}</p>${opts(q)}${feedback}</div>`).join('')}<p class="rqsum" aria-live="polite"></p></div>`;
+    return `<div class="${cls}">${list.map(q => `<div class="rqc" data-q="${q.id}"><div class="rqtop">${seal(q)}</div><p class="rqq">${E(tx(q.q))}</p>${opts(q, shuffled(q.opts.length))}${feedback}</div>`).join('')}<p class="rqsum" aria-live="polite"></p></div>`;
   }
   function wireInline(root, list, onAll) {
     let n = 0, okN = 0;
@@ -146,7 +146,7 @@
       const q = byId(box.dataset.q);
       box.querySelectorAll('.rqb').forEach(b => b.onclick = () => {
         const i = +b.dataset.i, ok = i === q.ans;
-        box.querySelectorAll('.rqb').forEach((x, k) => { x.disabled = true; if (k === q.ans) x.classList.add('ok'); if (k === i && !ok) x.classList.add('bad'); if (k === i) x.classList.add('pick'); });
+        box.querySelectorAll('.rqb').forEach(x => { const k = +x.dataset.i; x.disabled = true; if (k === q.ans) x.classList.add('ok'); if (k === i && !ok) x.classList.add('bad'); if (k === i) x.classList.add('pick'); });
         box.querySelector('.rqf').innerHTML = `<b class="${ok ? 'ok' : 'bad'}">${ok ? '✓ ' + t().right : '✗ ' + t().wrong}</b> ${E(tx(q.why))}`;
         box.classList.add('answered'); S().answer(q.id, ok); n++; if (ok) okN++;
         badge();
@@ -157,12 +157,26 @@
   function afterRender(les, li, si) {
     close();
     if (si !== les.steps.length - 1) return;
-    const list = Q().filter(q => q.les === les.id && q.kind === 'check');
-    if (!list.length) return;
-    const host = document.getElementById('step'), box = document.createElement('section');
-    box.className = 'rchk'; box.innerHTML = `<h3>${ICON.check}${t().check}</h3>` + quizBlock(list, 'rqlist');
-    host.appendChild(box);
-    wireInline(box, list, (a, n) => { box.querySelector('.rqsum').innerHTML = `<b>${t().score(a, n)}</b> ${t().back} <a href="#revisao">${t().review} →</a>`; });
+    const host = document.getElementById('step');
+    const add = (title, lede, list, cls) => {
+      if (!list.length) return;
+      const box = document.createElement('section');
+      box.className = 'rchk ' + cls; box.innerHTML = `<h3>${ICON.check}${title}</h3>${lede ? `<p class="rqlede">${lede}</p>` : ''}` + quizBlock(list, 'rqlist');
+      host.appendChild(box);
+      wireInline(box, list, (a, n) => { box.querySelector('.rqsum').innerHTML = `<b>${t().score(a, n)}</b> ${t().back} <a href="#revisao">${t().review} →</a>`; });
+    };
+    add(t().check, '', Q().filter(q => q.les === les.id && q.kind === 'check'), 'rcheck');
+    // Revisão do módulo: no fim da última lição do módulo, as perguntas que juntam lições + 4 sorteadas das lições do módulo
+    const inMod = L.filter(l => l.mod === les.mod);
+    if (inMod[inMod.length - 1].id === les.id) {
+      const ids = new Set(inMod.map(l => l.id));
+      const own = Q().filter(q => q.kind === 'module' && q.mod === les.mod);
+      if (own.length) {
+        const pool = Q().filter(q => q.kind === 'check' && ids.has(q.les) && q.les !== les.id), pick = shuffled(pool.length).slice(0, 4).map(i => pool[i]);
+        const mods = typeof TX === 'function' ? TX().mods : [];
+        add(t().modRev(String(les.mod + 1).padStart(2, '0'), mods[les.mod]), t().modLede, window.K8SSRS.interleave([...own, ...pick], q => q.les), 'rmod');
+      }
+    }
   }
 
   // ───────── Revisão ─────────

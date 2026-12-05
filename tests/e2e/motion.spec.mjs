@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { open } from './helpers.mjs';
 
 test('folhear passos rápido desenha pronto (sem entrada nem câmera); passo a passo continua animado', async ({ page }) => {
-  const errors = await open(page, 'pods-1', 'pt');
+  const errors = await open(page, 'intro-1', 'pt');          // passos 1–4 sem pergunta de previsão (ADR-008)
   await expect(page.locator('#title')).not.toBeEmpty();
   await page.waitForTimeout(500);
   await page.keyboard.press('ArrowRight');                         // um passo, com calma
@@ -11,7 +11,7 @@ test('folhear passos rápido desenha pronto (sem entrada nem câmera); passo a p
   await page.waitForTimeout(500);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');                         // logo em seguida: folheando
-  await expect(page).toHaveURL(/#pods-4$/);
+  await expect(page).toHaveURL(/#intro-4$/);
   await expect(page.locator('#sv')).toHaveClass(/qk/);
   // tudo já no lugar e visível, sem esperar a entrada
   const pending = await page.locator('#sv g.ent').evaluateAll(gs => gs.filter(g => getComputedStyle(g).transitionDuration !== '0s').length);

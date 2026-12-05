@@ -4,6 +4,15 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added — questions in every lesson and module review (ADR-008, phase 2)
+- **All 27 lessons** now have questions: 60 “guess before you see”, 40 “point it out” and 150 “check what stuck” (5 per lesson), in PT and EN, each with its KCNA/KCSA seal.
+- **Module review**: at the end of each module’s last lesson, 6 questions that tie its lessons together, mixed with 4 random questions from that module (42 new).
+- **No giveaways**: options are shuffled every time they appear (lesson, checks and Review), and distractors were rewritten as plausible mistakes with a reason, so the right answer is no longer the longest one. A test keeps it that way.
+- Questions moved to one file per module (`data/recall/m01.js`…`m07.js`). Tests: content (minimums per lesson, module review, answer length) and E2E updated for the new questions.
+
+### Docs
+- ADR-009 (proposed): community suggestions for Istio (per-request gRPC balancing, JWT), explicit IPsec in Cilium and a future “Progressive delivery” lesson.
+
 ### Added — questions inside the lessons and spaced review (ADR-008, pilot: module 01)
 - **Guess before you see**: before a key step, the diagram pauses and asks what will happen; the answer is revealed by the animation (“See what happens ▶”). Always skippable. Placed only where the outcome is counterintuitive (about 1 every 4–5 steps, never in the first 2).
 - **Point it out**: click the right component in the diagram (also works with Tab + Enter). The card moves so it never covers the target.

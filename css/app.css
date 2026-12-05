@@ -537,6 +537,8 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
 #fg>g.ent.hit-show{animation:rqshow 1200ms ease}
 /* Confira se ficou (último passo) e página Revisão */
 .rchk{margin-top:16px;padding-top:14px;border-top:1.5px dashed var(--line2)}
+.rqlede{margin:-4px 0 6px;font-size:12.5px;color:var(--muted)}
+.rchk.rmod{border-top-style:solid;border-top-color:var(--ink)}
 .rchk h3{display:flex;align-items:center;gap:7px;margin:0 0 10px;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
 .rqc{padding:12px 0;border-bottom:1px solid var(--line)}.rqc:last-of-type{border-bottom:0}
 .rqsum{margin:8px 0 0;font-size:13px}.rqsum:empty{display:none}

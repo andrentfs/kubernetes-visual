@@ -14,7 +14,8 @@ test('previsão: segura o avanço, o diagrama fica no passo anterior e só avan�
   expect(await page.evaluate(() => location.hash)).toBe('#intro-5');
   await page.keyboard.press('ArrowRight');                                // setas não pulam a pergunta
   expect(await page.evaluate(() => location.hash)).toBe('#intro-5');
-  await page.keyboard.press('2');                                         // responde pelo teclado
+  const pos = await card.evaluate(el => [...el.querySelectorAll('.rqb')].findIndex(b => b.dataset.i === '1') + 1);
+  await page.keyboard.press(String(pos));                                 // responde pelo teclado (a ordem é embaralhada)
   await expect(card.locator('.rqb.ok')).toHaveCount(1);
   await expect(card.locator('.rqf')).toContainText('Isso mesmo');
   await page.keyboard.press('Enter');                                     // “Ver o que acontece”
@@ -78,21 +79,23 @@ test('cada pergunta aponta para um passo e um bloco que existem no diagrama', as
 
 test('“Confira se ficou” no último passo alimenta a Revisão, que aparece no menu e no aviso', async ({ page }) => {
   await open(page, 'images-9', 'pt');
-  const box = page.locator('.rchk');
-  await expect(box.locator('.rqc')).toHaveCount(3);
-  for (let i = 0; i < 3; i++) await box.locator('.rqc').nth(i).locator('.rqb').first().click();
-  await expect(box.locator('.rqsum')).toContainText('de 3 certas');
+  const box = page.locator('.rchk.rcheck');
+  await expect(box.locator('.rqc')).toHaveCount(5);
+  for (let i = 0; i < 5; i++) await box.locator('.rqc').nth(i).locator('.rqb[data-i="0"]').click();
+  await expect(box.locator('.rqsum')).toContainText('de 5 certas');
+  // última lição do módulo: a Revisão do módulo 01 aparece logo abaixo (6 próprias + 4 sorteadas)
+  await expect(page.locator('.rchk.rmod .rqc')).toHaveCount(10);
   const s = await srs(page);
-  expect(Object.keys(s).sort()).toEqual(['images-c1', 'images-c2', 'images-c3']);
+  expect(Object.keys(s).sort()).toEqual(['images-c1', 'images-c2', 'images-c3', 'images-c4', 'images-c5']);
   // vence tudo e recarrega: aviso + contador + página Revisão
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('k8s-srs')); Object.values(d).forEach(c => { c.due = Date.now() - 1; }); localStorage.setItem('k8s-srs', JSON.stringify(d)); });
   await page.reload(); await page.waitForFunction(() => window.__dbg);
   await expect(page.locator('#rvban')).toBeVisible();
-  await expect(page.locator('#rvban > b')).toHaveText('3 perguntas para revisar');
-  await expect(page.locator('.rvlink i')).toHaveText('3');
+  await expect(page.locator('#rvban > b')).toHaveText('5 perguntas para revisar');
+  await expect(page.locator('.rvlink i')).toHaveText('5');
   await page.locator('#rvban .pop').click();
-  await expect(page.locator('.rv .rqc')).toHaveCount(3);
-  for (let i = 0; i < 3; i++) await page.locator('.rv .rqc').nth(i).locator('.rqb').first().click();
+  await expect(page.locator('.rv .rqc')).toHaveCount(5);
+  for (let i = 0; i < 5; i++) await page.locator('.rv .rqc').nth(i).locator('.rqb').first().click();
   await expect(page.locator('.rv .rqsum .rvdone')).toBeVisible();
   await expect(page.locator('.rvlink i')).toHaveText('0');
   // “Depois” esconde o aviso nesta visita
