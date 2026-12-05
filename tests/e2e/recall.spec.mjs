@@ -77,16 +77,28 @@ test('cada pergunta aponta para um passo e um bloco que existem no diagrama', as
   }
 });
 
-test('“Confira se ficou” no último passo alimenta a Revisão, que aparece no menu e no aviso', async ({ page }) => {
+test('“Confira se ficou”: revisão flutuante ao avançar do último passo, depois a do módulo; alimenta a Revisão', async ({ page }) => {
   await open(page, 'images-9', 'pt');
-  const box = page.locator('.rchk.rcheck');
-  await expect(box.locator('.rqc')).toHaveCount(5);
-  for (let i = 0; i < 5; i++) await box.locator('.rqc').nth(i).locator('.rqb[data-i="0"]').click();
-  await expect(box.locator('.rqsum')).toContainText('de 5 certas');
-  // última lição do módulo: a Revisão do módulo 01 aparece logo abaixo (6 próprias + 4 sorteadas)
-  await expect(page.locator('.rchk.rmod .rqc')).toHaveCount(10);
+  // no painel, só os botões (a lista não fica mais escondida no canto)
+  await expect(page.locator('.rvstart .rvopen')).toContainText('5 perguntas');
+  await expect(page.locator('.rvstart .rvmodb')).toBeVisible();
+  // avançar para a próxima lição abre a revisão no centro do diagrama, uma pergunta por vez
+  await page.locator('#next').click();
+  const card = page.locator('.rq.rvw');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.rvc')).toHaveText('1 de 5');
+  for (let i = 0; i < 5; i++) { await card.locator('.rqb[data-i="0"]').click(); await card.locator('.rqgo').click(); }
+  await expect(card.locator('.rvscore')).toContainText('de 5 certas');
+  // última lição do módulo: segue para a Revisão do módulo 01 (6 próprias + 4 sorteadas)
+  await card.locator('.rvdone').click();
+  await expect(card.locator('.rvc')).toHaveText('1 de 10');
+  await expect(page).toHaveURL(/#images-9$/);
   const s = await srs(page);
   expect(Object.keys(s).sort()).toEqual(['images-c1', 'images-c2', 'images-c3', 'images-c4', 'images-c5']);
+  // Esc pula o resto e segue para a próxima lição
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#pods-1$/);
+  await expect(card).toHaveCount(0);
   // vence tudo e recarrega: aviso + contador + página Revisão
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('k8s-srs')); Object.values(d).forEach(c => { c.due = Date.now() - 1; }); localStorage.setItem('k8s-srs', JSON.stringify(d)); });
   await page.reload(); await page.waitForFunction(() => window.__dbg);

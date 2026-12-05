@@ -1,7 +1,8 @@
 /* Perguntas durante a lição e revisão espaçada (ADR-008).
    - gate(): chamado por step(+1). Abre “Adivinhe antes de ver” (antes do próximo passo) ou
      “Aponte no desenho” (no passo atual) e segura a navegação até a resposta ou o “pular”.
-   - afterRender(): no último passo, mostra “Confira se ficou” no painel.
+   - afterRender(): no último passo, um botão no painel abre a revisão da lição (e do módulo, na última lição dele).
+   - runReview(): card flutuante com uma pergunta por vez; abre sozinho ao sair do último passo para a próxima lição.
    - openReview(): página #revisao, com as perguntas vencidas misturando lições.
    Carregado antes de ui.js (ADR-003); usa L, LANG, go, $ e esc só na hora das chamadas. */
 (function () {
@@ -13,7 +14,9 @@
       rvTitle: 'Revisão do dia', rvLede: 'Perguntas que você já respondeu voltam aqui: errou, volta em 10 minutos; acertou, volta em 1, 3, 7, 14 e 30 dias. As lições vêm misturadas, como na prova.',
       rvEmpty: 'Nada para revisar agora.', rvNext: d => `A próxima pergunta volta ${d}.`, rvNone: 'Responda às perguntas das lições e elas aparecem aqui nos dias certos.',
       rvDone: 'Revisão em dia', rvGo: 'Ir para a lição', rvStep: (t, s) => `rever: ${t}, passo ${s}`, of: 'de', boxes: 'Caixas',
-      inMin: m => `em ${m} min`, inH: h => `em ${h} h`, inD: d => d === 1 ? 'amanhã' : `em ${d} dias`, now: 'agora', next: 'Próxima', train: 'Treino para a prova' },
+      inMin: m => `em ${m} min`, inH: h => `em ${h} h`, inD: d => d === 1 ? 'amanhã' : `em ${d} dias`, now: 'agora', next: 'Próxima', train: 'Treino para a prova',
+      lesRev: 'Revisão da lição', skipRev: 'Pular revisão', result: 'Ver resultado', nextLes: 'Ir para a próxima lição', nextMod: 'Ir para o próximo módulo', toMod: 'Revisar o módulo', stay: 'Rever a lição', closeT: 'Fechar', perLes: 'Por lição', redo: 'rever',
+      startBtn: n => `Revisar esta lição · ${n} perguntas`, startLede: 'Perguntas sobre a lição inteira. Elas abrem sozinhas quando você avança para a próxima lição.' },
     en: { predict: 'Guess before you see', point: 'Point it out', check: 'Check what stuck', modRev: (n, m) => `Module ${n} review${m ? ' · ' + m : ''}`, modLede: 'Questions that tie the module’s lessons together, mixed like in the exam.', skip: 'Skip',
       see: 'See what happens', cont: 'Continue', right: 'Exactly!', wrong: 'Not quite.', pickHint: 'Click a block in the diagram (or use Tab and Enter).',
       reveal: 'Got it wrong? Great: that’s when the answer sticks best.', score: (a, n) => `${a} of ${n} right.`, back: 'They’ll come back in Review on the right days.',
@@ -21,7 +24,9 @@
       rvTitle: 'Today’s review', rvLede: 'Questions you’ve answered come back here: wrong ones in 10 minutes; right ones after 1, 3, 7, 14 and 30 days. Lessons are mixed, like in the exam.',
       rvEmpty: 'Nothing to review right now.', rvNext: d => `The next question comes back ${d}.`, rvNone: 'Answer the questions in the lessons and they’ll show up here on the right days.',
       rvDone: 'Review done', rvGo: 'Go to the lesson', rvStep: (t, s) => `revisit: ${t}, step ${s}`, of: 'of', boxes: 'Boxes',
-      inMin: m => `in ${m} min`, inH: h => `in ${h} h`, inD: d => d === 1 ? 'tomorrow' : `in ${d} days`, now: 'now', next: 'Next', train: 'Exam practice' },
+      inMin: m => `in ${m} min`, inH: h => `in ${h} h`, inD: d => d === 1 ? 'tomorrow' : `in ${d} days`, now: 'now', next: 'Next', train: 'Exam practice',
+      lesRev: 'Lesson review', skipRev: 'Skip review', result: 'See result', nextLes: 'Go to the next lesson', nextMod: 'Go to the next module', toMod: 'Review the module', stay: 'Revisit the lesson', closeT: 'Close', perLes: 'By lesson', redo: 'revisit',
+      startBtn: n => `Review this lesson · ${n} questions`, startLede: 'Questions about the whole lesson. They open on their own when you move on to the next lesson.' },
   };
   const lang = () => (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'pt';
   const t = () => T[lang()];
@@ -44,8 +49,10 @@
   const asked = new Set(); // perguntas já feitas nesta visita (não repetir ao voltar e avançar de novo)
   let open = null;          // pergunta aberta sobre o diagrama
 
-  const seal = q => (q.exam || []).map(([ex, d, sub]) => { const e = window.RECALL_EXAMS[ex], dm = e.d[d];
-    return `<span class="seal" title="${E(t().train)} · ${E(sub)}">${e.name} · ${E(tx(dm))} · ${dm.w}%</span>`; }).join('');
+  // Um selo por prova e domínio; quando a pergunta cobre dois subtemas do mesmo domínio, eles vão juntos na dica.
+  const seal = q => { const g = new Map(); (q.exam || []).forEach(([ex, d, sub]) => { const k = ex + ':' + d; g.has(k) ? g.get(k).subs.push(sub) : g.set(k, { ex, d, subs: [sub] }); });
+    return [...g.values()].map(({ ex, d, subs }) => { const e = window.RECALL_EXAMS[ex], dm = e.d[d];
+      return `<span class="seal" title="${E(t().train)} · ${E(subs.join(', '))}">${e.name} · ${E(tx(dm))} · ${dm.w}%</span>`; }).join(''); };
   const ICON = { predict: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01"/></svg>',
     point: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5a2 2 0 0 1 4 0v5l4.5.9a2 2 0 0 1 1.6 2.3l-.8 4.3A3 3 0 0 1 15.3 20H11a3 3 0 0 1-2.4-1.2L5.4 14.6a1.5 1.5 0 0 1 2.2-2Z"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>' };
@@ -117,7 +124,7 @@
     if (ok) flash(g, 'hit-ok'); else { flash(g, 'hit-bad'); flash(right, 'hit-show'); }
     result(ok);
   }
-  function close() { if (!open) return; disarm(); const el = open.el; open = null; el.remove(); const d = document.getElementById('dia'); if (d) d.classList.remove('asking'); }
+  function close() { closeRv(); if (!open) return; disarm(); const el = open.el; open = null; el.remove(); const d = document.getElementById('dia'); if (d) d.classList.remove('asking'); }
   function finish(skipped) {
     if (!open) return; const o = open;
     if (skipped) asked.add(o.q.id);
@@ -126,7 +133,8 @@
 
   // Chamado por step(d) antes de navegar. Retorna true se segurou a navegação.
   function gate(li, si, a, b) {
-    if (open) return true;
+    if (open || rv) return true;
+    if (a !== li && si === L[li].steps.length - 1 && !reviewed.has(L[li].id) && runReview(L[li], () => go(a, b))) return true;
     if (a !== li || b !== si + 1) return false;
     const les = L[li].id;
     const point = Q().find(q => q.les === les && q.kind === 'point' && q.step === si + 1 && !asked.has(q.id));
@@ -137,6 +145,7 @@
   }
   // Teclado com uma pergunta aberta: 1–4 respondem, Enter continua, Esc pula; as setas não trocam de passo.
   function key(e) {
+    if (rv) return rvKey(e);
     if (!open) return false;
     if (e.target && e.target.closest && e.target.closest('.rq') && e.key === 'Enter') return false; // o botão focado responde
     if (/^[1-4]$/.test(e.key) && !open.done && open.q.kind !== 'point') { const b = open.el.querySelectorAll('.rqb')[+e.key - 1]; if (b) choose(+b.dataset.i); return true; }
@@ -167,26 +176,97 @@
   function afterRender(les, li, si) {
     close();
     if (si !== les.steps.length - 1) return;
-    const host = document.getElementById('step');
-    const add = (title, lede, list, cls) => {
-      if (!list.length) return;
-      const box = document.createElement('section');
-      box.className = 'rchk ' + cls; box.innerHTML = `<h3>${ICON.check}${title}</h3>${lede ? `<p class="rqlede">${lede}</p>` : ''}` + quizBlock(list, 'rqlist');
-      host.appendChild(box);
-      wireInline(box, list, (a, n) => { box.querySelector('.rqsum').innerHTML = `<b>${t().score(a, n)}</b> ${t().back} <a href="#revisao">${t().review} →</a>`; });
-    };
-    add(t().check, '', Q().filter(q => q.les === les.id && q.kind === 'check'), 'rcheck');
-    // Revisão do módulo: no fim da última lição do módulo, as perguntas que juntam lições + 4 sorteadas das lições do módulo
+    const st = stages(les); if (!st.length) return;
+    const host = document.getElementById('step'), box = document.createElement('section'), n = st[0].kind === 'les' ? st[0].list.length : 0, mod = st.find(x => x.kind === 'mod');
+    box.className = 'rchk rvstart';
+    box.innerHTML = `<h3>${ICON.check}${t().check}</h3><p class="rqlede">${t().startLede}</p><div class="rvbtns">${n ? `<button type="button" class="pop go rvopen"><span>${E(t().startBtn(n))}</span><b>→</b></button>` : ''}${mod ? `<button type="button" class="pop rvmodb"><span>${E(mod.title)}</span><b>→</b></button>` : ''}</div>`;
+    host.appendChild(box);
+    const b1 = box.querySelector('.rvopen'), b2 = box.querySelector('.rvmodb');
+    if (b1) b1.onclick = () => runReview(les, null, 0);
+    if (b2) b2.onclick = () => runReview(les, null, st.indexOf(mod));
+  }
+
+  // ───────── Revisão no fim da lição e do módulo: card flutuante, uma pergunta por vez ─────────
+  // Abre sozinha ao avançar do último passo para a próxima lição (gate) ou pelo botão no painel.
+  const reviewed = new Set(); // lições já revisadas (ou puladas) nesta visita: não abrir de novo ao avançar
+  let rv = null;
+  function stages(les) {
+    const out = [], mods = typeof TX === 'function' ? TX().mods : [];
+    const own = Q().filter(q => q.les === les.id && q.kind === 'check');
+    if (own.length) out.push({ kind: 'les', title: `${t().lesRev} · ${les.title}`, list: own });
     const inMod = L.filter(l => l.mod === les.mod);
     if (inMod[inMod.length - 1].id === les.id) {
-      const ids = new Set(inMod.map(l => l.id));
-      const own = Q().filter(q => q.kind === 'module' && q.mod === les.mod);
-      if (own.length) {
+      const ids = new Set(inMod.map(l => l.id)), mq = Q().filter(q => q.kind === 'module' && q.mod === les.mod);
+      if (mq.length) {
         const pool = Q().filter(q => q.kind === 'check' && ids.has(q.les) && q.les !== les.id), pick = shuffled(pool.length).slice(0, 4).map(i => pool[i]);
-        const mods = typeof TX === 'function' ? TX().mods : [];
-        add(t().modRev(String(les.mod + 1).padStart(2, '0'), mods[les.mod]), t().modLede, window.K8SSRS.interleave([...own, ...pick], q => q.les), 'rmod');
+        out.push({ kind: 'mod', title: t().modRev(String(les.mod + 1).padStart(2, '0'), mods[les.mod]), list: window.K8SSRS.interleave([...mq, ...pick], q => q.les) });
       }
     }
+    return out;
+  }
+  function runReview(les, onEnd, from) {
+    const st = stages(les); if (!st.length) return false;
+    close();
+    const dia = document.getElementById('dia'), el = document.createElement('div');
+    el.className = 'rq rvw'; el.dataset.pos = 'center'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', st[from || 0].title);
+    dia.appendChild(el); dia.classList.add('asking', 'rvon');
+    rv = { les, st, si: from || 0, qi: 0, el, onEnd, done: false, end: false, res: [] };
+    rvQ();
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+    if (matchMedia('(max-width:700px)').matches) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return true;
+  }
+  function closeRv() { if (!rv) return; const el = rv.el; rv = null; el.remove(); const d = document.getElementById('dia'); if (d) d.classList.remove('asking', 'rvon'); }
+  function rvLeave(goOn) { const r = rv; if (!r) return; reviewed.add(r.les.id); closeRv(); if (goOn && r.onEnd) r.onEnd(); }
+  function rvQ() {
+    const r = rv, S0 = r.st[r.si], q = S0.list[r.qi], last = r.qi === S0.list.length - 1; r.done = false; r.end = false;
+    r.el.innerHTML = `<div class="rqtop"><span class="rqk">${ICON.check}${E(S0.title)}</span><span class="rvc">${r.qi + 1} ${t().of} ${S0.list.length}</span>${seal(q)}</div>
+      <div class="rvbar" aria-hidden="true"><i style="width:${r.qi / S0.list.length * 100}%"></i></div>
+      <p class="rqq">${E(tx(q.q))}</p>${opts(q, shuffled(q.opts.length))}${feedback}
+      <div class="rqa"><button type="button" class="rqskip">${t().skipRev}</button><button type="button" class="pop go rqgo" hidden><span>${last ? t().result : t().next}</span><b>→</b></button></div>`;
+    r.el.querySelectorAll('.rqb').forEach(b => b.onclick = () => rvChoose(+b.dataset.i));
+    r.el.querySelector('.rqskip').onclick = () => rvLeave(true);
+    r.el.querySelector('.rqgo').onclick = rvNext;
+    r.el.tabIndex = -1; r.el.focus({ preventScroll: true });
+  }
+  function rvChoose(i) {
+    const r = rv; if (!r || r.done || r.end) return;
+    const q = r.st[r.si].list[r.qi], ok = i === q.ans;
+    r.el.querySelectorAll('.rqb').forEach(x => { const k = +x.dataset.i; x.disabled = true; if (k === q.ans) x.classList.add('ok'); if (k === i && !ok) x.classList.add('bad'); if (k === i) x.classList.add('pick'); });
+    r.el.querySelector('.rqf').innerHTML = `<b class="${ok ? 'ok' : 'bad'}">${ok ? '✓ ' + t().right : '✗ ' + t().wrong}</b> ${E(tx(q.why))}`;
+    r.el.classList.add('answered'); S().answer(q.id, ok); badge();
+    r.res.push({ q, ok, st: r.si }); r.done = true;
+    const go = r.el.querySelector('.rqgo'); go.hidden = false; go.focus({ preventScroll: true });
+  }
+  function rvNext() { const r = rv; if (!r || !r.done) return; r.qi++; if (r.qi < r.st[r.si].list.length) rvQ(); else rvEnd(); }
+  function rvEnd() {
+    const r = rv, S0 = r.st[r.si], rs = r.res.filter(x => x.st === r.si), okN = rs.filter(x => x.ok).length, more = r.si < r.st.length - 1;
+    r.end = true;
+    const title = id => (L.find(l => l.id === id) || {}).title || id;
+    let per = '';
+    if (S0.kind === 'mod') {
+      const g = new Map(); rs.forEach(({ q, ok }) => { const k = q.les; const v = g.get(k) || [0, 0]; v[1]++; if (ok) v[0]++; g.set(k, v); });
+      per = `<h4>${t().perLes}</h4><ul class="rvper">${[...g].map(([id, [a, n]]) => `<li class="${a === n ? 'ok' : 'bad'}"><span>${E(title(id))}</span><b>${a}/${n}</b>${a < n ? `<a href="#${id}-1">${t().redo} →</a>` : ''}</li>`).join('')}</ul>`;
+    }
+    const primary = more ? t().toMod : r.onEnd ? (S0.kind === 'mod' ? t().nextMod : t().nextLes) : t().closeT;
+    r.el.innerHTML = `<div class="rqtop"><span class="rqk">${ICON.check}${E(S0.title)}</span></div>
+      <div class="rvbar" aria-hidden="true"><i style="width:100%"></i></div>
+      <p class="rvscore"><b>${t().score(okN, rs.length)}</b> ${t().back}</p>${per}
+      <div class="rqa"><button type="button" class="rqskip rvstay">${t().stay}</button><button type="button" class="pop go rqgo rvdone"><span>${E(primary)}</span><b>→</b></button></div>`;
+    r.el.querySelector('.rvstay').onclick = () => rvLeave(false);
+    r.el.querySelector('.rvdone').onclick = () => { if (more) { r.si++; r.qi = 0; rvQ(); } else rvLeave(true); };
+    r.el.querySelectorAll('.rvper a').forEach(a => a.onclick = () => { reviewed.add(r.les.id); closeRv(); });
+    r.el.querySelector('.rvdone').focus({ preventScroll: true });
+  }
+  // Teclado na revisão: 1–4 respondem, Enter segue, Esc pula a revisão; as setas não trocam de passo.
+  function rvKey(e) {
+    const r = rv;
+    if (e.target && e.target.closest && e.target.closest('.rvw') && e.key === 'Enter' && e.target.tagName === 'BUTTON') return false;
+    if (/^[1-4]$/.test(e.key) && !r.done && !r.end) { const b = r.el.querySelectorAll('.rqb')[+e.key - 1]; if (b) rvChoose(+b.dataset.i); return true; }
+    if (e.key === 'Enter') { if (r.end) r.el.querySelector('.rvdone').click(); else if (r.done) rvNext(); return true; }
+    if (e.key === 'Escape') { rvLeave(true); return true; }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === ' ') return true;
+    return false;
   }
 
   // ───────── Revisão ─────────
@@ -244,5 +324,5 @@
     badge();
   }
 
-  window.RECALLUI = { gate, key, afterRender, openReview, mount, close, fromQuiz, isOpen: () => !!open, _srs: S };
+  window.RECALLUI = { gate, key, afterRender, openReview, mount, close, fromQuiz, isOpen: () => !!open || !!rv, _srs: S };
 })();
