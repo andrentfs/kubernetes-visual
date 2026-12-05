@@ -111,8 +111,10 @@ Primeira lista (pesquisa inicial em 05/12/2026; conferir de novo, com versão e 
 | Kubescape | Postura de segurança do cluster: configurações erradas, conformidade (vários frameworks), vulnerabilidades e ameaças em execução | CNCF Incubating desde 13/01/2025 |
 | Syft + Grype (+ Grant) | O Syft gera o SBOM; o Grype procura vulnerabilidades nele; o Grant confere licenças. Alternativa ao Trivy | Open source da Anchore (Apache 2.0) |
 | Harbor | Registry privado com scanner embutido (Trivy por padrão), políticas, RBAC e SBOM | CNCF Graduated desde 15/06/2020 |
+| ZAP (antes OWASP ZAP) | DAST: testa o app **rodando**, de fora, como um atacante faria (scan passivo e ativo), num ambiente de teste no pipeline | Open source (Apache 2.0); desde 24/09/2024 se chama “ZAP by Checkmarx”, com o time principal na Checkmarx |
+| OWASP Kubernetes Top Ten | Não é ferramenta: lista priorizada dos 10 riscos de Kubernetes (K01 configurações inseguras, K02 cadeia de suprimentos, K03 RBAC permissivo…). Serve de roteiro da lição | Projeto OWASP em incubação, versão 2022; texto sob CC BY-NC-SA 4.0: citar e resumir, não copiar |
 
-Ideia de roteiro (cerca de 10 passos): o pipeline DevSecOps do commit ao pod → Syft gera o SBOM → Grype e Trivy escaneiam (mesma imagem, dois scanners) → Harbor barra imagem vulnerável no push → Kubescape mede a postura do cluster → comparação com o kube-bench → trade-off (ruído de alertas, falso positivo) → resumo. Diagrama no cenário da loja.
+Ideia de roteiro (cerca de 12 passos): o pipeline DevSecOps do commit ao pod, com os riscos do OWASP Kubernetes Top Ten como mapa → Syft gera o SBOM → Grype e Trivy escaneiam (mesma imagem, dois scanners) → Harbor barra imagem vulnerável no push → ZAP testa o app rodando num namespace de teste (DAST: o que o scanner de imagem não vê, como cabeçalhos e falhas da aplicação) → Kubescape mede a postura do cluster → comparação com o kube-bench → SAST × SCA × DAST × postura: quem acha o quê → trade-off (ruído de alertas, falso positivo, DAST só em ambiente de teste) → resumo. Diagrama no cenário da loja.
 
 ## Opções consideradas
 
@@ -137,7 +139,7 @@ Ideia de roteiro (cerca de 10 passos): o pipeline DevSecOps do commit ao pod →
 | 3. Cilium | Passo “WireGuard” vira **Criptografia**, com tabela IPsec × WireGuard e a limitação dos primeiros pacotes | 13 passos (igual) | +1 de “Confira” |
 | 4. Lição **Entrega progressiva** (`entrega`) | Os 12 passos da seção D, no módulo 07, depois de GitOps | 12 passos | 2 previsões, 2 “aponte”, 5 “Confira”, selo KCNA |
 | 5. Revisão | Testes (unitários, i18n, E2E, sobreposição), capturas e as fontes. **Mostrar ao André antes de publicar** | — | — |
-| 5b. Lição **DevSecOps além da prova** (item E) | Kubescape, Syft + Grype, Harbor, no módulo 07 | ~10 passos | 2 previsões, 1–2 “aponte”, 5 “Confira”, sem selo de prova |
+| 5b. Lição **DevSecOps além da prova** (item E) | Kubescape, Syft + Grype, Harbor, ZAP, OWASP Kubernetes Top Ten, no módulo 07 | ~12 passos | 2 previsões, 1–2 “aponte”, 5 “Confira”, sem selo de prova |
 | 6. Publicação | CHANGELOG, mapa de cobertura, push com OK | — | — |
 | 7. LinkedIn | Rascunho de resposta ao Joaquin, para o André aprovar | — | — |
 
