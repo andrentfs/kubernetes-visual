@@ -27,9 +27,19 @@
   const t = () => T[lang()];
   const tx = o => o ? (o[lang()] ?? o.pt) : '';
   const E = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const Q = () => window.RECALL || [];
+  // Questões dos simulados (data/quiz) entram na Revisão com o prefixo qz: (ADR-008: o simulado alimenta a Revisão).
+  // Os arquivos do simulado vêm sob demanda; enquanto não chegam, essas questões só contam no total.
+  const QZ = 'qz:', QZFILES = ['data/quiz/kcna.js', 'data/quiz/kcsa.js'];
+  let bankN = -1, bankL = [];
+  const bank = () => {
+    const B = window.K8SQUIZ || {}, all = Object.values(B).flatMap(x => x.q.map(q => [x.id, q]));
+    if (all.length !== bankN) { bankN = all.length; bankL = all.map(([ex, q]) => ({ id: QZ + q.id, kind: 'bank', les: q.les, step: q.step, exam: [[ex, q.d, '']],
+      q: { pt: q.pt.q, en: q.en.q }, opts: q.pt.o.map((o, i) => ({ pt: o, en: q.en.o[i] })), ans: q.ok, why: { pt: q.pt.e, en: q.en.e } })); }
+    return bankL;
+  };
+  const Q = () => (window.RECALL || []).concat(bank());
   const byId = id => Q().find(q => q.id === id);
-  const known = () => new Set(Q().map(q => q.id));
+  const known = () => new Set([...Q().map(q => q.id), ...S().ids().filter(id => id.startsWith(QZ))]);
   let srs = null; const S = () => (srs = srs || window.K8SSRS.create());
   const asked = new Set(); // perguntas já feitas nesta visita (não repetir ao voltar e avançar de novo)
   let open = null;          // pergunta aberta sobre o diagrama
@@ -181,7 +191,7 @@
 
   // ───────── Revisão ─────────
   const when = ms => { const m = Math.round(ms / 60e3); if (m < 1) return t().now; if (m < 60) return t().inMin(m); const h = Math.round(m / 60); if (h < 24) return t().inH(h); return t().inD(Math.round(h / 24)); };
-  function dueList() { const k = known(); return window.K8SSRS.interleave(S().due(k).map(byId), q => q.les); }
+  function dueList() { const k = known(); return window.K8SSRS.interleave(S().due(k).map(byId).filter(Boolean), q => q.les); }
   function badge() {
     const n = srs || localStorageHas() ? S().due(known()).length : 0;
     document.querySelectorAll('[data-rv]').forEach(b => { b.querySelector('i').textContent = n; b.classList.toggle('has', n > 0); b.setAttribute('aria-label', `${t().review}: ${t().due(n)}`); });
@@ -211,8 +221,14 @@
     if (typeof setView === 'function') setView('review');
     const c = document.getElementById('cert'); c.hidden = false; document.body.classList.add('vcert');
     document.title = `${t().rvTitle} · Kubernetes Visual`;
-    S().reload(); renderReview(c); badge(); window.scrollTo(0, 0);
+    S().reload();
+    const needBank = !window.K8SQUIZ && S().due(known()).some(id => id.startsWith(QZ));
+    if (needBank && window.K8S_load) { c.innerHTML = ''; window.K8S_load(QZFILES, () => { if (VIEW === 'review') { renderReview(c); badge(); } }); }
+    else renderReview(c);
+    badge(); window.scrollTo(0, 0);
   }
+  // Fim de um simulado: os erros entram na fila; acertos só atualizam o que já estava na fila.
+  function fromQuiz(list) { list.forEach(({ id, ok }) => { const k = QZ + id; if (!ok || S().get(k)) S().answer(k, ok); }); badge(); }
   // Botão no menu e aviso no topo da lição (criados uma vez; textos atualizados a cada render)
   function mount() {
     const side = document.getElementById('side'), rail = document.getElementById('rail'), main = document.querySelector('.main');
@@ -228,5 +244,5 @@
     badge();
   }
 
-  window.RECALLUI = { gate, key, afterRender, openReview, mount, close, isOpen: () => !!open, _srs: S };
+  window.RECALLUI = { gate, key, afterRender, openReview, mount, close, fromQuiz, isOpen: () => !!open, _srs: S };
 })();

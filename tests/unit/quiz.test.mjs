@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { loadSite, ROOT } from '../tools/load.mjs';
 import { build, FILE } from '../../scripts/gen-quiz-refs.mjs';
 
-const { K8SQUIZ } = loadSite(['data/quiz/kcna.js', 'data/quiz/kcsa.js']);
+const { K8SQUIZ, TXT } = loadSite(['data/quiz/kcna.js', 'data/quiz/kcsa.js', 'i18n/labels.js', 'i18n/pt.js']);
 // Pesos dos currículos oficiais (cncf/curriculum, commit f5ab45e, 28/11/2026).
 const OFFICIAL = {
   kcna: { fund: 44, orch: 28, deliv: 16, arch: 12 },
@@ -45,9 +45,26 @@ for (const id of ['kcna', 'kcsa']) {
       }
     }
   });
+  test(`${id}: banco de 200+ questões e tentativa no formato da prova (60 em 90 min)`, () => {
+    assert.ok(Q.q.length >= 200, `${Q.q.length} questões`);
+    assert.equal(Q.size, 60); assert.equal(Q.minutes, 90);
+  });
+  test(`${id}: toda questão aponta para um passo de lição que existe (“rever no passo”)`, () => {
+    for (const q of Q.q) {
+      const les = TXT.pt.les[q.les];
+      assert.ok(les, `${q.id}: lição ${q.les}`);
+      assert.ok(Number.isInteger(q.step) && q.step >= 1 && q.step <= les.steps.length, `${q.id}: passo ${q.step} de ${q.les}`);
+    }
+  });
+  test(`${id}: a resposta certa não se entrega pelo tamanho`, () => {
+    for (const l of ['pt', 'en']) {
+      const long = Q.q.filter(q => { const L = q[l].o.map(o => o.length), c = L[q.ok]; return c > 1.25 * Math.max(...L.filter((_, i) => i !== q.ok)); });
+      assert.ok(long.length / Q.q.length <= 0.25, `${l}: ${long.length}/${Q.q.length}: ${long.slice(0, 10).map(q => q.id).join(', ')}`);
+    }
+  });
   test(`${id}: a resposta certa não fica concentrada numa posição`, () => {
     const pos = [0, 0, 0, 0]; Q.q.forEach(q => pos[q.ok]++);
-    assert.ok(Math.max(...pos) - Math.min(...pos) <= 2, pos.join('/'));
+    assert.ok(Math.max(...pos) - Math.min(...pos) <= Math.max(2, Math.ceil(Q.q.length * 0.04)), pos.join('/'));
   });
 }
 

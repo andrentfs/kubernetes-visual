@@ -587,7 +587,7 @@ qzQ:'Question {i} of {n}',qzTime:'Time left',qzMark:'Flag for review',qzPrev:'Pr
 qzConfirm:'Finish now? {u} question(s) still unanswered.',qzGrid:'Question map',qzKeys:'Keyboard: 1 to 4 (or A to D) pick an answer; ← → change question.',
 qzScore:'You got {c} of {n} right ({p}%)',qzUsed:'time used: {t}',qzPass:'Passed the mock exam (75% or more).',qzFail:'Below 75%. Review the domains with the fewest right answers.',
 qzByDom:'Right answers by domain',qzDomW:'weight {w}%',qzReview:'Review answers',qzRetry:'Try again',qzBack:'Back to mock exams',
-qzYour:'Your answer',qzRight:'Right answer',qzBlank:'no answer',qzDoc:'Documentation'});
+qzYour:'Your answer',qzRight:'Right answer',qzBlank:'no answer',qzDoc:'Documentation',qzBankT:'Question bank',qzBank:'{n} questions; each attempt draws by weight',qzSee:'Review: {l}, step {s}'});
 /* ---------- Módulo 07: Extras (fora das provas) ----------
    Istio e Cilium: fatos conferidos na documentação oficial em 03/12/2026 (docs/extras-references.md). */
 window.TXT.en.mods=["Fundamentals", "Running apps", "Operations", "Cluster administration", "Security and overview", "Advanced security (CKS)", "Extras"];
@@ -665,3 +665,8 @@ add('supply',[
 {n:'Policies',h:'Webhooks and ValidatingAdmissionPolicy',p:['Admission webhooks call an external service on every request: a mutating one can change the object (for example, inject a sidecar), and a validating one approves or rejects it. Kyverno and Gatekeeper work this way.','ValidatingAdmissionPolicy, stable since v1.30, validates inside the API server, with rules in CEL and no external service. It needs a ValidatingAdmissionPolicyBinding to take effect.'],chg:[['+',"object.spec.containers.all(c, !c.image.endsWith(':latest'))"]],warn:'A webhook that’s down can block the whole cluster, depending on its failurePolicy. Be careful who can create webhooks: a malicious one sees and changes everything.',m:['admission','pod :latest','VAP (CEL)','!rejected']}
 ],['Admission with a ValidatingAdmissionPolicy rejects the pod using an :latest image.'],null);
 })();
+/* Storage (KCSA · Cluster Component Security): facts checked on 2026-12-05 (docs/kcna-kcsa-references.md). */
+(()=>{const L=window.TXT.en.les.storage,C=window.TXT.en.cap.storage;
+L.steps.splice(-1,0,{n:'Protect',h:'Securing volumes',p:['A disk is data, and data needs an owner. Run the container as non-root and use fsGroup: Kubernetes sets the group of the volume’s files so the app can write without root.','Mount as read-only (readOnly: true) whatever the app only reads. Secrets mounted as volumes live in tmpfs, in the node’s memory, not on disk. Avoid hostPath: the baseline and restricted Pod Security profiles don’t allow it. Encrypting the disk itself is up to the CSI driver or the provider.'],tbl:{h:['Risk','Defense'],r:[['Pod reads or changes node files','No hostPath (Pod Security)'],['App writes where it shouldn’t','readOnly: true on the volumeMount'],['Volume files with the wrong owner','fsGroup in the securityContext'],['Password written to the node’s disk','Secret as a volume (tmpfs)']]},m:['db','no hostPath','fsGroup · readOnly','+protected']});
+C.splice(-1,0,'The database writes to the PVC with fsGroup and no root; the web’s Secret stays in memory; hostPath shows as rejected.');
+L.goals.push(['Secure volumes: fsGroup, readOnly, Secrets in tmpfs and no hostPath',12]);})();

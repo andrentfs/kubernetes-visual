@@ -4,6 +4,14 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added — KCNA and KCSA question banks (ADR-008, step 7)
+- **200 questions per exam** (KCNA and KCSA), original, in PT and EN, distributed by the official domain weights (KCNA 88/56/32/24; KCSA 28/44/44/32/32/20). Written in six batches, each one tested.
+- **Real exam format:** each attempt draws 60 questions by weight (largest remainder) in 90 minutes. Old 30-question attempts start over.
+- **“Review: lesson, step X”** on every corrected question, leading back to the diagram that teaches it. A test checks that every question points to a step that exists.
+- **Mock exams feed the Review:** wrong answers join the spaced-repetition queue with the lesson questions; the bank loads on demand when a due item needs it.
+- **No giveaways:** a test keeps the right answer from standing out by length (≤ 25% of questions), and positions stay balanced.
+- **New step in Storage, “Securing volumes”:** fsGroup, readOnly mounts, Secrets in tmpfs and no hostPath. The coverage map now has no gaps (KCNA 13/13, KCSA 42/42).
+
 ### Added — toward Kubestronaut: KCNA and KCSA content inside the course
 - **New lesson in module 05: “The cloud native ecosystem and community”** (11 steps): what cloud native means (CNCF definition v1.1), immutable and declarative, the CNCF, Sandbox → Incubating → Graduated (and Archived), the landscape, open standards (OCI, CRI, CNI, CSI), SIGs, KEPs and the Steering Committee, ~3 releases a year with ~14 months of patches, and how to take part.
 - **New lesson in module 06: “Threat model: 4Cs, boundaries and frameworks”** (14 steps): the 4Cs, trust boundaries and data flow, STRIDE, persistence, denial of service, attacker on the network, MITRE ATT&CK and the Kubernetes threat matrix, CIS, NSA/CISA and NIST SP 800-190, SLSA and provenance, and automating compliance.

@@ -46,11 +46,11 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p class="bc"><a href="../../../?lang=en">Kubernetes Visual</a> / Running apps · <a href="../../../licao/storage/" hreflang="pt-BR">Versão em português</a></p>
 <h1>Storage: volumes, PV, PVC and StorageClass</h1>
 <p class="lede">Containers forget everything when they restart. How to keep data that survives pods, restarts and machine changes.</p>
-<p class="chips"><span>13 min</span><span>Intermediate</span><span>12 steps</span></p>
+<p class="chips"><span>13 min</span><span>Intermediate</span><span>13 steps</span></p>
 <a class="cta" href="../../../?lang=en#storage-1">▶ Open the interactive lesson</a>
 <p><small>This is the text version. The interactive lesson has the animated diagram for each step.</small></p>
 <h2>You will learn</h2>
-<ul><li>Understand why the container’s disk is temporary</li><li>Meet emptyDir and hostPath</li><li>Tell a PersistentVolume from a PersistentVolumeClaim</li><li>Know the access modes</li><li>Use a StorageClass to create disks automatically</li><li>Mind the reclaim policy</li></ul>
+<ul><li>Understand why the container’s disk is temporary</li><li>Meet emptyDir and hostPath</li><li>Tell a PersistentVolume from a PersistentVolumeClaim</li><li>Know the access modes</li><li>Use a StorageClass to create disks automatically</li><li>Mind the reclaim policy</li><li>Secure volumes: fsGroup, readOnly, Secrets in tmpfs and no hostPath</li></ul>
 <h2>Step by step</h2>
 <section class="st"><h3><span>Step 1 · Problem</span>The database lost everything</h3>
 <p>The database pod kept its data inside its own container. The pod died, a new one was born, and the database started empty.</p>
@@ -102,7 +102,12 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p>The driver grows the disk. Shrinking isn’t possible: it can only grow.</p>
 
 <pre><code>kubectl edit pvc dados</code></pre></section>
-<section class="st"><h3><span>Step 12 · Summary</span>Summary: the data’s path</h3>
+<section class="st"><h3><span>Step 12 · Concept</span>Securing volumes</h3>
+<p>A disk is data, and data needs an owner. Run the container as non-root and use fsGroup: Kubernetes sets the group of the volume’s files so the app can write without root.</p>
+<p>Mount as read-only (readOnly: true) whatever the app only reads. Secrets mounted as volumes live in tmpfs, in the node’s memory, not on disk. Avoid hostPath: the baseline and restricted Pod Security profiles don’t allow it. Encrypting the disk itself is up to the CSI driver or the provider.</p>
+
+<table><thead><tr><th>Risk</th><th>Defense</th></tr></thead><tbody><tr><td>Pod reads or changes node files</td><td>No hostPath (Pod Security)</td></tr><tr><td>App writes where it shouldn’t</td><td>readOnly: true on the volumeMount</td></tr><tr><td>Volume files with the wrong owner</td><td>fsGroup in the securityContext</td></tr><tr><td>Password written to the node’s disk</td><td>Secret as a volume (tmpfs)</td></tr></tbody></table></section>
+<section class="st"><h3><span>Step 13 · Summary</span>Summary: the data’s path</h3>
 <p>The pod asks the PVC, the PVC binds to a PV, and the PV points to the real disk, created by hand or by a StorageClass.</p>
 
 <table><thead><tr><th>Piece</th><th>Who creates it</th><th>Scope</th></tr></thead><tbody><tr><td>PV</td><td>Admin or provisioner</td><td>Cluster</td></tr><tr><td>PVC</td><td>App team</td><td>Namespace</td></tr><tr><td>StorageClass</td><td>Admin</td><td>Cluster</td></tr><tr><td>emptyDir</td><td>With the pod</td><td>Pod</td></tr></tbody></table></section>

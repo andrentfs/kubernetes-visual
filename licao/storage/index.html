@@ -46,11 +46,11 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p class="bc"><a href="../../?lang=pt">Kubernetes Visual</a> / Rodando apps · <a href="../../en/lesson/storage/" hreflang="en">English version</a></p>
 <h1>Storage: volumes, PV, PVC e StorageClass</h1>
 <p class="lede">Containers esquecem tudo ao reiniciar. Como guardar dados que sobrevivem a pods, reinícios e trocas de máquina.</p>
-<p class="chips"><span>13 min</span><span>Intermediário</span><span>12 passos</span></p>
+<p class="chips"><span>13 min</span><span>Intermediário</span><span>13 passos</span></p>
 <a class="cta" href="../../?lang=pt#storage-1">▶ Abrir a lição interativa</a>
 <p><small>Esta é a versão em texto. A lição interativa tem o diagrama animado de cada passo.</small></p>
 <h2>Você vai aprender</h2>
-<ul><li>Entender por que o disco do container é temporário</li><li>Conhecer emptyDir e hostPath</li><li>Separar PersistentVolume de PersistentVolumeClaim</li><li>Conhecer os modos de acesso</li><li>Usar StorageClass para criar discos sozinho</li><li>Cuidar da política de retenção</li></ul>
+<ul><li>Entender por que o disco do container é temporário</li><li>Conhecer emptyDir e hostPath</li><li>Separar PersistentVolume de PersistentVolumeClaim</li><li>Conhecer os modos de acesso</li><li>Usar StorageClass para criar discos sozinho</li><li>Cuidar da política de retenção</li><li>Proteger volumes: fsGroup, readOnly, Secrets em tmpfs e sem hostPath</li></ul>
 <h2>Passo a passo</h2>
 <section class="st"><h3><span>Passo 1 · Problema</span>O banco perdeu tudo</h3>
 <p>O pod do banco de dados guardava os dados dentro do próprio container. O pod morreu, um novo nasceu, e o banco começou vazio.</p>
@@ -102,7 +102,12 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p>O driver aumenta o disco. Diminuir não é possível: só dá para crescer.</p>
 
 <pre><code>kubectl edit pvc dados</code></pre></section>
-<section class="st"><h3><span>Passo 12 · Resumo</span>Resumo: o caminho dos dados</h3>
+<section class="st"><h3><span>Passo 12 · Conceito</span>Volumes com segurança</h3>
+<p>Disco é dado, e dado precisa de dono. Rode o container sem root e use fsGroup: o Kubernetes ajusta o grupo dos arquivos do volume para o app conseguir gravar sem precisar de root.</p>
+<p>Monte como somente leitura (readOnly: true) o que o app só lê. Secrets montados como volume ficam em tmpfs, na memória do node, e não no disco. Evite hostPath: os perfis baseline e restricted do Pod Security não permitem. A criptografia do disco em si fica com o driver CSI ou o provedor.</p>
+
+<table><thead><tr><th>Risco</th><th>Defesa</th></tr></thead><tbody><tr><td>Pod lê ou altera arquivos do node</td><td>Sem hostPath (Pod Security)</td></tr><tr><td>App grava onde não deveria</td><td>readOnly: true no volumeMount</td></tr><tr><td>Arquivos do volume com dono errado</td><td>fsGroup no securityContext</td></tr><tr><td>Senha gravada no disco do node</td><td>Secret como volume (tmpfs)</td></tr></tbody></table></section>
+<section class="st"><h3><span>Passo 13 · Resumo</span>Resumo: o caminho dos dados</h3>
 <p>Pod pede ao PVC, o PVC se liga a um PV, e o PV aponta para o disco real, criado à mão ou por uma StorageClass.</p>
 
 <table><thead><tr><th>Peça</th><th>Quem cria</th><th>Escopo</th></tr></thead><tbody><tr><td>PV</td><td>Admin ou provisioner</td><td>Cluster</td></tr><tr><td>PVC</td><td>Time do app</td><td>Namespace</td></tr><tr><td>StorageClass</td><td>Admin</td><td>Cluster</td></tr><tr><td>emptyDir</td><td>Junto com o pod</td><td>Pod</td></tr></tbody></table></section>

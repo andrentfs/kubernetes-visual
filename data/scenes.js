@@ -145,6 +145,7 @@ storage:{min:13,lvl:'int',mod:1,steps:[
 {k:'conceito',s:()=>({e:[...nodes({},2),ST.sc('WaitForFirstConsumer'),ST.pvc('Bound'),ST.pv('zona-b',1),pod('db',1,1,'new','db',{ic:'db'})],l:[['db','pvc'],['pvc','pv']]})},
 {k:'tradeoff',cmd:'kubectl patch pv pv-dados -p \'{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}\'',s:()=>({e:[...nodes({},2),ST.sc(),ST.pv('Released',1,'bad'),blk('pvc',...ST.PVC,'yellow','PVC',{s:2,h:28,ic:'link',st:'dead'})]})},
 {k:'conceito',cmd:'kubectl edit pvc dados',s:()=>({e:[...nodes({},2),ST.sc('allowVolumeExpansion'),ST.pvc('10Gi → 20Gi'),ST.pv('20Gi',1),pod('db',1,1,'ok','db',{ic:'db'})],l:[['db','pvc'],['pvc','pv']]})},
+{k:'conceito',s:()=>({e:[...nodes({},2),ST.pvc('readOnly'),ST.pv('fsGroup 2000',1),pod('db',1,1,'ok','db',{ic:'db',b:['runAsNonRoot','ok']}),pod('w',0,1,'web','web',{ic:'web',b:['tmpfs: Secret']}),blk('hd',...at(3,10),'yellow','hostPath',{s:1.7,h:20,ic:'db',st:'dead',b:['restricted ✗','bad']})],l:[['db','pvc'],['pvc','pv']]})},
 {k:'resumo',s:()=>({e:[...nodes({},2),ST.sc(),ST.pvc('Bound'),ST.pv('Bound',1),pod('db',1,1,'ok','db',{ic:'db'})],l:[['db','pvc'],['pvc','pv'],['pvc','sc','d']]})}
 ]},
 sched:{min:13,lvl:'int',mod:2,steps:[

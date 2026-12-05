@@ -13,29 +13,52 @@
   const DB = () => window.K8SQUIZ || {};
   const T = (k, m = {}) => U_(k).replace(/\{(\w+)\}/g, (_, x) => m[x] ?? '');
   const L_ = o => o[LANG] || o.pt;
+  const lesTitle = id => ((typeof L !== 'undefined' && L.find(l => l.id === id)) || {}).title || id;
   const fmt = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const load = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const C = () => $('#cert');
 
-  /** Nova tentativa: ordem das questões e das alternativas embaralhada; tempo conta a partir de agora. */
+  /** Quantas questões de cada domínio entram numa tentativa de n questões: maior resto sobre os pesos. */
+  const share = (Q, n) => {
+    const raw = Q.domains.map(d => [d.id, d.w * n / 100]), out = Object.fromEntries(raw.map(([k, v]) => [k, Math.floor(v)]));
+    let left = n - Object.values(out).reduce((a, b) => a + b, 0);
+    for (const [k] of raw.slice().sort((a, b) => (b[1] % 1) - (a[1] % 1))) { if (!left) break; out[k]++; left--; }
+    return out;
+  };
+  /** Tamanho da tentativa: 60, como a prova, ou o banco inteiro se ele for menor. */
+  const SIZE = Q => Math.min(Q.size || Q.q.length, Q.q.length);
+  /** Sorteia as questões de uma tentativa respeitando os pesos dos domínios. */
+  function pick(Q) {
+    const want = share(Q, SIZE(Q)), by = {};
+    Q.q.forEach((q, i) => (by[q.d] = by[q.d] || []).push(i));
+    return Object.entries(want).flatMap(([d, n]) => shuffle(by[d] || []).slice(0, n));
+  }
+  /** Nova tentativa: sorteio das questões, ordem e alternativas embaralhadas; tempo conta a partir de agora. */
   function start(id) {
-    const Q = DB()[id];
-    A = { id, order: shuffle(Q.q.map((_, i) => i)), opts: Q.q.map(q => shuffle(q.pt.o.map((_, i) => i))), ans: {}, mark: {}, i: 0, t0: Date.now(), end: Date.now() + Q.minutes * 60000, done: false };
+    const Q = DB()[id], order = shuffle(pick(Q)), opts = {};
+    order.forEach(qi => { opts[qi] = shuffle(Q.q[qi].pt.o.map((_, i) => i)); });
+    A = { v: 2, id, order, opts, ans: {}, mark: {}, i: 0, t0: Date.now(), end: Date.now() + Q.minutes * 60000, done: false };
     save(KEY(id), A);
   }
   function grade(a) {
     const Q = DB()[a.id], dom = {};
     Q.domains.forEach(d => { dom[d.id] = { c: 0, n: 0 }; });
     let c = 0;
-    Q.q.forEach((q, qi) => { dom[q.d].n++; if (a.ans[qi] === q.ok) { c++; dom[q.d].c++; } });
-    return { c, n: Q.q.length, p: Math.round(c / Q.q.length * 100), dom };
+    a.order.forEach(qi => { const q = Q.q[qi]; dom[q.d].n++; if (a.ans[qi] === q.ok) { c++; dom[q.d].c++; } });
+    return { c, n: a.order.length, p: Math.round(c / a.order.length * 100), dom };
+  }
+  /** Erros do simulado entram na fila da Revisão (ADR-008); acertos só atualizam o que já estava na fila. */
+  function feedReview(a) {
+    const Q = DB()[a.id];
+    if (window.RECALLUI && window.RECALLUI.fromQuiz) window.RECALLUI.fromQuiz(a.order.map(qi => ({ id: Q.q[qi].id, ok: a.ans[qi] === Q.q[qi].ok })));
   }
   function finish() {
     if (!A || A.done) return;
     A.done = true; A.t1 = Math.min(Date.now(), A.end); save(KEY(A.id), A);
     const r = grade(A), best = load(BEST) || {};
+    feedReview(A);
     if (!best[A.id] || r.p > best[A.id]) { best[A.id] = r.p; save(BEST, best); }
     clearInterval(timer); confirming = false; render();
   }
@@ -47,7 +70,7 @@
 <div class="qzcards">${['kcna', 'kcsa'].map(id => { const Q = DB()[id], open = load(KEY(id)); return `<article class="card qzc">
  <h2>${Q.name}</h2><p>${esc(U_(id === 'kcna' ? 'qzKcna' : 'qzKcsa'))}</p>
  <dl><dt>${esc(U_('qzReal'))}</dt><dd>${esc(T('qzFmt', { n: REAL.n, m: REAL.min, p: REAL.pass }))}</dd>
- <dt>${esc(U_('qzOurs'))}</dt><dd>${esc(T('qzFmt', { n: Q.q.length, m: Q.minutes, p: PASS }))}</dd></dl>
+ <dt>${esc(U_('qzOurs'))}</dt><dd>${esc(T('qzFmt', { n: SIZE(Q), m: Q.minutes, p: PASS }))}</dd><dt>${esc(U_('qzBankT'))}</dt><dd>${esc(T('qzBank', { n: Q.q.length }))}</dd></dl>
  <ul class="qzdom">${Q.domains.map(d => `<li><span>${esc(L_(d))}</span><b>${d.w}%</b></li>`).join('')}</ul>
  ${best[id] != null ? `<p class="qzbest">${esc(T('qzBest', { s: best[id] }))}</p>` : ''}
  <div class="qzact"><button type="button" class="pop go" data-start="${id}">${esc(U_('qzStart'))}</button>${open && !open.done && open.end > Date.now() ? `<a class="lk" href="#quiz/${id}">${esc(U_('qzResume'))}</a>` : ''}</div>
@@ -59,15 +82,15 @@
 
   function runner() {
     const Q = DB()[A.id], qi = A.order[A.i], q = Q.q[qi], t = L_(q), d = Q.domains.find(x => x.id === q.d);
-    const left = (A.end - Date.now()) / 1000, un = Q.q.length - Object.keys(A.ans).length;
-    C().innerHTML = `<section class="qz run"><header class="qzbar"><b>${Q.name}</b><span>${esc(T('qzQ', { i: A.i + 1, n: Q.q.length }))}</span>
+    const N = A.order.length, left = (A.end - Date.now()) / 1000, un = N - Object.keys(A.ans).length;
+    C().innerHTML = `<section class="qz run"><header class="qzbar"><b>${Q.name}</b><span>${esc(T('qzQ', { i: A.i + 1, n: N }))}</span>
  <span class="qzt" id="qzt" role="timer" aria-label="${esc(U_('qzTime'))}">◷ ${fmt(left)}</span><button type="button" class="pop" data-a="finish">${esc(U_('qzFinish'))}</button></header>
 ${confirming ? `<div class="qzconf" role="alertdialog" aria-live="assertive"><p>${esc(T('qzConfirm', { u: un }))}</p><button type="button" class="pop go" data-a="finish-yes">${esc(U_('qzFinish'))}</button><button type="button" class="pop" data-a="finish-no">${esc(U_('qzKeep'))}</button></div>` : ''}
 <article class="card qzq"><p class="qzdomt">${esc(L_(d))}</p><h2 id="qzp" tabindex="-1">${esc(t.q)}</h2>
  <div class="qzo" role="radiogroup" aria-labelledby="qzp">${A.opts[qi].map((oi, k) => `<button type="button" role="radio" aria-checked="${A.ans[qi] === oi}" data-o="${oi}"><i>${'ABCD'[k]}</i><span>${esc(t.o[oi])}</span></button>`).join('')}</div>
  <div class="qznav"><button type="button" class="pop" data-a="prev" ${A.i ? '' : 'disabled'}>← ${esc(U_('qzPrev'))}</button>
  <label class="qzmk"><input type="checkbox" data-a="mark" ${A.mark[qi] ? 'checked' : ''}> ${esc(U_('qzMark'))}</label>
- <button type="button" class="pop go" data-a="next">${A.i < Q.q.length - 1 ? esc(U_('qzNext')) + ' →' : esc(U_('qzFinish'))}</button></div></article>
+ <button type="button" class="pop go" data-a="next">${A.i < N - 1 ? esc(U_('qzNext')) + ' →' : esc(U_('qzFinish'))}</button></div></article>
 <nav class="qzgrid" aria-label="${esc(U_('qzGrid'))}">${A.order.map((x, k) => `<button type="button" data-g="${k}" class="${A.ans[x] != null ? 'an' : ''} ${A.mark[x] ? 'mk' : ''}" ${k === A.i ? 'aria-current="true"' : ''} aria-label="${k + 1}">${k + 1}</button>`).join('')}</nav>
 <p class="note">${esc(U_('qzKeys'))}</p></section>`;
   }
@@ -81,7 +104,7 @@ ${confirming ? `<div class="qzconf" role="alertdialog" aria-live="assertive"><p>
  <div class="qzact"><button type="button" class="pop" data-a="review">${esc(U_('qzReview'))}</button><button type="button" class="pop go" data-start="${A.id}">${esc(U_('qzRetry'))}</button><a class="lk" href="#quiz">${esc(U_('qzBack'))}</a></div></article>
 ${showReview ? `<ol class="qzrev">${A.order.map(qi => { const q = Q.q[qi], t = L_(q), a = A.ans[qi], hit = a === q.ok; return `<li class="${hit ? 'ok' : 'bad'}"><p class="qzdomt">${esc(L_(Q.domains.find(x => x.id === q.d)))}</p><h3>${esc(t.q)}</h3>
  <p><b>${esc(U_('qzYour'))}:</b> ${a == null ? `<em>${esc(U_('qzBlank'))}</em>` : esc(t.o[a])} ${hit ? '✓' : '✗'}</p>${hit ? '' : `<p><b>${esc(U_('qzRight'))}:</b> ${esc(t.o[q.ok])}</p>`}
- <p class="qzexp">${esc(t.e)}</p>${q.ref ? `<p><a href="${q.ref}" target="_blank" rel="noopener">${esc(U_('qzDoc'))} ↗</a></p>` : ''}</li>`; }).join('')}</ol>` : ''}</section>`;
+ <p class="qzexp">${esc(t.e)}</p><p class="qzlinks">${q.les ? `<a class="qzsee" href="#${q.les}-${q.step}">${esc(T('qzSee', { l: lesTitle(q.les), s: q.step }))} →</a>` : ''}${q.ref ? `<a href="${q.ref}" target="_blank" rel="noopener">${esc(U_('qzDoc'))} ↗</a>` : ''}</p></li>`; }).join('')}</ol>` : ''}</section>`;
   }
 
   function render(review) {
@@ -103,7 +126,8 @@ ${showReview ? `<ol class="qzrev">${A.order.map(qi => { const q = Q.q[qi], t = L
       QUIZ.active = true; clearInterval(timer); confirming = false;
       if (!sub || !DB()[sub]) { A = null; landing(); return; }
       const saved = load(KEY(sub));
-      A = saved && saved.order && saved.order.length === DB()[sub].q.length ? saved : null;
+      // Tentativas antigas (antes do banco de 200) não têm v: 2; começam de novo.
+      A = saved && saved.v === 2 && saved.order.every(qi => DB()[sub].q[qi]) ? saved : null;
       if (!A) start(sub);
       document.title = `${DB()[sub].name} · ${U_('qzT')} · Kubernetes Visual`;
       render(); if (!A.done) timer = setInterval(tick, 1000);
@@ -113,7 +137,7 @@ ${showReview ? `<ol class="qzrev">${A.order.map(qi => { const q = Q.q[qi], t = L
       if (!QUIZ.active || !A || A.done || e.target.closest('input,textarea,select')) return false;
       const Q = DB()[A.id], qi = A.order[A.i], k = e.key.toLowerCase(), n = '1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : 'abcd'.indexOf(k);
       if (n >= 0 && n < A.opts[qi].length) { A.ans[qi] = A.opts[qi][n]; save(KEY(A.id), A); runner(); return true; }
-      if (e.key === 'ArrowRight' && A.i < Q.q.length - 1) { A.i++; save(KEY(A.id), A); runner(); return true; }
+      if (e.key === 'ArrowRight' && A.i < A.order.length - 1) { A.i++; save(KEY(A.id), A); runner(); return true; }
       if (e.key === 'ArrowLeft' && A.i > 0) { A.i--; save(KEY(A.id), A); runner(); return true; }
       return false;
     },
@@ -128,8 +152,8 @@ ${showReview ? `<ol class="qzrev">${A.order.map(qi => { const q = Q.q[qi], t = L
     if (b.dataset.o != null) { A.ans[qi] = +b.dataset.o; }
     else if (b.dataset.g != null) { A.i = +b.dataset.g; }
     else if (a === 'prev' && A.i > 0) A.i--;
-    else if (a === 'next') { if (A.i < Q.q.length - 1) A.i++; else confirming = true; }
-    else if (a === 'finish') { const un = Q.q.length - Object.keys(A.ans).length; if (un) confirming = true; else return finish(); }
+    else if (a === 'next') { if (A.i < A.order.length - 1) A.i++; else confirming = true; }
+    else if (a === 'finish') { const un = A.order.length - Object.keys(A.ans).length; if (un) confirming = true; else return finish(); }
     else if (a === 'finish-yes') return finish();
     else if (a === 'finish-no') confirming = false;
     else if (a === 'review') return result(true);

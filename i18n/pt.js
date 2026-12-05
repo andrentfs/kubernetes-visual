@@ -587,7 +587,7 @@ qzQ:'Questão {i} de {n}',qzTime:'Tempo restante',qzMark:'Marcar para revisar',q
 qzConfirm:'Finalizar agora? Faltam {u} questão(ões) sem resposta.',qzGrid:'Mapa das questões',qzKeys:'Teclado: 1 a 4 (ou A a D) escolhem a alternativa; ← → mudam de questão.',
 qzScore:'Você acertou {c} de {n} ({p}%)',qzUsed:'tempo usado: {t}',qzPass:'Aprovado no simulado (75% ou mais).',qzFail:'Abaixo de 75%. Revise os domínios com menos acertos.',
 qzByDom:'Acertos por domínio',qzDomW:'peso {w}%',qzReview:'Revisar respostas',qzRetry:'Refazer',qzBack:'Voltar aos simulados',
-qzYour:'Sua resposta',qzRight:'Resposta certa',qzBlank:'sem resposta',qzDoc:'Documentação'});
+qzYour:'Sua resposta',qzRight:'Resposta certa',qzBlank:'sem resposta',qzDoc:'Documentação',qzBankT:'Banco de questões',qzBank:'{n} questões; cada tentativa sorteia pelos pesos',qzSee:'Rever: {l}, passo {s}'});
 /* ---------- Módulo 07: Extras (fora das provas) ----------
    Istio e Cilium: fatos conferidos na documentação oficial em 03/12/2026 (docs/extras-references.md). */
 window.TXT.pt.mods=["Fundamentos", "Rodando apps", "Operação", "Administração do cluster", "Segurança e visão geral", "Segurança avançada (CKS)", "Extras"];
@@ -665,3 +665,8 @@ add('supply',[
 {n:'Políticas',h:'Webhooks e ValidatingAdmissionPolicy',p:['Webhooks de admissão chamam um serviço externo a cada pedido: o mutating pode alterar o objeto (por exemplo, colocar um sidecar), e o validating aprova ou recusa. Kyverno e Gatekeeper funcionam assim.','A ValidatingAdmissionPolicy, estável desde a v1.30, faz a validação dentro do API server, com regras em CEL e sem serviço externo. Ela precisa de uma ValidatingAdmissionPolicyBinding para valer.'],chg:[['+',"object.spec.containers.all(c, !c.image.endsWith(':latest'))"]],warn:'Um webhook fora do ar pode travar o cluster inteiro, conforme a failurePolicy. Tenha cuidado com quem pode criar webhooks: um malicioso enxerga e altera tudo.',m:['admissão','pod :latest','VAP (CEL)','!recusado']}
 ],['A admissão com uma ValidatingAdmissionPolicy recusa o pod com imagem :latest.'],null);
 })();
+/* Storage (KCSA · Cluster Component Security): fatos conferidos em 05/12/2026 (docs/kcna-kcsa-references.md). */
+(()=>{const L=window.TXT.pt.les.storage,C=window.TXT.pt.cap.storage;
+L.steps.splice(-1,0,{n:'Proteger',h:'Volumes com segurança',p:['Disco é dado, e dado precisa de dono. Rode o container sem root e use fsGroup: o Kubernetes ajusta o grupo dos arquivos do volume para o app conseguir gravar sem precisar de root.','Monte como somente leitura (readOnly: true) o que o app só lê. Secrets montados como volume ficam em tmpfs, na memória do node, e não no disco. Evite hostPath: os perfis baseline e restricted do Pod Security não permitem. A criptografia do disco em si fica com o driver CSI ou o provedor.'],tbl:{h:['Risco','Defesa'],r:[['Pod lê ou altera arquivos do node','Sem hostPath (Pod Security)'],['App grava onde não deveria','readOnly: true no volumeMount'],['Arquivos do volume com dono errado','fsGroup no securityContext'],['Senha gravada no disco do node','Secret como volume (tmpfs)']]},m:['db','sem hostPath','fsGroup · readOnly','+protegido']});
+C.splice(-1,0,'O banco grava no PVC com fsGroup e sem root; o Secret da web fica em memória; o hostPath aparece recusado.');
+L.goals.push(['Proteger volumes: fsGroup, readOnly, Secrets em tmpfs e sem hostPath',12]);})();

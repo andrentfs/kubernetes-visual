@@ -61,7 +61,7 @@ Os passos estão no formato `lição-passo`, por exemplo `cluster-5` para o pass
 | | Etcd | ✅ | cluster-4, kubeadm-9..10, isolamento-3..4, sistema-3 | — |
 | | Container Networking | ✅ | network-2, netpol, cilium, istio | — |
 | | Client Security | ✅ | kubeadm-6, hardening-12 | — |
-| | Storage | ◐ | storage-3 (hostPath), isolamento-3 (Secrets cifrados), ameacas-7 (hostPath com escrita) | Um passo que reúna os riscos de volumes (permissões, fsGroup, hostPath) |
+| | Storage | ✅ | storage-3, storage-12 (volumes com segurança), isolamento-3 | — |
 | Kubernetes Security Fundamentals (22%) | Pod Security Standards | ✅ | config-10, isolamento-6 | — |
 | | Pod Security Admissions | ✅ | config-10..11 | — |
 | | Authentication | ✅ | rbac-3..4, hardening-5, kubeadm-12 | — |
@@ -93,8 +93,12 @@ Os passos estão no formato `lição-passo`, por exemplo `cluster-5` para o pass
 | Prova | ✅ | ◐ | ✗ |
 |---|---|---|---|
 | KCNA (13 subtemas) | 13 | 0 | 0 |
-| KCSA (42 subtemas) | 41 | 1 | 0 |
+| KCSA (42 subtemas) | 42 | 0 | 0 |
 
 Atualizado em 04/12/2026, depois das lições *Ecossistema e comunidade cloud native* (módulo 05) e *Modelo de ameaças* (módulo 06) e dos passos acrescentados em observ, hardening, config e supply. Fontes em [`kcna-kcsa-references.md`](kcna-kcsa-references.md).
 
-Na primeira versão do mapa (mesma data) eram KCNA 10/1/2 e KCSA 26/14/2. Falta só **Storage** (KCSA, Cluster Component Security) ganhar um passo próprio.
+Na primeira versão do mapa (mesma data) eram KCNA 10/1/2 e KCSA 26/14/2. Em 05/12/2026, Storage (KCSA, Cluster Component Security) ganhou o passo *Volumes com segurança* (storage-12), e o mapa fechou sem lacunas.
+
+## Banco dos simulados
+
+Com o mapa completo, cada prova ganhou um banco de **200 questões** (`data/quiz/kcna.js` e `data/quiz/kcsa.js`), distribuídas pelos pesos oficiais. Toda questão aponta para o passo da lição que ensina o tema (`les`/`step`), e um teste confere que o passo existe.

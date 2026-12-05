@@ -14,7 +14,8 @@ A free, visual and interactive Kubernetes course in **English and Brazilian Port
 - **Extras** (not on the exams): Istio (service mesh, mTLS, ambient, Gateway API), Cilium (eBPF, WireGuard, ztunnel, Gateway API) and GitOps (Flux, Argo CD, app of apps). Sources: [`docs/extras-references.md`](docs/extras-references.md).
 - **Animated diagrams:** controllers creating pods, packets flowing through Services, nodes failing, probes, rollouts…
 - **Simulated terminal** in 10 lessons: `kubectl get/describe/logs/exec/scale/rollout…`, outputs derived from the diagram of each step. It's a deterministic simulation, not a real cluster.
-- **KCNA and KCSA mock exams:** 30 original questions each, weighted by the official curriculum, with timer, review and docs links.
+- **KCNA and KCSA mock exams:** a bank of 200 original questions per exam, weighted by the official curriculum. Each attempt draws 60 by weight in 90 minutes, like the real exam, with review, docs links and “review step X” back to the lesson. Wrong answers join the spaced Review.
+- **Questions inside the lessons:** predict before the diagram moves, point at the right block, and “check what stuck”, all feeding a spaced Review (ADR-008).
 - **Node failure simulator:** take nodes down, go back in time, change the timings ([ADR-004](docs/adr/ADR-004-simulation-engine.md)).
 - **CKA, CKAD and CKS pages:** official domains and weights ([`cncf/curriculum`](https://github.com/cncf/curriculum) v1.37), competency → lesson mapping, checklist and exam tips.
 

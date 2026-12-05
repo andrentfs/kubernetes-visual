@@ -326,6 +326,7 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
 .qzbars i{grid-column:1/-1;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--g) var(--p),var(--line) var(--p))}.qzbars i.ok{--g:#5fae57}.qzbars i.bad{--g:#e58a7f}
 .qzrev{display:grid;gap:12px;padding-left:1.2em}.qzrev li{padding:12px 14px;border:1.5px solid var(--line2);border-radius:12px;background:var(--card)}
 .qzrev li.ok{border-left:5px solid #5fae57}.qzrev li.bad{border-left:5px solid #e58a7f}.qzrev h3{font-size:15px;margin:4px 0 8px}.qzexp{opacity:.9}
+.qzlinks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px}.qzsee{font-weight:600}
 .qz .card{padding:18px 20px}.qzq{padding:20px 22px}
 /* Celular: com a aba Simulados são 5 abas; ícone em cima e nome embaixo para caberem na largura */
 @media(max-width:560px){.tabs{gap:4px}.tabs button{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;height:auto;padding:5px 2px;font-size:10.5px;line-height:1.15}.tabs span{display:block!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}}

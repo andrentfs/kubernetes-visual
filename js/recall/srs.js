@@ -37,7 +37,8 @@
     const get = id => data[id] ? { ...data[id] } : null;
     const boxes = known => { const b = [0, 0, 0, 0, 0, 0]; Object.keys(data).forEach(id => { if (!known || known.has(id)) b[data[id].box]++; }); return b; };
     const reset = () => { data = {}; save(); };
-    return { answer, due, next, get, boxes, reset, reload: load };
+    const ids = () => Object.keys(data);
+    return { answer, due, next, get, boxes, ids, reset, reload: load };
   }
 
   // Embaralha mantendo lições diferentes lado a lado (intercalar, como na prova).
