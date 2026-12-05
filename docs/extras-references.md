@@ -25,6 +25,20 @@ Versões documentadas na data da consulta: **Istio 1.32.1** e **Cilium 1.20.5**.
 | A antiga "Mutual Authentication" do Cilium foi descontinuada (deprecated) na 1.20; o caminho de mTLS é o ztunnel | https://infoq.com/news/2026/10/cilium-120-kubernetes-networking (notas da 1.20) e https://docs.cilium.io/en/latest/network/servicemesh/mutual-authentication/mutual-authentication |
 | Gateway API: `gatewayClassName: cilium`; precisa de `kubeProxyReplacement=true` e `gatewayAPI.enabled=true`; o tráfego passa por um Envoy por node | https://docs.cilium.io/en/stable/network/servicemesh/gateway-api/gateway-api/ |
 
+## ADR-009: gRPC, JWT e criptografia no Cilium (05/12/2026)
+
+| Fato usado na lição | Fonte oficial |
+|---|---|
+| O gRPC usa HTTP/2, que mantém uma conexão TCP longa e multiplexa as requisições; o balanceamento por conexão do Service não espalha a carga | https://kubernetes.io/blog/2018/11/07/grpc-load-balancing-on-kubernetes-without-tears/ |
+| No ambient, o ztunnel trabalha só em camada 4; balanceamento HTTP por requisição e políticas L7 precisam de waypoint | https://istio.io/latest/docs/ambient/usage/waypoint/ |
+| O Istio detecta HTTP/2 automaticamente; dá para declarar por nome de porta (`grpc`, `grpc-…`) ou `appProtocol`, que tem prioridade | https://istio.io/latest/docs/ops/configuration/traffic-management/protocol-selection/ |
+| `RequestAuthentication`: pedido sem token é aceito sem identidade; token inválido é recusado (401); `issuer` e `jwksUri` | https://istio.io/latest/docs/reference/config/security/request_authentication/ e https://istio.io/latest/docs/tasks/security/authentication/jwt-route/ |
+| Com `AuthorizationPolicy` exigindo `requestPrincipals`, pedido sem token recebe 403; válido recebe 200; o principal é `iss/sub` | https://istio.io/latest/docs/tasks/security/authorization/authz-jwt/ |
+| No ambient, `RequestAuthentication` (Beta) precisa de waypoint, e política no waypoint só vale para o tráfego que passa por ele | https://istio.io/latest/docs/ambient/usage/l7-features/ |
+| Cilium: modos IPsec, WireGuard e ztunnel (Beta); modo strict de entrada só com WireGuard; primeiros pacotes para endpoint novo podem sair sem cifra | https://docs.cilium.io/en/stable/security/network/encryption/ |
+| IPsec: chave no Secret `cilium-ipsec-keys`, rotação manual com ID maior, chaves antiga e nova convivem por alguns minutos | https://docs.cilium.io/en/stable/security/network/encryption-ipsec/ |
+| WireGuard: cada node gera o par e publica a chave pública no `CiliumNode`; a chave muda quando o node gera outra | https://docs.cilium.io/en/stable/security/network/encryption-wireguard/ |
+
 ## GitOps, Flux e Argo CD
 
 Consultado em **03/12/2026**. Versões na data: **Flux v2.10** (documentação) e **Argo CD 3.x** (documentação "stable").

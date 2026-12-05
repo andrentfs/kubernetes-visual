@@ -46,11 +46,11 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p class="bc"><a href="../../?lang=pt">Kubernetes Visual</a> / Extras · <a href="../../en/lesson/istio/" hreflang="en">English version</a></p>
 <h1>Istio: service mesh, mTLS e autorização</h1>
 <p class="lede">Identidade e criptografia entre pods sem mudar o código, autorização por identidade, observabilidade e entrada pelo gateway, nos modos sidecar e ambient.</p>
-<p class="chips"><span>20 min</span><span>Avançado</span><span>15 passos</span></p>
+<p class="chips"><span>20 min</span><span>Avançado</span><span>16 passos</span></p>
 <a class="cta" href="../../?lang=pt#istio-1">▶ Abrir a lição interativa</a>
 <p><small>Esta é a versão em texto. A lição interativa tem o diagrama animado de cada passo.</small></p>
 <h2>Você vai aprender</h2>
-<ul><li>Ver por que o tráfego interno é um risco</li><li>Entender o papel do istiod</li><li>Ver o sidecar por dentro do pod</li><li>Entender a identidade SPIFFE</li><li>Diferenciar PERMISSIVE e STRICT</li><li>Saber por que mTLS não é autorização</li><li>Escrever uma AuthorizationPolicy</li><li>Entender métricas e tracing</li><li>Entender o modo ambient</li><li>Saber o que o ztunnel e o waypoint aplicam</li><li>Entrar pelo Gateway da Gateway API</li><li>Escolher entre sidecar e ambient</li></ul>
+<ul><li>Ver por que o tráfego interno é um risco</li><li>Entender o papel do istiod</li><li>Ver o sidecar por dentro do pod</li><li>Entender a identidade SPIFFE</li><li>Diferenciar PERMISSIVE e STRICT</li><li>Saber por que mTLS não é autorização</li><li>Escrever uma AuthorizationPolicy</li><li>Entender métricas e tracing</li><li>Entender o modo ambient</li><li>Entender por que o gRPC precisa de balanceamento por requisição</li><li>Saber o que o ztunnel e o waypoint aplicam</li><li>Entrar pelo Gateway e exigir JWT</li><li>Escolher entre sidecar e ambient</li></ul>
 <h2>Passo a passo</h2>
 <section class="st"><h3><span>Passo 1 · Contexto</span>Dentro do cluster, tudo viaja aberto</h3>
 <p>A loja tem o site (web) e a API, em nodes diferentes. O site chama a API pela rede do cluster.</p>
@@ -101,20 +101,27 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p>Para recursos de camada 7, como rotas por caminho, retries e autorização por método HTTP, você cria um waypoint: um proxy Envoy por namespace. O comando istioctl waypoint apply -n default --enroll-namespace cria o waypoint e marca o namespace com istio.io/use-waypoint=waypoint.</p>
 <p class="nt key"><b>Ideia-chave:</b> Ambient = ztunnel sempre (camada 4) + waypoint só onde precisa de camada 7.</p>
 <pre><code>istioctl waypoint apply -n default --enroll-namespace</code></pre></section>
-<section class="st"><h3><span>Passo 12 · Trade-off</span>Ambient: onde cada regra é aplicada</h3>
+<section class="st"><h3><span>Passo 12 · Problema</span>gRPC: balancear por requisição, não por conexão</h3>
+<p>O gRPC usa HTTP/2, que abre uma única conexão TCP longa e manda todas as requisições por ela. O Service do Kubernetes (kube-proxy) escolhe o pod uma vez, quando a conexão abre. Resultado: um cliente gRPC manda quase tudo para a mesma réplica, que fica a 95% de CPU enquanto as outras ficam ociosas.</p>
+<p>Um proxy de camada 7 entende o HTTP/2 e escolhe o destino a cada requisição, espalhando a carga. No modo sidecar, o Envoy do pod faz isso. No ambient, o ztunnel trabalha só em camada 4: o balanceamento por requisição precisa de um waypoint.</p>
+<p class="nt key"><b>Ideia-chave:</b> O Istio detecta HTTP/2 sozinho, mas é melhor declarar: porta com nome grpc (ou grpc-…) ou appProtocol: grpc no Service.</p>
+<p class="nt warn"><b>Atenção:</b> Ambient sem waypoint continua balanceando por conexão: o gRPC fica desbalanceado do mesmo jeito.</p>
+<pre><code>kubectl get pods -l app=api -o wide</code></pre></section>
+<section class="st"><h3><span>Passo 13 · Trade-off</span>Ambient: onde cada regra é aplicada</h3>
 <p>Uma AuthorizationPolicy com selector é aplicada pelo ztunnel, que só entende atributos de camada 4: principals, namespaces, ipBlocks e portas. Regras de camada 7 precisam ser ligadas ao waypoint, com targetRefs.</p>
 <p>A pegadinha: se uma política ALLOW com selector tiver um atributo de camada 7 (como methods), o ztunnel nega a conexão. E uma política DENY só com atributos de camada 7, ligada ao ztunnel, não bloqueia nada.</p>
 <p class="nt warn"><b>Atenção:</b> Um DENY de camada 7 no lugar errado deixa tudo passar. Confira sempre quem vai aplicar cada política: o ztunnel ou o waypoint.</p></section>
-<section class="st"><h3><span>Passo 13 · Solução</span>Entrando pelo gateway</h3>
-<p>O tráfego de fora entra por um Gateway da Gateway API, com gatewayClassName: istio. O Istio cria sozinho um Deployment e um Service para esse gateway (com o Gateway chamado gateway, eles se chamam gateway-istio).</p>
-<p>Um HTTPRoute liga o Gateway ao seu Service: hostname, caminho e backendRefs. Do gateway para dentro da malha, a conversa já vai em mTLS.</p>
-<p class="nt good"><b>Bom saber:</b> É a mesma Gateway API recomendada no lugar do Ingress: aprender uma vez serve para vários projetos.</p>
-<pre><code>kubectl apply -f gateway.yaml -f httproute.yaml</code></pre></section>
-<section class="st"><h3><span>Passo 14 · Trade-off</span>Trade-off: sidecar ou ambient?</h3>
+<section class="st"><h3><span>Passo 14 · Solução</span>Entrando pelo gateway, com JWT</h3>
+<p>O tráfego de fora entra por um Gateway da Gateway API, com gatewayClassName: istio. O Istio cria sozinho um Deployment e um Service para esse gateway, e um HTTPRoute liga o Gateway ao seu Service. Do gateway para dentro da malha, a conversa vai em mTLS.</p>
+<p>O mTLS prova qual serviço está falando; o JWT prova qual usuário fez o pedido. A RequestAuthentication diz quem emite o token (issuer) e onde estão as chaves (jwksUri): token inválido recebe 401. Mas pedido sem token passa, sem identidade. Para exigir o token, uma AuthorizationPolicy com requestPrincipals: [&quot;*&quot;] recusa quem chega sem ele com 403.</p>
+<p class="nt warn"><b>Atenção:</b> RequestAuthentication sozinha não exige token. É a pegadinha mais comum do JWT no Istio.</p>
+<table><thead><tr><th>Pedido</th><th>Só autenticação</th><th>+ autorização</th></tr></thead><tbody><tr><td>Token válido</td><td>200</td><td>200</td></tr><tr><td>Token inválido</td><td>401</td><td>401</td></tr><tr><td>Sem token</td><td>Passa, sem identidade</td><td>403</td></tr></tbody></table>
+<pre><code>kubectl apply -f gateway.yaml -f httproute.yaml -f request-authentication.yaml -f require-jwt.yaml</code></pre></section>
+<section class="st"><h3><span>Passo 15 · Trade-off</span>Trade-off: sidecar ou ambient?</h3>
 <p>Os dois modos dão mTLS, identidade e autorização. Muda onde o proxy roda e quantos proxies existem.</p>
 <p class="nt key"><b>Ideia-chave:</b> Os dois modos podem conviver na mesma malha, e o Istio documenta como migrar de sidecar para ambient aos poucos.</p>
 <table><thead><tr><th>Modo</th><th>Como funciona</th></tr></thead><tbody><tr><td>Sidecar</td><td>Um Envoy dentro de cada pod. Para entrar na malha: label e recriar os pods. Camada 7 em todo proxy.</td></tr><tr><td>Ambient</td><td>Um ztunnel por node (camada 4) + waypoint opcional (camada 7). Para entrar: label, sem reiniciar.</td></tr></tbody></table></section>
-<section class="st"><h3><span>Passo 15 · Resumo</span>Resumo</h3>
+<section class="st"><h3><span>Passo 16 · Resumo</span>Resumo</h3>
 <p>O istiod configura os proxies e emite certificados SPIFFE ligados à ServiceAccount. Os proxies (sidecars ou ztunnels) criptografam com mTLS; STRICT recusa texto puro.</p>
 <p>mTLS diz quem é; AuthorizationPolicy decide quem pode. No ambient, o ztunnel aplica regras de camada 4 e o waypoint, as de camada 7. Métricas vêm de graça; tracing precisa que o app repasse os headers.</p>
 </section>

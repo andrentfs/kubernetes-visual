@@ -1,6 +1,6 @@
 # ADR-009: Sugestões da comunidade: gRPC, JWT e entrega progressiva
 
-- **Status:** proposto, plano detalhado em 04/12/2026 (pesquisa inicial feita; nada implementado). Aguarda o OK do André para começar.
+- **Status:** aceito e em andamento (05/12/2026): A, B e C prontos; D e E a fazer.
 - **Data:** 04/12/2026
 - **Decide:** André Luiz
 - **Origem:** comentário de Joaquin Menchaca (Senior DevOps Lead) no post do LinkedIn sobre as lições Extras, em 04/12/2026
@@ -149,8 +149,8 @@ Ideia de roteiro (cerca de 12 passos): o pipeline DevSecOps do commit ao pod, co
 
 ## Plano (quando for retomado)
 
-1. [ ] Pesquisa e conferência das fontes de A–D, registradas em `docs/extras-references.md` (pesquisa inicial feita em 04/12/2026, nesta ADR).
-2. [ ] A e B (passos no Istio) + C (Cilium), com perguntas do ADR-008, testes e capturas. **Mostrar ao André.**
+1. [~] Pesquisa e conferência das fontes de A–D, registradas em `docs/extras-references.md`: A, B e C feitos em 05/12/2026; D e E ficam para quando a lição for escrita.
+2. [x] A e B (passos no Istio) + C (Cilium), com perguntas do ADR-008, testes e capturas (05/12/2026). **Mostrado ao André antes de publicar.**
 3. [ ] D (lição “Entrega progressiva”), com perguntas, testes e capturas. **Mostrar ao André.**
 4. [ ] CHANGELOG e publicação, só com autorização.
 5. [ ] Resposta ao Joaquin no LinkedIn contando o que entrou (rascunho para o André aprovar).

@@ -8,3 +8,5 @@ window.TXT.en={lbl:{compromised:"compromised",maps:"eBPF maps",verified:"verifie
 /* Ecossistema e Modelo de ameaças (KCNA/KCSA) */
 Object.assign(window.TXT.pt.lbl,{experimental:"experimental",growing:"crescendo",production:"produção",inactive:"parado",newest:"mais nova",oneDeploy:"um deploy só",imageSpec:"padrão de imagem",escalations:"impasses",you:"você"});
 Object.assign(window.TXT.en.lbl,{experimental:"experimental",growing:"growing",production:"production",inactive:"inactive",newest:"newest",oneDeploy:"one deploy",imageSpec:"image spec",escalations:"deadlocks",you:"you"});
+Object.assign(window.TXT.pt.lbl,{idle:"ocioso",noToken:"sem token"});
+Object.assign(window.TXT.en.lbl,{idle:"idle",noToken:"no token"});

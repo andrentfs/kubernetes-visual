@@ -86,10 +86,11 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p>Para depurar uma política, hubble observe --verdict DROPPED mostra cada fluxo descartado e o motivo, como “Policy denied”.</p>
 <p class="nt good"><b>Bom saber:</b> Antes de culpar a aplicação, olhe o Hubble: ele mostra se o fluxo foi encaminhado (FORWARDED) ou descartado (DROPPED), e por quê.</p>
 <pre><code>hubble observe --verdict DROPPED</code></pre></section>
-<section class="st"><h3><span>Passo 9 · Solução</span>Criptografia entre nodes com WireGuard</h3>
-<p>Com encryption.type=wireguard, o tráfego de pod para pod que vai de um node a outro sai criptografado. Cada node tem o seu par de chaves.</p>
-<p>No mesmo node o pacote não sai da máquina e não é criptografado. E a chave é do node, não do workload: o WireGuard protege o caminho, mas não prova qual app está falando.</p>
+<section class="st"><h3><span>Passo 9 · Solução</span>Criptografia entre nodes: WireGuard ou IPsec</h3>
+<p>O Cilium cifra o tráfego de pod para pod que vai de um node a outro, sem mudar os apps. Há dois modos principais, escolhidos em encryption.type: wireguard ou ipsec (e o ztunnel, em beta).</p>
+<p>No mesmo node o pacote não sai da máquina e não é cifrado. E a chave é do node, não do workload: a criptografia protege o caminho, mas não prova qual app está falando. Pacotes para um endpoint recém-descoberto podem sair sem cifra até o Cilium saber onde ele está.</p>
 <p class="nt key"><b>Ideia-chave:</b> WireGuard: um cadeado no caminho entre nodes. mTLS: cada app prova quem é.</p>
+<table><thead><tr><th></th><th>WireGuard</th><th>IPsec</th></tr></thead><tbody><tr><td>Chaves</td><td>Cada node gera o par e publica a pública no CiliumNode</td><td>Num Secret (cilium-ipsec-keys)</td></tr><tr><td>Troca da chave</td><td>Quando o node gera outra (ex.: ao ser recriado)</td><td>Manual: chave nova com ID maior</td></tr><tr><td>Modo strict de entrada</td><td>Sim</td><td>Não</td></tr></tbody></table>
 <pre><code>cilium install --set encryption.enabled=true --set encryption.type=wireguard</code></pre></section>
 <section class="st"><h3><span>Passo 10 · Conceito</span>mTLS com ztunnel (beta)</h3>
 <p>Para identidade por workload, o Cilium 1.19 trouxe uma integração com o ztunnel, o mesmo proxy de camada 4 do modo ambient do Istio. Você inscreve um namespace com o label io.cilium/mtls-enabled=true.</p>
