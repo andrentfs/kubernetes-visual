@@ -100,6 +100,20 @@ Cerca de 12 passos, no formato das outras lições (diagrama, texto PT/EN, pergu
 
 **Ainda a conferir na hora de escrever:** a situação atual do Spinnaker e do Kayenta (só contexto histórico), a licença do Kargo e as versões de cada projeto.
 
+### E. Lição nova nos Extras: “DevSecOps além da prova” (pedido do André em 05/12/2026)
+
+O conteúdo das provas já está coberto (`docs/exam-coverage.md`: KCNA 13/13, KCSA 42/42). Esta lição é um **plus de segurança**, só com ferramentas gratuitas e open source, marcada “fora da CKA, CKAD e CKS” como as outras Extras. O Trivy continua como scanner principal nas lições do curso.
+
+Primeira lista (pesquisa inicial em 05/12/2026; conferir de novo, com versão e data, antes de escrever):
+
+| Ferramenta | O que mostra | Situação conferida |
+| --- | --- | --- |
+| Kubescape | Postura de segurança do cluster: configurações erradas, conformidade (vários frameworks), vulnerabilidades e ameaças em execução | CNCF Incubating desde 13/01/2025 |
+| Syft + Grype (+ Grant) | O Syft gera o SBOM; o Grype procura vulnerabilidades nele; o Grant confere licenças. Alternativa ao Trivy | Open source da Anchore (Apache 2.0) |
+| Harbor | Registry privado com scanner embutido (Trivy por padrão), políticas, RBAC e SBOM | CNCF Graduated desde 15/06/2020 |
+
+Ideia de roteiro (cerca de 10 passos): o pipeline DevSecOps do commit ao pod → Syft gera o SBOM → Grype e Trivy escaneiam (mesma imagem, dois scanners) → Harbor barra imagem vulnerável no push → Kubescape mede a postura do cluster → comparação com o kube-bench → trade-off (ruído de alertas, falso positivo) → resumo. Diagrama no cenário da loja.
+
 ## Opções consideradas
 
 | Opção | Prós | Contras |
@@ -123,6 +137,7 @@ Cerca de 12 passos, no formato das outras lições (diagrama, texto PT/EN, pergu
 | 3. Cilium | Passo “WireGuard” vira **Criptografia**, com tabela IPsec × WireGuard e a limitação dos primeiros pacotes | 13 passos (igual) | +1 de “Confira” |
 | 4. Lição **Entrega progressiva** (`entrega`) | Os 12 passos da seção D, no módulo 07, depois de GitOps | 12 passos | 2 previsões, 2 “aponte”, 5 “Confira”, selo KCNA |
 | 5. Revisão | Testes (unitários, i18n, E2E, sobreposição), capturas e as fontes. **Mostrar ao André antes de publicar** | — | — |
+| 5b. Lição **DevSecOps além da prova** (item E) | Kubescape, Syft + Grype, Harbor, no módulo 07 | ~10 passos | 2 previsões, 1–2 “aponte”, 5 “Confira”, sem selo de prova |
 | 6. Publicação | CHANGELOG, mapa de cobertura, push com OK | — | — |
 | 7. LinkedIn | Rascunho de resposta ao Joaquin, para o André aprovar | — | — |
 
