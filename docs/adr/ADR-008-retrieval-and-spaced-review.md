@@ -173,13 +173,56 @@ Todas as transições listam as propriedades exatas, nunca `transition: all`. O 
    - nada disso quebra o teste de sobreposição dos diagramas.
 4. **Visual:** capturas das perguntas abertas no desktop e no celular, em PT e EN.
 
+## Fase 2: os demais capítulos (planejada em 04/12/2026, depois do piloto)
+
+Feedback do André sobre o piloto: gostou, mas **quer um pouco mais de perguntas**. As previsões continuam limitadas pela regra (elas interrompem a lição, e a pesquisa liga o ganho à surpresa, não à quantidade). O que cresce são as perguntas que **não interrompem**:
+
+| Tipo | Piloto | Fase 2 (por lição) |
+| --- | --- | --- |
+| Adivinhe antes de ver | 2 | Pela regra: ~1 a cada 4–5 passos (2 nas lições de 10–13 passos, 3 nas de 14–15; nenhuma na lição curta “Tudo junto”) |
+| Aponte no desenho | 1 | 1; **2 nas lições de 12+ passos** |
+| Confira se ficou | 3 | **5** (o piloto também ganha +2 por lição) |
+| **Revisão do módulo** (novo) | — | No fim do módulo, **6 perguntas novas que juntam lições** (ex.: “o pod não sobe: é o scheduler, o kubelet ou a imagem?”), mais 4 sorteadas do banco do módulo. Lições misturadas, como na prova |
+
+**Estimativa:**
+- **Previsões:** cerca de 54.
+- **“Aponte”:** cerca de 37.
+- **“Confira se ficou”:** cerca de 141, incluindo +6 no piloto.
+- **Revisões de módulo:** cerca de 42 perguntas novas.
+
+São **~275 perguntas novas**, nos 2 idiomas, somando-se às 17 do piloto (~290 no total). O banco KCNA/KCSA (passos 6 e 7 do plano) vem à parte.
+
+**Selos de prova por módulo:** toda pergunta tem selo quando o tema está no currículo oficial na data da consulta.
+- **Módulos 01–04:** KCNA.
+- **Módulos 05–06:** KCSA.
+- **Extras:** só onde o currículo cobrir; no resto, “fora da prova”.
+
+Os currículos serão reconferidos antes de cada módulo.
+
+**Ordem e paradas:** um módulo por vez. Em cada um: perguntas → testes de conteúdo e E2E → capturas → **mostrar ao André** → próximo.
+
+| Módulo | Lições (passos) | Previsões / aponte / fim |
+| --- | --- | --- |
+| 01 Fundamentos (piloto) | intro 11 · cluster 11 · images 9 | já feito; +2 “fim” por lição + revisão do módulo |
+| 02 Rodando apps | pods 12 · workloads 12 · config 11 · storage 12 · service 11 · network 11 · netpol 10 | 14 / 10 / 35 |
+| 03 Operação | escala 11 · sched 12 · rollout 14 · probes 11 · nodefail 12 · helm 10 · observ 10 | 15 / 10 / 35 |
+| 04 Administração | kubeadm 13 · trouble 11 · extend 10 | 6 / 4 / 15 |
+| 05 Segurança e visão geral | rbac 12 · tudo 3 | 2 / 2 / 10 |
+| 06 Segurança avançada (CKS) | hardening 11 · sistema 10 · isolamento 11 · supply 10 · runtime 10 | 10 / 5 / 25 |
+| 07 Extras | istio 15 · cilium 13 · gitops 13 | 7 / 6 / 15 |
+
+**Novos testes:**
+- cada lição tem o mínimo da tabela;
+- cada módulo tem a sua revisão;
+- nenhuma lição passa do limite de previsões.
+
 ## Plano de implementação
 
 1. [x] Motor da revisão (`js/recall/srs.js`) e testes unitários.
 2. [x] Componente de pergunta (opções e “aponte”) sobre o diagrama, com as animações da tabela.
 3. [x] **Piloto: módulo 01** (Por que Kubernetes?, Anatomia de um cluster, Imagens de container): previsões, “aponte” e “Confira se ficou”, em PT e EN. **Parar e mostrar para o André.**
 4. [x] Página Revisão, contador no menu e aviso na página inicial.
-5. [ ] Depois do ok no piloto: as outras lições, um módulo por vez, cada um com testes e revisão.
+5. [ ] Fase 2 (acima): +2 “fim” no piloto, revisão de módulo e as outras lições, um módulo por vez, cada um com testes e revisão do André.
 6. [ ] Reconferir os currículos KCNA/KCSA (com data) e fazer o mapa de lacunas currículo × lições; preencher as lacunas com conteúdo e fonte.
 7. [ ] Banco de questões em lotes por domínio até 200+ por prova, com selo, “rever no passo X” e ligação com a Revisão. Cada lote passa pelos testes e pela sua revisão.
 8. [ ] CHANGELOG, README e publicação, só com autorização.
