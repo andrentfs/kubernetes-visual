@@ -60,4 +60,5 @@ jobs:
             --no-progress --exclude-loopback --max-retries 3
             --exclude 'linkedin\.com'
             --exclude 'media\.defense\.gov'
+            --exclude 'csrc\.nist\.gov'
             './**/*.md'
