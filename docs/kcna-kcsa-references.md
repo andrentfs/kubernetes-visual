@@ -24,7 +24,7 @@ Tudo foi conferido em **04/12/2026**. Antes de mudar um número ou um status, co
 
 | Fato usado no site | Fonte |
 |---|---|
-| Os 4Cs (Cloud, Clusters, Containers, Code): segurança em camadas, defesa em profundidade, e cada camada depende da de fora | [Overview of Cloud Native Security (docs v1.28)](https://v1-28.docs.kubernetes.io/docs/concepts/security/overview/) |
+| Os 4Cs (Cloud, Clusters, Containers, Code): segurança em camadas, defesa em profundidade, e cada camada depende da de fora | [Visão Geral da Segurança Cloud Native (kubernetes.io, versão em português, que ainda traz os 4Cs)](https://kubernetes.io/pt/docs/concepts/security/overview/) |
 | A documentação atual organiza o tema pelas fases do ciclo de vida: Develop, Distribute, Deploy e Runtime | [Cloud Native Security and Kubernetes](https://kubernetes.io/docs/concepts/security/cloud-native-security/) |
 | Fronteiras de confiança e fluxo de dados como base do modelo de ameaças (auditoria de segurança de 2019, patrocinada pela CNCF) | [Trail of Bits, KubeCon NA 2019](https://raw.githack.com/mm-k8s-ug/kubecon-slides/master/slides/2019-kubecon-na/Piloting%20Around%20the%20Rocks%20Avoiding%20Threats%20in%20Kubernetes%20-%20Robert%20Tonic%20&%20Stefan%20Edwards,%20Trail%20of%20Bits%20-%20KubeCon%202019%20Presentation.pdf) |
 | Técnicas de Persistence, Privilege Escalation, Lateral Movement, Credential Access e Impact | [Microsoft Threat Matrix for Kubernetes](https://microsoft.github.io/Threat-Matrix-for-Kubernetes/) |
