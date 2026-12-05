@@ -588,8 +588,8 @@ section.stage{container-type:inline-size}
 /* Revisão no fim da lição e do módulo (05/12/2026): card no centro do diagrama, com o fundo esmaecido */
 .dia.rvon::before{content:'';position:absolute;inset:0;z-index:5;background:color-mix(in srgb,var(--paper) 62%,transparent);backdrop-filter:blur(1.5px)}
 .rq.rvw{width:min(700px,calc(100% - 28px));max-height:calc(100% - 28px);overflow-y:auto;padding:16px 18px 12px}
-.rq.rvw[data-pos=center]{top:50%;bottom:auto;transform-origin:50% 50%;transform:translate(-50%,-50%) scale(.96)}
-.rq.rvw[data-pos=center].in{transform:translate(-50%,-50%) scale(1)}
+.rq[data-pos=center]{top:50%;bottom:auto;transform-origin:50% 50%;transform:translate(-50%,-50%) scale(.96)}
+.rq[data-pos=center].in{transform:translate(-50%,-50%) scale(1)}
 .rq.rvw .rqq{font-size:15px}.rq.rvw .rqb{font-size:13px;padding:8px 10px}
 .rvc{margin-left:auto;font:700 11px "JetBrains Mono",monospace;color:var(--muted)}
 .rvbar{height:5px;border-radius:99px;background:var(--line);margin:2px 0 12px;overflow:hidden}.rvbar i{display:block;height:100%;background:var(--green3);border-radius:99px;transition:width 300ms var(--ease-out)}
@@ -599,7 +599,8 @@ section.stage{container-type:inline-size}
 .rvper li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 10px;border:1.5px solid var(--line2);border-radius:9px;background:var(--paper2);font-size:13px}
 .rvper li.ok b{color:var(--green4,#2f6a2a)}.rvper li.bad b{color:var(--redink)}.rvper a{font-size:12px;font-weight:700;color:inherit}
 .rvstart .rvbtns{display:flex;flex-direction:column;gap:8px}.rvstart .pop{justify-content:space-between}
-@media (prefers-reduced-motion:reduce){.rq.rvw[data-pos=center]{transform:translate(-50%,-50%)}}
-@media (max-width:700px){.rq.rvw,.rq.rvw[data-pos=center],.rq.rvw[data-pos=center].in{position:relative;top:auto;left:auto;transform:none;width:auto;max-height:none;margin:10px 8px 8px}.dia.rvon::before{display:none}}
+@media (prefers-reduced-motion:reduce){.rq[data-pos=center]{transform:translate(-50%,-50%)}}
+@media (max-width:700px){.rq.rvw,.rq.rvw[data-pos=center],.rq[data-pos=center].in{position:relative;top:auto;left:auto;transform:none;width:auto;max-height:none;margin:10px 8px 8px}.dia.rvon::before{display:none}}
 .rq.rvw .rqgo{gap:12px;padding-inline:14px}
 .rqb span{overflow-wrap:anywhere}
+.rq[data-pos=center]:not(.rvw){width:min(700px,calc(100% - 28px));max-height:calc(100% - 28px);overflow-y:auto;padding:16px 18px 12px}.rq[data-pos=center] .rqq{font-size:15px}

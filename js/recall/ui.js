@@ -70,7 +70,8 @@
       <p class="rqq">${E(tx(q.q))}</p>${q.kind === 'point' ? `<p class="rqh">${t().pickHint}</p>` : opts(q, shuffled(q.opts.length))}${feedback}
       <div class="rqa"><button type="button" class="rqskip">${t().skip}</button><button type="button" class="pop go rqgo" hidden><span>${q.kind === 'predict' ? t().see : t().cont}</span><b>${q.kind === 'predict' ? '▶' : '→'}</b></button></div>`;
     dia.appendChild(el);
-    place(el, q);
+    // Previsão: no centro, com o fundo esmaecido (como a revisão). “Aponte”: em cima ou embaixo, sem cobrir o alvo.
+    if (q.kind === 'predict') { el.dataset.pos = 'center'; dia.classList.add('rvon'); } else place(el, q);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
     open = { q, el, done: false, onDone };
     el.querySelector('.rqskip').onclick = () => finish(true);
@@ -124,7 +125,7 @@
     if (ok) flash(g, 'hit-ok'); else { flash(g, 'hit-bad'); flash(right, 'hit-show'); }
     result(ok);
   }
-  function close() { closeRv(); if (!open) return; disarm(); const el = open.el; open = null; el.remove(); const d = document.getElementById('dia'); if (d) d.classList.remove('asking'); }
+  function close() { closeRv(); if (!open) return; disarm(); const el = open.el; open = null; el.remove(); const d = document.getElementById('dia'); if (d) d.classList.remove('asking', 'rvon'); }
   function finish(skipped) {
     if (!open) return; const o = open;
     if (skipped) asked.add(o.q.id);
