@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Progressive delivery: canary, blue/green and promotion — Kubernetes Visual</title>
+<meta name="description" content="Instead of swapping everything at once, the new version gets a little traffic, metrics decide whether it moves forward, and the same tested image climbs from environment to environment. Lesson from the visual, interactive Kubernetes course.">
+<meta name="author" content="André Luiz">
+<link rel="canonical" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/entrega/">
+<link rel="icon" href="https://andrentfs.github.io/kubernetes-visual/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/entrega/">
+<link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/entrega/">
+<link rel="alternate" hreflang="x-default" href="https://andrentfs.github.io/kubernetes-visual/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kubernetes Visual">
+<meta property="og:title" content="Progressive delivery: canary, blue/green and promotion">
+<meta property="og:description" content="Instead of swapping everything at once, the new version gets a little traffic, metrics decide whether it moves forward, and the same tested image climbs from environment to environment.">
+<meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/en/lesson/entrega/">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Progressive delivery: canary, blue/green and promotion">
+<meta name="twitter:description" content="Instead of swapping everything at once, the new version gets a little traffic, metrics decide whether it moves forward, and the same tested image climbs from environment to environment.">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Progressive delivery: canary, blue/green and promotion","description":"Instead of swapping everything at once, the new version gets a little traffic, metrics decide whether it moves forward, and the same tested image climbs from environment to environment.","url":"https://andrentfs.github.io/kubernetes-visual/en/lesson/entrega/","inLanguage":"en","isAccessibleForFree":true,"timeRequired":"PT18M","educationalLevel":"Advanced","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<style>
+body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
+a{color:#1d4ed8}.bc{font-size:.85rem;color:#6b6259}.bc a{color:inherit}
+h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
+.chips span{display:inline-block;border:1.5px solid #211e1b;border-radius:99px;padding:.05rem .6rem;margin:0 .3rem .3rem 0;font-size:.8rem;background:#fffaf3}
+.cta{display:inline-block;margin:1rem 0;padding:.7rem 1.1rem;background:#cfe7b9;color:#211e1b;border:2px solid #211e1b;border-radius:10px;box-shadow:3px 3px 0 #211e1b;text-decoration:none;font-weight:700}
+.st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
+.st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
+.nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
+nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
+</style>
+</head>
+<body>
+<main>
+<p class="bc"><a href="../../../?lang=en">Kubernetes Visual</a> / Extras · <a href="../../../licao/entrega/" hreflang="pt-BR">Versão em português</a></p>
+<h1>Progressive delivery: canary, blue/green and promotion</h1>
+<p class="lede">Instead of swapping everything at once, the new version gets a little traffic, metrics decide whether it moves forward, and the same tested image climbs from environment to environment.</p>
+<p class="chips"><span>18 min</span><span>Advanced</span><span>12 steps</span></p>
+<a class="cta" href="../../../?lang=en#entrega-1">▶ Open the interactive lesson</a>
+<p><small>This is the text version. The interactive lesson has the animated diagram for each step.</small></p>
+<h2>You will learn</h2>
+<ul><li>See why swapping everything at once is risky</li><li>Split traffic by weight with the Gateway API</li><li>Raise the canary weight in steps</li><li>Compare it with blue/green</li><li>Release v2 only to requests with a header</li><li>Let metrics decide with automated analysis</li><li>Meet Argo Rollouts and Flagger</li><li>Promote the same image across environments</li><li>Understand Kargo next to Argo CD</li></ul>
+<h2>Step by step</h2>
+<section class="st"><h3><span>Step 1 · Problem</span>The problem: everyone gets v2 at the same time</h3>
+<p>In the rollout lesson, the Deployment replaces pods gradually, but within a few minutes they’re all on v2. If v2 has a bug the readiness probe doesn’t catch, like a 500 on one route, every user gets the error.</p>
+<p>The Deployment doesn’t check metrics like error rate or latency either. It marks a stuck rollout as failed, but it doesn’t roll back on its own.</p>
+<p class="nt warn"><b>Watch out:</b> The readiness probe says whether the pod is ready for traffic. It doesn’t measure whether the new version errors more than the old one.</p>
+<pre><code>kubectl set image deployment/api api=loja/api:2.0</code></pre></section>
+<section class="st"><h3><span>Step 2 · Concept</span>Split traffic by weight with the Gateway API</h3>
+<p>With the Gateway API, an HTTPRoute can point to two Services, one per version, each with a weight. With 90 and 10, 90% of requests go to v1 and 10% to v2.</p>
+<p>The weight is proportional, not a percentage: the Gateway adds up the weights and divides. The default is 1, and weight: 0 gets nothing. It works with Istio and Cilium, from the previous lessons.</p>
+<p class="nt key"><b>Key idea:</b> rules: backendRefs: - name: api-v1, weight: 90 - name: api-v2, weight: 10.</p>
+<pre><code>kubectl apply -f httproute-canary.yaml</code></pre></section>
+<section class="st"><h3><span>Step 3 · Solution</span>Canary: raise the weight in steps</h3>
+<p>In a canary, v2 starts with little traffic, say 5%. If metrics stay good, the weight goes to 25%, then 50%, up to 100%. If they get worse, the weight goes back to zero, and only a small slice of users saw the error.</p>
+<p>Each step has a pause so the metrics have time to show up.</p>
+<p class="nt warn"><b>Watch out:</b> Without a traffic router (Gateway, mesh or ingress), you can only split by pod count, because the Service spreads requests across pods. For 5% on v2, that’s 1 v2 pod out of 20.</p>
+<pre><code>kubectl argo rollouts get rollout api --watch</code></pre></section>
+<section class="st"><h3><span>Step 4 · Concept</span>Blue/green: two copies and one switch</h3>
+<p>In blue/green, the whole v2 comes up next to v1, with no user traffic. You can test it through a preview Service. When it’s ready, the switch moves all traffic at once.</p>
+<p>Rolling back is switching again, as long as the old copy still exists. In Argo Rollouts it’s scaled down 30 seconds after the switch by default (scaleDownDelaySeconds).</p>
+<p class="nt key"><b>Key idea:</b> While both copies exist, the cluster runs twice the pods.</p>
+<pre><code>kubectl argo rollouts promote api</code></pre></section>
+<section class="st"><h3><span>Step 5 · Solution</span>Release v2 to one group only</h3>
+<p>An HTTPRoute rule can match on headers. Requests with x-beta: 1 go to v2; the rest fall through to the rule without matches and stay on v1.</p>
+<p>If the region comes in a request header, you can do the same per region and ship a feature in one place only.</p>
+<p class="nt good"><b>Good to know:</b> A/B tests and per-region features use the same idea: who gets the new version is chosen by the request, not by chance.</p>
+<pre><code>kubectl apply -f httproute-header.yaml</code></pre></section>
+<section class="st"><h3><span>Step 6 · Problem</span>Automated analysis: metrics decide</h3>
+<p>Instead of someone watching a graph at every step, an analysis queries the metrics (in Prometheus, for example) and compares them with a limit. In Argo Rollouts, an AnalysisTemplate defines the query and the successCondition, and each run becomes an AnalysisRun.</p>
+<p>Here v2 fails 4% of requests, with the limit at 1%. The AnalysisRun fails, the Rollout aborts, v2’s weight goes back to zero and the Rollout becomes Degraded. If the result is Inconclusive, it pauses and waits for someone to decide.</p>
+<p class="nt good"><b>Good to know:</b> Netflix made the idea well known: in 2018, it and Google open-sourced Kayenta, Spinnaker’s automated canary analysis.</p>
+<pre><code>kubectl argo rollouts get rollout api</code></pre></section>
+<section class="st"><h3><span>Step 7 · Concept</span>Argo Rollouts and Flagger</h3>
+<p>Both are controllers that automate the steps, the analysis and the rollback. They change the weights in the router you already use: Gateway API, Istio, Linkerd, NGINX and others.</p>
+<p class="nt key"><b>Key idea:</b> Both work with any GitOps tool. Argo Rollouts belongs to the Argo project; Flagger, to the Flux family.</p>
+<table><thead><tr><th></th><th>How it works</th></tr></thead><tbody><tr><td>Argo Rollouts</td><td>A Rollout CRD with the same pod template as the Deployment (or a workloadRef pointing to it). canary and blueGreen strategies; analysis with AnalysisTemplate. The Gateway API comes in through a plugin.</td></tr><tr><td>Flagger</td><td>A Canary CRD points to the existing Deployment (targetRef). It creates api-primary, which serves the stable version, and analyzes each change before promoting. A CNCF graduated project in the Flux family.</td></tr></tbody></table></section>
+<section class="st"><h3><span>Step 8 · Trade-off</span>Trade-off: rolling update, canary or blue/green?</h3>
+<p>All three strategies change the version without taking the service down. What changes is who sees an error, what it costs and how you roll back.</p>
+<p class="nt key"><b>Key idea:</b> Canary limits how many users see the error. Blue/green tests the whole version before any user. Rolling update is the cheapest and ships with Kubernetes.</p>
+<table><thead><tr><th></th><th>Who sees a broken v2</th><th>Extra cost</th><th>How to roll back</th></tr></thead><tbody><tr><td>Rolling update</td><td>Everyone, within minutes</td><td>Almost none (maxSurge)</td><td>rollout undo: new pods</td></tr><tr><td>Canary</td><td>Only the current slice</td><td>Router and metrics</td><td>Weight to zero, instantly</td></tr><tr><td>Blue/green</td><td>Everyone, after the switch (before, only preview)</td><td>Twice the pods</td><td>Switch back, if the old copy exists</td></tr></tbody></table></section>
+<section class="st"><h3><span>Step 9 · Concept</span>Promotion: the same image moves up</h3>
+<p>Before production, the version goes through other environments, like test and stage. Promoting means moving forward exactly what was tested: the same image, by the same digest (@sha256), not a new build per environment.</p>
+<p>By hand, that means opening a pull request per environment and remembering which version is where.</p>
+<p class="nt warn"><b>Watch out:</b> A build per environment can produce an image different from the one you tested. Use the digest, as in the supply chain lesson.</p></section>
+<section class="st"><h3><span>Step 10 · Solution</span>Kargo: promotion as part of GitOps</h3>
+<p>Kargo is open source (Apache 2.0), from Akuity, a company founded by creators of Argo CD. A Warehouse watches repositories and, when a new version shows up, creates Freight: the bundle of versions that travels together through environments.</p>
+<p>Each environment is a Stage. A Promotion moves Freight into a Stage by running steps, for example kustomize-set-image, git-commit and git-push on the config repository. Kargo promotes; Argo CD deploys.</p>
+<p class="nt good"><b>Good to know:</b> A Stage can have verification with an AnalysisTemplate, the same one Argo Rollouts uses. Once verification passes, the Freight is verified in that Stage and can move on to the next.</p>
+<pre><code>kargo get stages --project loja</code></pre></section>
+<section class="st"><h3><span>Step 11 · Concept</span>Putting it together</h3>
+<p>CI publishes the image. Kargo creates the Freight and promotes from stage to prod by changing Git. Argo CD applies it. In prod, Argo Rollouts runs the 90/10 canary, and the analysis in Prometheus decides whether v2 goes to 100% or back to zero.</p>
+<p class="nt key"><b>Key idea:</b> Git holds the desired state, Kargo decides which environment the version goes to, Argo CD applies it and the Rollout decides how much traffic it gets.</p></section>
+<section class="st"><h3><span>Step 12 · Summary</span>Summary</h3>
+<p>Progressive delivery exposes the new version gradually: by weight (canary), by switch (blue/green) or by header. Automated analysis decides from metrics whether to move forward or roll back.</p>
+<p>Argo Rollouts and Flagger automate this on top of the router you already have. Kargo promotes the same version across environments, and Argo CD deploys.</p>
+</section>
+<a class="cta" href="../../../?lang=en#entrega-1">▶ Open the interactive lesson</a>
+<nav class="pn"><a href="../../../en/lesson/gitops/" rel="prev">Previous lesson: GitOps: Flux and Argo CD</a></nav>
+</main>
+</body>
+</html>

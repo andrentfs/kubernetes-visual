@@ -1,6 +1,6 @@
 # ADR-009: Sugestões da comunidade: gRPC, JWT e entrega progressiva
 
-- **Status:** aceito e em andamento (05/12/2026): A, B e C prontos; D e E a fazer.
+- **Status:** aceito e em andamento (05/12/2026): A, B, C e D prontos; E a fazer.
 - **Data:** 04/12/2026
 - **Decide:** André Luiz
 - **Origem:** comentário de Joaquin Menchaca (Senior DevOps Lead) no post do LinkedIn sobre as lições Extras, em 04/12/2026
@@ -149,8 +149,8 @@ Ideia de roteiro (cerca de 12 passos): o pipeline DevSecOps do commit ao pod, co
 
 ## Plano (quando for retomado)
 
-1. [~] Pesquisa e conferência das fontes de A–D, registradas em `docs/extras-references.md`: A, B e C feitos em 05/12/2026; D e E ficam para quando a lição for escrita.
+1. [~] Pesquisa e conferência das fontes, registradas em `docs/extras-references.md`: A, B, C e D feitos em 05/12/2026; E fica para quando a lição for escrita.
 2. [x] A e B (passos no Istio) + C (Cilium), com perguntas do ADR-008, testes e capturas (05/12/2026). **Mostrado ao André antes de publicar.**
-3. [ ] D (lição “Entrega progressiva”), com perguntas, testes e capturas. **Mostrar ao André.**
+3. [x] D (lição “Entrega progressiva”, 12 passos), com perguntas, testes e capturas (05/12/2026). **Mostrar ao André.** Conferido na escrita: sem roteador de tráfego, o Argo Rollouts aproxima o peso pelo número de réplicas; no blue/green, a cópia antiga é desligada 30 s depois da troca por padrão; o Flagger usa `targetRef` e cria o `-primary`; a verificação do Kargo usa `AnalysisTemplate` do Argo Rollouts.
 4. [ ] CHANGELOG e publicação, só com autorização.
 5. [ ] Resposta ao Joaquin no LinkedIn contando o que entrou (rascunho para o André aprovar).

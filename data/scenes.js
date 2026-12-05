@@ -553,7 +553,28 @@ return[
 {k:'conceito',s:()=>({e:[...nodes(),G('apps/'),...AR(),...APPS(),...AP()],f:[['ar','git',2]],l:[['apps','c1','d'],['apps','c2','d'],['c2','a2','d']]})},
 {k:'tradeoff',s:()=>({e:[...nodes(),G('main'),...FX(),...AP()],f:[['fs','git',2]],l:[['fk','a1','d'],['fk','a2','d']]})},
 {k:'resumo',s:()=>({e:[...nodes(),G('main'),AG('Synced'),...AP({b1:['Healthy','ok'],b2:['Healthy','ok']})],f:[['ag','git',2],['ag','a1',2,'hc'],['ag','a2',2,'hc']]})}
+]})()},
+entrega:{min:18,lvl:'adv',mod:6,extra:true,steps:(()=>{
+const GW=b=>blk('gw',...at(16.9,-18),'yellow','Gateway',{ic:'globe',b:b?[b]:null});
+const V1=(st='ok',b={})=>[0,1,2].map(i=>pod('a'+i,i,1,st,'v1',{b:b[i]}));
+const V2=(b,st='v2')=>pod('c1',1,4,st,'v2',{b:b?[b[0],b[1]||'']:null});
+const PR=b=>blk('prom',...at(30,-12),'yellow','Prometheus',{s:2.2,h:30,ic:'gauge',b:b?[b[0],b[1]||'']:null});
+const ENV=()=>[node(0,{lb:'teste'}),node(1,{lb:'stage'}),node(2,{lb:'prod'})];
+const W=(w2)=>[['u','gw',3],['gw','a0',2],['gw','a1',2],['gw','a2',2],...(w2?[['gw','c1',w2]]:[])];
+return[
+{k:'problema',cmd:'kubectl set image deployment/api api=loja/api:2.0',s:()=>({e:[...nodes(),users(9),GW(),...[0,1,2].map(i=>pod('a'+i,i,1,'v2','v2',{b:['500','bad']}))],f:[['u','gw',3],['gw','a0',2,'bad'],['gw','a1',2,'bad'],['gw','a2',2,'bad']]})},
+{k:'conceito',cmd:'kubectl apply -f httproute-canary.yaml',s:()=>({e:[...nodes(),users(9),GW('v1: 90 · v2: 10'),...V1(),V2()],f:W(1)})},
+{k:'solucao',cmd:'kubectl argo rollouts get rollout api --watch',s:()=>({e:[...nodes(),users(9),GW('5% → 25% → 100%'),...V1(),V2([tl('errors')+' 0,1%','ok']),PR()],f:W(2),l:[['prom','c1','d']]})},
+{k:'conceito',cmd:'kubectl argo rollouts promote api',s:()=>({e:[...nodes(),users(9),GW('active: v2'),...V1('ok',{0:[tl('standby')]}),...[0,1,2].map(i=>pod('g'+i,i,4,'new','v2'))],f:[['u','gw',3],['gw','g0',2],['gw','g1',2],['gw','g2',2]]})},
+{k:'solucao',cmd:'kubectl apply -f httproute-header.yaml',s:()=>({e:[...nodes(),users(9),GW(),blk('bt',...at(40,-10),'green','x-beta: 1',{s:1.9,h:28,ic:'user'}),...V1(),V2()],f:[...W(0),['bt','gw',2],['gw','c1',2]]})},
+{k:'problema',cmd:'kubectl argo rollouts get rollout api',s:()=>({e:[...nodes(),users(9),GW('v2: 0'),...V1(),V2(['Degraded','bad'],'dead'),PR(['5xx 4% > 1%','bad'])],f:W(0),l:[['prom','c1','d']]})},
+{k:'conceito',s:()=>({e:[...nodes(),users(9),GW('HTTPRoute'),...V1(),V2(),PR(),blk('ctl',...at(4,-13),'violet','controller',{s:2.1,h:30,ic:'loop',b:['Rollout · Canary']})],f:W(1),l:[['ctl','gw','d'],['ctl','prom','d'],['ctl','c1','d']]})},
+{k:'tradeoff',s:()=>({e:[...nodes(),users(9),GW('?'),...V1(),V2()],f:W(1)})},
+{k:'conceito',s:()=>({e:[...ENV(),blk('reg',...at(18,-24),'blue','registry',{s:2.2,h:32,ic:'db',b:['@sha256:9f2c…']}),pod('t0',0,1,'v2','v2',{b:[tl('verified'),'ok']}),pod('s0',1,1,'v2','v2'),pod('p0',2,1,'ok','v1')],f:[['reg','t0',2],['reg','s0',2]]})},
+{k:'solucao',cmd:'kargo get stages --project loja',s:()=>({e:[...ENV(),blk('wh',...at(18,-24),'orange','Warehouse',{s:2.2,h:32,ic:'box',b:['Freight v2']}),blk('git',...at(28,-20),'orange','Git',{s:2.3,h:34,ic:'log',b:['prod: v2']}),pod('t0',0,1,'v2','v2',{b:[tl('verified'),'ok']}),pod('s0',1,1,'v2','v2',{b:[tl('verified'),'ok']}),pod('p0',2,1,'new','v2',{b:['Promotion']})],f:[['wh','git',2],['git','p0',2,'hc']]})},
+{k:'conceito',s:()=>({e:[...nodes(),users(9),GW('v1: 90 · v2: 10'),blk('git',...at(-9,-20),'orange','Git',{s:2.3,h:34,ic:'log',b:['Kargo']}),blk('ctl',...at(4,-13),'violet','Argo CD',{s:2.1,h:30,ic:'loop',b:['Rollout']}),...V1(),V2(),PR(['5xx 0,1%','ok'])],f:[...W(1),['git','ctl',2]],l:[['ctl','c1','d'],['prom','c1','d']]})},
+{k:'resumo',s:()=>({e:[...nodes(),users(9),GW('v2: 100'),...[0,1,2].map(i=>pod('a'+i,i,1,'v2','v2',{b:i===1?['Healthy','ok']:null})),PR(['✓','ok'])],f:[['u','gw',3],['gw','a0',2],['gw','a1',2],['gw','a2',2]]})}
 ]})()}
 
 };};
-window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','ecossistema','tudo','ameacas','hardening','sistema','isolamento','supply','runtime','istio','cilium','gitops'];
+window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','ecossistema','tudo','ameacas','hardening','sistema','isolamento','supply','runtime','istio','cilium','gitops','entrega'];

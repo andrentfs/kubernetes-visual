@@ -389,4 +389,16 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/gitops/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/gitops/"/>
   </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/licao/entrega/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/entrega/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/entrega/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/lesson/entrega/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/entrega/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/entrega/"/>
+  </url>
 </urlset>

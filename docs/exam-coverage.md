@@ -35,7 +35,7 @@ Os passos estão no formato `lição-passo`, por exemplo `cluster-5` para o pass
 | | Security | ✅ | rbac, config-7..10, netpol | — |
 | | Troubleshooting | ✅ | trouble, observ, nodefail | — |
 | | Storage | ✅ | storage, extend-3 | — |
-| Cloud Native Application Delivery (16%) | Application Delivery | ✅ | rollout, helm, workloads-10..11, gitops | — (o módulo 07 agora diz "fora da CKA, CKAD e CKS", e as perguntas do GitOps têm selo KCNA) |
+| Cloud Native Application Delivery (16%) | Application Delivery | ✅ | rollout, helm, workloads-10..11, gitops, entrega | — (o módulo 07 agora diz "fora da CKA, CKAD e CKS", e as perguntas do GitOps têm selo KCNA) |
 | | Debugging | ✅ | observ, trouble, probes | — |
 | Cloud Native Architecture (12%) | Observability | ✅ | observ-1..9, observ-10..12 (três sinais, Prometheus, OpenTelemetry), istio-9, cilium-8 | — |
 | | Cloud Native Ecosystem and Principles | ✅ | ecossistema-1..7, intro-10 | — |

@@ -39,6 +39,24 @@ Versões documentadas na data da consulta: **Istio 1.32.1** e **Cilium 1.20.5**.
 | IPsec: chave no Secret `cilium-ipsec-keys`, rotação manual com ID maior, chaves antiga e nova convivem por alguns minutos | https://docs.cilium.io/en/stable/security/network/encryption-ipsec/ |
 | WireGuard: cada node gera o par e publica a chave pública no `CiliumNode`; a chave muda quando o node gera outra | https://docs.cilium.io/en/stable/security/network/encryption-wireguard/ |
 
+## ADR-009: Entrega progressiva (05/12/2026)
+
+| Fato usado na lição | Fonte oficial |
+|---|---|
+| Gateway API: `backendRefs[].weight` é proporcional (a soma é o denominador), o padrão é 1; 90 e 10 dão 90/10; `weight: 0` não recebe tráfego; uma regra com `matches[].headers[]` manda só quem tem o cabeçalho para a v2, e o resto cai na regra padrão | https://gateway-api.sigs.k8s.io/guides/traffic-splitting/ |
+| Limites do Deployment comum: pouco controle da velocidade, sem controle do fluxo de tráfego, readiness não serve para checagens mais profundas, sem métricas externas, para mas não aborta e volta sozinho | https://argo-rollouts.readthedocs.io/en/stable/ |
+| Argo Rollouts: CRD `Rollout` com o mesmo pod template do Deployment; migrar trocando `kind` ou com `workloadRef` apontando para o Deployment (`scaleDown`: never, onsuccess, progressively) | https://argo-rollouts.readthedocs.io/en/stable/migrating/ |
+| Sem roteador de tráfego, o peso é aproximado pelo número de réplicas (réplicas do canary = `setWeight` × total) | https://argo-rollouts.readthedocs.io/en/stable/features/traffic-management/ |
+| Roteadores do Argo Rollouts: ALB, Ambassador, APISIX, Google Cloud, Gateway API (plugin), Istio, Kong, NGINX, SMI, Traefik; roteadores novos só entram como plugin | https://argo-rollouts.readthedocs.io/en/stable/features/traffic-management/ |
+| `AnalysisTemplate` e `AnalysisRun` (Successful, Failed, Inconclusive); `successCondition`, `failureLimit`; análise em segundo plano ou como passo; falha aborta, volta o peso do canary a zero e marca o Rollout como `Degraded`; Inconclusive pausa | https://argo-rollouts.readthedocs.io/en/stable/features/analysis/ |
+| Blue/green: `activeService` (obrigatório), `previewService`, `autoPromotionEnabled` (padrão true), `scaleDownDelaySeconds` (padrão 30), `prePromotionAnalysis` | https://argo-rollouts.readthedocs.io/en/stable/features/bluegreen/ |
+| Flagger: operador de entrega progressiva, projeto graduado da CNCF na família Flux; canary, A/B e blue/green com espelhamento; Istio, Linkerd, Kuma, Gateway API e vários ingress; Prometheus, Datadog, New Relic e outros | https://docs.flagger.app/ |
+| Flagger: `Canary` com `targetRef` para um Deployment existente; cria `<nome>-primary` e os Services `-primary` e `-canary`; `interval`, `stepWeight`, `maxWeight`, `threshold`; ao atingir o limite de falhas, volta atrás | https://docs.flagger.app/usage/how-it-works |
+| Kayenta: análise automática de canary aberta pelo Google e pela Netflix em 2018, integrada ao Spinnaker | https://cloud.google.com/blog/products/gcp/introducing-kayenta-an-open-automated-canary-analysis-tool-from-google-and-netflix |
+| Kargo (Akuity, Apache 2.0): Warehouse, Freight, Stage, Promotion; o Kargo promove e o Argo CD faz o deploy | https://github.com/akuity/kargo e https://docs.kargo.io/user-guide/core-concepts/ |
+| Kargo: verificação opcional de um Stage com `AnalysisTemplate` (as do Argo Rollouts), que gera um `AnalysisRun`; com sucesso, o Freight fica verificado e pode seguir | https://docs.kargo.io/user-guide/how-to-guides/verification |
+| Passos de promoção do Kargo incluem `git-clone`, `kustomize-set-image`, `git-commit`, `git-push`, `git-open-pr`, `wait-for-approval` e `argocd-update` | https://docs.kargo.io/user-guide/reference-docs/promotion-steps/ |
+
 ## GitOps, Flux e Argo CD
 
 Consultado em **03/12/2026**. Versões na data: **Flux v2.10** (documentação) e **Argo CD 3.x** (documentação "stable").
