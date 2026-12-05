@@ -10,6 +10,8 @@ const LESSONS=['pods','workloads','config','storage','service','network','netpol
 const NP=(ns,name,sel,ing,eg,types)=>({ns,name,sel,ing:ing||(types.includes('Ingress')?'Allowing ingress traffic:\n  <none> (Selected pods are isolated for ingress connectivity)':null),eg,types});
 const OV={
  pods:{
+  // fx: recursos citados nos comandos da caixa “Na prova”; o terminal cria quando o comando não acha o recurso no passo.
+  all:{fx:[[/\bdeploy(ment)?\/?\s*web\b/,{deploy:{name:'web',replicas:2,image:'nginx:1.27'}}],[/^kubectl (logs|exec)( -it)? api /,{pod:{name:'api',node:'node-2',containers:['api','log']}}]]},
   1:{set:[{name:'api',eid:['pd','ca'],node:'node-2',ip:'10.1.0.12',age:'15s',owner:null,lb:'api'}],
      out:[[/^kubectl run /,'pod/api created']]},
   2:{set:[{name:'api',eid:['pd','ca','cl'],node:'node-2',ip:'10.1.0.12',age:'3m',owner:null,lb:'api',containers:['api','log']}]},
@@ -33,7 +35,7 @@ const OV={
   3:{out:[[/^kubectl expose deployment api/,'service/api exposed']]},
  },
  probes:{
-  all:{svc:{sv:{name:'api'}},names:{j0:'relatorios-6d5f8b7c9-m2xkp',j1:'relatorios-6d5f8b7c9-w8tqz'}},
+  all:{fx:[[/\bpod web-xyz\b|logs web-xyz\b/,{pod:{name:'web-xyz',lb:'web',image:'nginx:1.27',restarts:3,probeFx:'http-get http://:80/healthz delay=0s timeout=1s period=10s #success=1 #failure=3'}}],[/describe pod api\b/,{pod:{name:'api',probeFx:'http-get http://:8080/healthz delay=0s timeout=1s period=10s #success=1 #failure=3'}}]],svc:{sv:{name:'api'}},names:{j0:'relatorios-6d5f8b7c9-m2xkp',j1:'relatorios-6d5f8b7c9-w8tqz'}},
   7:{watch:p=>{const n=p.find(x=>x.eid&&x.eid.includes('p1b'))?.name||'api-x';return[
     `${n.padEnd(30)}0/1     Running   0          2d`,
     `${n.padEnd(30)}0/1     Running   1 (1s ago) 2d`,
@@ -42,7 +44,7 @@ const OV={
   10:{pods:{db:{status:'Error',ready:false,reason:'error',phase:'Failed'},p2:{status:'CrashLoopBackOff',ready:false,restarts:4,reason:'crash',probeDb:true},p0:{probeDb:true},p1b:{probeDb:true}}},
  },
  config:{
-  all:{uid:1000},
+  all:{uid:1000,encProv:true,fx:[[/\bsecret s\b/,{secret:{name:'s',data:{pass:'czNuaDQ='}}}],[/^kubectl set env deploy\/api --from=configmap\/(\S+)/,{deploy:{name:'api',replicas:2},cms:[{name:'app',data:{MODO:'producao'}},{name:'loja-config',data:{DB_HOST:'db'}}]}]]},
   1:{env:{DB_HOST:'prod-db',LOG_LEVEL:'debug'},chips:['kubectl exec api -- env','kubectl get cm']},
   2:{chips:['kubectl create configmap loja-config --from-literal=DB_HOST=db','kubectl get cm','kubectl describe cm loja-config']},
   3:{files:{'/etc/config/DB_HOST':'db','/etc/config/LOG_LEVEL':'info'},chips:['kubectl exec $E:a0 -- env','kubectl exec $E:a1 -- ls /etc/config','kubectl exec $E:a1 -- cat /etc/config/DB_HOST']},
@@ -55,7 +57,7 @@ const OV={
   10:{nsList:[['loja','kubernetes.io/metadata.name=loja,pod-security.kubernetes.io/enforce=restricted']],out:[[/^kubectl run root/,'Error from server (Forbidden): pods "root" is forbidden: violates PodSecurity "restricted:latest": allowPrivilegeEscalation != false (container "root" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "root" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "root" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "root" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")']],chips:['kubectl label ns loja pod-security.kubernetes.io/enforce=restricted','kubectl run root --image=nginx -n loja','kubectl get ns loja --show-labels']},
  },
  storage:{
-  all:{pvName:'pv-dados'},
+  all:{pvName:'pv-dados',fx:[[/\bpvc dados\b/,{pvc:{name:'dados',cap:'10Gi',mode:'RWO',sc:'gp3'}}]]},
   1:{chips:['kubectl get pods','kubectl logs $E:db2','kubectl get pvc']},
   2:{pods:{w:{containers:['web','log']}},chips:['kubectl get pods -o wide','kubectl describe pod $E:db','kubectl logs $E:w -c log']},
   3:{chips:['kubectl get pods -o wide','kubectl logs $E:db']},
@@ -70,7 +72,7 @@ const OV={
   12:{pods:{db:{claim:'dados'}}},
  },
  network:{
-  all:{svc:{sv:{name:'api'}}},
+  all:{svc:{sv:{name:'api'}},fx:[[/nslookup web\.default\b/,{svc:{name:'web'}}],[/port-forward svc\/api\b/,{svc:{name:'api',port:'80/TCP'}}]]},
   1:{chips:['kubectl get pods -o wide','kubectl exec $E:w0 -- wget -qO- -T 2 10.244.1.8:8080']},
   2:{chips:['kubectl get pods -n kube-system -o wide','kubectl get ds -n kube-system','kubectl get nodes -o wide']},
   3:{chips:['kubectl get svc','kubectl get endpointslices -l kubernetes.io/service-name=api','kubectl get pods -n kube-system -l k8s-app=kube-proxy']},
@@ -83,7 +85,7 @@ const OV={
   10:{chips:['kubectl get gatewayclass','kubectl get gateway','kubectl get httproute']},
  },
  netpol:{
-  all:{names:{x:'hacker'},svcAdd:[{name:'db',ns:'dados',selector:{app:'db'},port:'5432/TCP',target:5432}],nsList:[['loja','kubernetes.io/metadata.name=loja'],['teste','kubernetes.io/metadata.name=teste'],['dados','kubernetes.io/metadata.name=dados']],chips:['kubectl get pods -A -o wide','kubectl get netpol -A','kubectl exec web -n loja -- nc -zv -w 2 db.dados 5432','kubectl exec hacker -n teste -- nc -zv -w 2 db.dados 5432']},
+  all:{fx:[[/describe netpol allow-web -n dados/,{tmp:1,nps:[NP('dados','allow-web','app=db','Allowing ingress traffic:\n  To Port: <any> (traffic allowed to all ports)\n  From:\n    NamespaceSelector: kubernetes.io/metadata.name=loja\n    PodSelector: app=web',null,'Ingress')]}],[/describe netpol allow-loja -n dados/,{tmp:1,nps:[NP('dados','allow-loja','app=db','Allowing ingress traffic:\n  To Port: 5432/TCP\n  From:\n    NamespaceSelector: kubernetes.io/metadata.name=loja',null,'Ingress')]}],[/describe netpol deny-all -n loja/,{tmp:1,nps:[NP('loja','deny-all','',null,null,'Ingress')]}]],names:{x:'hacker'},svcAdd:[{name:'db',ns:'dados',selector:{app:'db'},port:'5432/TCP',target:5432}],nsList:[['loja','kubernetes.io/metadata.name=loja'],['teste','kubernetes.io/metadata.name=teste'],['dados','kubernetes.io/metadata.name=dados']],chips:['kubectl get pods -A -o wide','kubectl get netpol -A','kubectl exec web -n loja -- nc -zv -w 2 db.dados 5432','kubectl exec hacker -n teste -- nc -zv -w 2 db.dados 5432']},
   1:{},2:{chips:['kubectl get pods -A -o wide','kubectl get netpol -A','kubectl exec web -n loja -- nc -zv -w 2 db.dados 5432']},
   3:{netpols:[NP('dados','deny-all','',null,null,'Ingress')],reach:{web:'timeout',hacker:'timeout'}},
   4:{netpols:[NP('dados','deny-all','',null,null,'Ingress'),NP('dados','allow-web','app=db','Allowing ingress traffic:\n  To Port: <any> (traffic allowed to all ports)\n  From:\n    NamespaceSelector: kubernetes.io/metadata.name=loja\n    PodSelector: app=web',null,'Ingress')],reach:{hacker:'timeout'}},
@@ -107,7 +109,7 @@ const OV={
   11:{chips:['kubectl taint nodes node-3 node.kubernetes.io/out-of-service-','kubectl get nodes','kubectl get pods -o wide']},
  },
  trouble:{
-  all:{names:{cr:'api-7d9',ip:'web'},svc:{sv:{name:'web'}},images:{ip:'nginx:1.2O'},pods:{cr:{reason:'OOMKilled'}}},
+  all:{fx:[[/describe pod web\b/,{pod:{name:'web',lb:'web',image:'nginx:1.27'}}]],names:{cr:'api-7d9',ip:'web'},svc:{sv:{name:'web'}},images:{ip:'nginx:1.2O'},pods:{cr:{reason:'OOMKilled'}}},
   1:{chips:['kubectl get pods -A | grep -v Running','kubectl describe pod web','kubectl logs api-7d9 --previous']},
   3:{pods:{pe:{cpu:'4'}}},
   6:{kubelet:'dead',chips:['kubectl get nodes','kubectl describe node node-3','systemctl status kubelet','journalctl -u kubelet | tail -3']},

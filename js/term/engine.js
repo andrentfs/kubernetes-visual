@@ -283,11 +283,11 @@ function getPV(s,f,one){let L=pvList(s);if(one){L=L.filter(x=>x.name===one);if(!
 function getSC(s){if(!s.scs.length)return{txt:'No resources found'};return{txt:table(s.scs.map(c=>[c.name+' (default)',c.prov,c.reclaim,c.bind,String(c.exp),'30d']),['NAME','PROVISIONER','RECLAIMPOLICY','VOLUMEBINDINGMODE','ALLOWVOLUMEEXPANSION','AGE']),hiE:s.scs.map(c=>c.eid)}}
 function getCM(s,f,one){let L=[...s.cms];if(f.ns==='kube-system')L=[{name:'coredns',data:{Corefile:'.:53 {...}'}},{name:'kube-proxy',data:{'config.conf':'','kubeconfig.conf':''}}];L.push({name:'kube-root-ca.crt',data:{'ca.crt':''}});if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('configmaps',one)}
  if(one&&f.o==='yaml'){const c=L[0];return{txt:`apiVersion: v1\ndata:\n${Object.entries(c.data).map(([k,v])=>`  ${k}: ${v}`).join('\n')}\nkind: ConfigMap\nmetadata:\n  name: ${c.name}\n  namespace: default`,hiE:[c.eid].filter(Boolean)}}
- return{txt:table(L.map(c=>[c.name,Object.keys(c.data).length,c.name==='kube-root-ca.crt'?'30d':'3m']),['NAME','DATA','AGE']),hiE:L.map(c=>c.eid).filter(Boolean)}}
+ return{txt:table(L.map(c=>[c.name,Object.keys(c.data).length,c.name==='kube-root-ca.crt'?'30d':c.age||'3m']),['NAME','DATA','AGE']),hiE:L.map(c=>c.eid).filter(Boolean)}}
 function getSecret(s,f,one){let L=s.secrets;if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('secrets',one)}if(!L.length)return{txt:'No resources found in default namespace.'};
  const jp=/^jsonpath=\{\.data\.(.+)\}$/.exec(f.o||'');if(one&&jp){const k=jp[1].replace(/\\\./g,'.');const v=L[0].data[k];return{txt:v||'',hiE:[L[0].eid]}}
  if(one&&f.o==='yaml'){const c=L[0];return{txt:`apiVersion: v1\ndata:\n${Object.entries(c.data).map(([k,v])=>`  ${k}: ${v}`).join('\n')}\nkind: Secret\nmetadata:\n  name: ${c.name}\n  namespace: default\ntype: ${c.type}\n# ${LANG==='pt'?'base64 não é criptografia: echo czNuaDQ= | base64 -d':'base64 is not encryption: echo czNuaDQ= | base64 -d'}`,hiE:[c.eid]}}
- return{txt:table(L.map(c=>[c.name,c.type,Object.keys(c.data).length,'2m']),['NAME','TYPE','DATA','AGE']),hiE:L.map(c=>c.eid)}}
+ return{txt:table(L.map(c=>[c.name,c.type,Object.keys(c.data).length,c.age||'2m']),['NAME','TYPE','DATA','AGE']),hiE:L.map(c=>c.eid)}}
 function describeCM(s,c){return`Name:         ${c.name}\nNamespace:    default\nLabels:       <none>\nAnnotations:  <none>\n\nData\n====\n${Object.entries(c.data).map(([k,v])=>`${k}:\n----\n${v}\n`).join('\n')}\nBinaryData\n====\n\nEvents:  <none>`}
 function describeSecret(s,c){return`Name:         ${c.name}\nNamespace:    default\nLabels:       <none>\nAnnotations:  <none>\n\nType:  ${c.type}\n\nData\n====\n${Object.entries(c.data).map(([k,v])=>`${k}:  ${atob(v).length} bytes`).join('\n')}`}
 function describePVC(s,p){const ev=p.status==='Pending'?(p.wffc?[['Normal','WaitForFirstConsumer','4s','persistentvolume-controller','waiting for first consumer to be created before binding']]:[['Normal','ExternalProvisioning','3s','persistentvolume-controller','Waiting for a volume to be created either by the external provisioner "ebs.csi.aws.com" or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.'],['Normal','Provisioning','3s','ebs.csi.aws.com','External provisioner is provisioning volume for claim "default/dados"']]):[['Normal','ProvisioningSucceeded','8d','ebs.csi.aws.com',`Successfully provisioned volume ${p.vol}`]];
@@ -317,6 +317,7 @@ function netTest(s,p,cmd){const c0=cmd[0];const args=cmd.slice(1).filter(a=>!/^-
 function execCmd(s,f,argv){const i=argv.indexOf('--');const cmd=i>0?argv.slice(i+1):[];let t=(f.rest[1]||'').replace(/^(pod|pods|po)\//,'');
  const p=s.pods.find(x=>x.name===t&&!x.gone)||s.pods.find(x=>!x.gone&&(x.name.startsWith(t+'-')||x.lb===t));
  if(!p)return err404('pods',t);if(!cmd.length)return{txt:'error: you must specify at least one command for the container',err:1};
+ if(p.phase==='Failed'||p.phase==='Succeeded'||p.status==='Completed')return{txt:`error: cannot exec into a container in a completed pod; current phase is ${p.phase==='Succeeded'||p.status==='Completed'?'Succeeded':'Failed'}`,err:1};
  if(p.status!=='Running')return{txt:`error: unable to upgrade connection: container not found ("${p.containers[0]}")`,err:1};
  const c0=cmd[0];const env={DB_HOST:'db',LOG_LEVEL:'info',...(s.so.env||{}),...((s.so.envBy||{})[p.eid&&p.eid[0]]||{})};
  if(c0==='id'){const u=(s.so.uidBy||{})[p.eid&&p.eid[0]]??s.so.uid??0;return{txt:u===0?'uid=0(root) gid=0(root) groups=0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)':`uid=${u} gid=3000 groups=2000,3000`,hi:[p]}}
@@ -362,7 +363,7 @@ function evTable(E){if(!E.length)return'Events:            <none>';return'Events
 function evT(E){if(!E.length)return'Events:            <none>';const h=['Type','Reason','Age','From','Message'];const rows=[h,h.map(x=>'-'.repeat(x.length)),...E];return'Events:\n'+table(rows.slice(1),rows[0]).split('\n').map(l=>'  '+l).join('\n')}
 function describePod(s,p){const o=p.owner,crash=p.status==='CrashLoopBackOff'||p.status==='OOMKilled',start=rfc(ago(ageS(p.age)));
  const lim=p.reason==='OOMKilled'?{cpu:'500m',memory:'256Mi'}:{cpu:'500m',memory:'512Mi'},req={cpu:p.cpu||'250m',memory:'128Mi'};
- const probeL=(p.lb==='api'||p.lb==='java'||p.lb==='web')&&s.lesson!=='pods'?(s.lesson==='probes'&&s.step<6?null:`http-get http://:${p.lb==='web'?80:8080}/${p.probeDb?'health/full':'healthz'} delay=0s timeout=1s period=10s #success=1 #failure=3`):null;
+ const probeL=p.probeFx||(p.lb==='api'||p.lb==='java'||p.lb==='web')&&s.lesson!=='pods'?(s.lesson==='probes'&&s.step<6&&!p.probeFx?null:`http-get http://:${p.lb==='web'?80:8080}/${p.probeDb?'health/full':'healthz'} delay=0s timeout=1s period=10s #success=1 #failure=3`):null;
  const probeR=(p.lb==='api'||p.lb==='web')&&!(s.lesson==='probes'&&s.step<3)&&s.lesson!=='pods'?`http-get http://:${p.lb==='web'?80:8080}/ready delay=0s timeout=1s period=5s #success=1 #failure=3`:null;
  const probeS=p.lb==='java'&&p.reason==='startup'?'http-get http://:8080/healthz delay=0s timeout=1s period=10s #success=1 #failure=30':null;
  const cont=p.containers.map((c,i)=>{const main=i===0;const img=main?p.image:IMG[c]||'loja/'+c+':1.0';
@@ -540,6 +541,9 @@ function del(s,f){const k=RT[f.rest[1]]||f.rest[1];let n=f.rest[2];if((f.rest[1]
 
 /* ---------- troubleshooting shell extras ---------- */
 function shellCmd(s,line){const so=s.so;
+ if(/^(sudo )?grep /.test(line)){const a=tok(line.replace(/^sudo /,''));const args=a.slice(1);const fl=[];let pat=null,file=null;for(let i=0;i<args.length;i++){const x=args[i];if(/^-[ABC]$/.test(x)){fl.push(x,args[++i]);continue}if(/^-/.test(x)){fl.push(x);continue}if(pat==null)pat=x;else file=x}
+  if(!file)return null;let txt=/kube-apiserver\.yaml$/.test(file)?(shellCmd(s,'cat '+file)||{}).txt:fileOf(s.lesson,file.replace(/^\.\//,''));
+  if(txt==null)return{txt:`grep: ${file}: No such file or directory`,err:1};return pipe({txt},['',['grep',...fl,JSON.stringify(pat)].join(' ')])}
  if(/^(sudo )?systemctl (status|is-active) kubelet/.test(line)){const dead=so.kubelet==='dead';return{txt:dead?`○ kubelet.service - kubelet: The Kubernetes Node Agent
      Loaded: loaded (/usr/lib/systemd/system/kubelet.service; enabled; preset: enabled)
     Drop-In: /usr/lib/systemd/system/kubelet.service.d
@@ -559,7 +563,7 @@ systemd[1]: kubelet.service: Main process exited, code=exited, status=1/FAILURE
 systemd[1]: kubelet.service: Failed with result 'exit-code'.
 # Dica: o arquivo certo é /var/lib/kubelet/config.yaml (veja o drop-in 10-kubeadm.conf)`.replace('# Dica: o arquivo certo é','# '+(LANG==='pt'?'Dica: o arquivo certo é':'Tip: the right file is')).replace('(veja o drop-in','('+(LANG==='pt'?'veja o drop-in':'see the drop-in')):`kubelet[51022]: I1126 17:00:02.441 kubelet.go:2392] "Starting kubelet main sync loop"
 kubelet[51022]: I1126 17:00:03.019 kubelet_node_status.go:76] "Successfully registered node" node="node-3"`,hiE:['k2']}}
- if(/^(sudo )?systemctl (restart|start) kubelet/.test(line))return{txt:''};
+ if(/^(sudo )?systemctl (restart|start|stop|enable|disable|daemon-reload)\b/.test(line))return{txt:/enable/.test(line)&&!/--now/.test(line)?'':''};
  if(/^(sudo )?crictl ps/.test(line)){const ex=so.apiExited;return{txt:table([
   [ex?'7f3e2a9c1b4d':'a1c9e2f7d3b8',hs('img1',13),'40 seconds ago',ex?'Exited':'Running','kube-apiserver',ex?'7':'0',hs('pod1',13),'kube-apiserver-controlplane'],
   ['3b8d1e6f0a2c',hs('img2',13),'30 days ago','Running','etcd','0',hs('pod2',13),'etcd-controlplane'],
@@ -568,7 +572,7 @@ kubelet[51022]: I1126 17:00:03.019 kubelet_node_status.go:76] "Successfully regi
   ['1d6b3f8a4e9c',hs('img5',13),'30 days ago','Running','kube-proxy','0',hs('pod5',13),'kube-proxy-'+hs('controlplane',5)]],['CONTAINER','IMAGE','CREATED','STATE','NAME','ATTEMPT','POD ID','POD']),hiE:['sa','se','ss']}}
  if(/^(sudo )?crictl logs/.test(line))return{txt:so.apiExited?`I1126 17:02:01.002 options.go:228] external host was not specified, using 192.168.1.10
 E1126 17:02:01.311 run.go:72] "command failed" err="unknown flag: --etcd-servrs"`:'I1126 17:00:01.002 server.go:150] Version: v1.31.2',hiE:['sa']};
- if(/^(sudo )?cat \/etc\/kubernetes\/manifests\/kube-apiserver\.yaml/.test(line))return{txt:`    - --advertise-address=192.168.1.10\n    - --etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt\n    - --${so.apiExited?'etcd-servrs':'etcd-servers'}=https://127.0.0.1:2379\n    - --secure-port=6443`};
+ if(/^(sudo )?cat \/etc\/kubernetes\/manifests\/kube-apiserver\.yaml/.test(line))return{txt:`    - --advertise-address=192.168.1.10\n${so.encProv?'    - --encryption-provider-config=/etc/kubernetes/enc/enc.yaml\n':''}    - --etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt\n    - --${so.apiExited?'etcd-servrs':'etcd-servers'}=https://127.0.0.1:2379\n    - --secure-port=6443`};
  if(/^curl /.test(line)){const np=s.svcs.find(x=>x.type==='NodePort');const m=/:(\d{4,5})/.exec(line);return np&&m&&np.port.includes(':'+m[1])?{txt:'{"status":"ok","pod":"'+((s.pods.find(p=>p.lb==='api')||{}).name||'api')+'"}',hiE:s.nodes.map(n=>n.eid).filter(Boolean)}:{txt:`curl: (7) Failed to connect to ${(line.split('//')[1]||'').split(/[:/]/)[0]} port ${m?m[1]:80} after 3 ms: Couldn't connect to server`,err:1}}
  if(/^ssh /.test(line))return{txt:`Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)\n# ${LANG==='pt'?'(simulado: os comandos continuam aqui mesmo)':'(simulated: commands keep running here)'}`};
  return null}
@@ -582,7 +586,7 @@ function fileCmd(s,line){const a=tok(line);const c=a[0];
  return null}
 
 /* ---------- main dispatcher ---------- */
-function exec(line){const s=ST,so=s.so;let raw=line.trim();if(!raw)return{txt:''};
+function exec(line){const s=ST,so=s.so;let raw=line.trim().replace(/^(sudo\s+)?k(?=\s|$)/,'$1kubectl').replace(/\|\s*k(?=\s)/g,'| kubectl');if(!raw)return{txt:''};
  const parts=raw.split(/\s*\|\s*/);let cmd=parts[0];
  // exact overrides
  for(const[re,txt]of(so.out||[])){if(re.test(cmd)&&txt!==null){if(typeof txt==='string'&&txt.startsWith('@describe:')){const p=s.pods.find(x=>x.name===txt.slice(10))||s.pods.find(x=>/relatorios/.test(x.name));return pipe({txt:describePod(s,p),hi:[p]},parts)}return pipe({txt},parts)}}
@@ -596,9 +600,23 @@ function exec(line){const s=ST,so=s.so;let raw=line.trim();if(!raw)return{txt:''
  if(argv[0]!=='kubectl'){if(/^(alias|export|source|complete)\b/.test(argv[0]))return{txt:''};return{txt:`bash: ${argv[0]}: command not found\n`+T[LANG].unknownCmd(argv[0]),err:1}}
  if(so.apiDown)return{txt:'The connection to the server 192.168.1.10:6443 was refused - did you specify the right host or port?',err:1,hiE:['api','kc']};
  const verb=argv[1],f=parseArgs(argv.slice(1));
- const r=dispatch(s,verb,f,argv);return pipe(r,parts)}
+ let r=dispatch(s,verb,f,argv);
+ // Comandos de exemplo da lição (caixa “Na prova”) que citam um recurso fora do diagrama: cria o recurso e roda de novo.
+ if(r&&r.err&&so.fx){for(const[re,spec]of so.fx){if(re.test(cmd)){const added=fixture(s,spec);r=dispatch(s,verb,parseArgs(argv.slice(1)),argv);if(spec.tmp)unfix(s,added);break}}}
+ return pipe(r,parts)}
+function fixture(s,spec){const add=[];
+ (spec.pods||(spec.pod?[spec.pod]:[])).forEach(o=>{const p=s.pods.find(x=>x.name===o.name&&!x.gone);if(p){const{containers,...rest}=o;if(containers)containers.forEach(c=>{if(!p.containers.includes(c))p.containers.push(c)});Object.assign(p,rest);return}
+  const node=o.node||'node-1',q={name:o.name,lb:o.lb||o.name,ns:'default',node,ip:ipFor(o.name,node),owner:null,containers:[o.name],labels:{run:o.name},image:'loja/'+o.name+':1.0',status:'Running',ready:true,restarts:0,age:'2h',phase:'Running',...o};s.pods.push(q);add.push(['pods',q])});
+ if(spec.deploy){const d=spec.deploy;if(!s.deps[d.name]){const rep=d.replicas||2;s.deps[d.name]={name:d.name,replicas:rep,ready:rep,labels:{app:d.name},image:d.image||'loja/'+d.name+':1.0'};const ns=s.nodes.filter(x=>x.ready&&x.name!=='controlplane');for(let i=0;i<rep;i++){const p=newPod(s,{kind:'Deployment',name:d.name},d.name,ns[i%ns.length].name);Object.assign(p,{status:'Running',ready:true,phase:'Running',age:'2h'});s.pods.push(p);add.push(['pods',p])}add.push(['deps',d.name])}}
+ (spec.cms||[]).forEach(c=>{if(!s.cms.find(x=>x.name===c.name)){s.cms.push(c);add.push(['cms',c])}});
+ if(spec.secret&&!s.secrets.find(x=>x.name===spec.secret.name)){const c={type:'Opaque',...spec.secret};s.secrets.push(c);add.push(['secrets',c])}
+ if(spec.pvc&&!s.pvcs.find(x=>x.name===spec.pvc.name)){const c={status:'Bound',cap:'10Gi',mode:'RWO',sc:'gp3',vol:'pvc-'+hs(spec.pvc.name,8)+'-'+hs(spec.pvc.name+'x',4),...spec.pvc};s.pvcs.push(c);add.push(['pvcs',c])}
+ if(spec.svc&&!s.svcs.find(x=>x.name===spec.svc.name)){const c={ns:'default',type:'ClusterIP',ip:'10.96.'+(40+hn(spec.svc.name,200))+'.'+(10+hn(spec.svc.name+'i',200)),port:'80/TCP',age:'2h',selector:{app:spec.svc.name},...spec.svc};s.svcs.push(c);add.push(['svcs',c])}
+ (spec.nps||[]).forEach(n=>{if(!s.netpols.find(x=>x.name===n.name&&x.ns===n.ns)){s.netpols.push(n);add.push(['netpols',n])}});
+ return add}
+function unfix(s,added){added.forEach(([k,o])=>{if(k==='deps')delete s.deps[o];else{const i=s[k].indexOf(o);if(i>=0)s[k].splice(i,1)}})}
 function tok(s){const o=[];let cur='',q=null;for(const ch of s){if(q){if(ch===q)q=null;else cur+=ch}else if(ch==='"'||ch==="'")q=ch;else if(/\s/.test(ch)){if(cur){o.push(cur);cur=''}}else cur+=ch}if(cur)o.push(cur);return o}
-function pipe(r,parts){if(!r||r.clear)return r;let txt=r.txt||'';for(const p of parts.slice(1)){const a=tok(p);if(a[0]==='grep'){const inv=a.includes('-v'),ic=a.includes('-i'),pat=a.filter(x=>!/^-/.test(x))[1]||'';const re=new RegExp(pat.replace(/[.*+?^${}()[\]\\]/g,'\\$&'),ic?'i':'');txt=txt.split('\n').filter(l=>re.test(l)!==inv).join('\n')}else if(a[0]==='base64'&&(a.includes('-d')||a.includes('--decode'))){try{txt=atob(txt.trim())}catch(e){txt='base64: invalid input'}}else if(a[0]==='tail'){const n=+(a[1]||'').replace('-n','').replace('-','')||10;txt=txt.split('\n').slice(-n).join('\n')}else if(a[0]==='head'){const n=+(a[1]||'').replace('-n','').replace('-','')||10;txt=txt.split('\n').slice(0,n).join('\n')}else if(a[0]==='wc'&&a.includes('-l')){txt=String(txt.split('\n').filter(Boolean).length)}}
+function pipe(r,parts){if(!r||r.clear)return r;let txt=r.txt||'';for(const p of parts.slice(1)){const a=tok(p);if(a[0]==='grep'){let A=0,B=0,pat=null;const fl=new Set();for(let i=1;i<a.length;i++){const x=a[i];let m=/^-([ABC])(\d*)$/.exec(x);if(m){const n=+(m[2]||a[++i]||0);if(m[1]!=='B')A=n;if(m[1]!=='A')B=n;continue}if(/^-[a-zA-Z]+$/.test(x)){[...x.slice(1)].forEach(c=>fl.add(c));continue}if(pat==null)pat=x}pat=pat||'';const inv=fl.has('v'),ic=fl.has('i');const re=new RegExp(pat.replace(/[.*+?^${}()[\]\\]/g,'\\$&'),ic?'i':'');const ls=txt.split('\n');const keep=new Set();ls.forEach((l,i)=>{if(re.test(l)!==inv)for(let j=Math.max(0,i-B);j<=Math.min(ls.length-1,i+A);j++)keep.add(j)});txt=ls.filter((_,i)=>keep.has(i)).join('\n')}else if(a[0]==='base64'&&(a.includes('-d')||a.includes('--decode'))){try{txt=atob(txt.trim())}catch(e){txt='base64: invalid input'}}else if(a[0]==='tail'){const n=+(a[1]||'').replace('-n','').replace('-','')||10;txt=txt.split('\n').slice(-n).join('\n')}else if(a[0]==='head'){const n=+(a[1]||'').replace('-n','').replace('-','')||10;txt=txt.split('\n').slice(0,n).join('\n')}else if(a[0]==='wc'&&a.includes('-l')){txt=String(txt.split('\n').filter(Boolean).length)}}
  return{...r,txt}}
 function dispatch(s,verb,f,argv){const one=f.rest[2];
  if(!verb)return{txt:'kubectl controls the Kubernetes cluster manager.\n\n'+T[LANG].help};
@@ -639,6 +657,10 @@ function dispatch(s,verb,f,argv){const one=f.rest[2];
   if(!kind)return{txt:`error: unknown command "${k}" for "kubectl create"`,err:1};
   if(f.dry&&f.o==='yaml')return{txt:dryYaml(kind,kind==='secret'||kind==='service'?f.rest[3]||n:n,f.kv.image||'nginx',f)};
   const nm=kind==='secret'||kind==='service'?f.rest[3]:n;
+  if((kind==='configmap'||kind==='secret')&&nm&&!f.dry){const lit=[];argv.forEach((a,i)=>{let v=null;if(/^--from-literal=/.test(a))v=a.slice(15);else if(a==='--from-literal')v=argv[i+1];if(v!=null){const j=v.indexOf('=');if(j>0)lit.push([v.slice(0,j),v.slice(j+1)])}let fl=null;if(/^--from-file=/.test(a))fl=a.slice(12);else if(a==='--from-file')fl=argv[i+1];if(fl){const kf=fl.includes('=')?fl.split('=')[0]:fl.split('/').pop();const t=fileOf(s.lesson,(fl.split('=').pop()).replace(/^\.\//,''));lit.push([kf,t!=null?t:'(conteúdo de '+fl+')'])}});
+   const L=kind==='secret'?s.secrets:s.cms,ex=L.find(x=>x.name===nm);if(ex&&!ex.eid)return{txt:`error: failed to create ${kind}: ${kind}s "${nm}" already exists`,err:1};
+   // o diagrama do passo já mostra o recurso criado por este comando: responde “created” sem duplicar
+   if(!ex)L.push(kind==='secret'?{name:nm,type:f.rest[2]==='tls'?'kubernetes.io/tls':f.rest[2]==='docker-registry'?'kubernetes.io/dockerconfigjson':'Opaque',data:Object.fromEntries(lit.map(([k,v])=>[k,btoa(unescape(encodeURIComponent(v)))])),age:'5s'}:{name:nm,data:Object.fromEntries(lit),age:'5s'})}
   const api={deployment:'deployment.apps',job:'job.batch',cronjob:'cronjob.batch',namespace:'namespace',configmap:'configmap',secret:'secret',serviceaccount:'serviceaccount',role:'role.rbac.authorization.k8s.io',rolebinding:'rolebinding.rbac.authorization.k8s.io',clusterrole:'clusterrole.rbac.authorization.k8s.io',clusterrolebinding:'clusterrolebinding.rbac.authorization.k8s.io',service:'service',ingress:'ingress.networking.k8s.io'}[kind];
   if(kind==='deployment'&&nm&&!s.deps[nm]){const img=f.kv.image||'nginx';const rep=+(f.kv.replicas||1);s.deps[nm]={name:nm,replicas:rep,ready:0,labels:{app:nm},image:img};const nodes=s.nodes.filter(x=>x.ready&&x.name!=='controlplane');for(let i=0;i<rep;i++){const p=newPod(s,{kind:'Deployment',name:nm},nm,nodes[i%nodes.length].name);p.image=img;s.pods.push(p);setTimeout(()=>{p.status='Running';p.ready=true;p.age='10s';p.phase='Running';s.deps[nm].ready++},3500)}}
   return{txt:`${api}/${nm||'x'} created${f.dry?' (dry run)':''}`}}
@@ -647,6 +669,15 @@ function dispatch(s,verb,f,argv){const one=f.rest[2];
  if(verb==='scale')return scale(s,f);
  if(verb==='delete')return del(s,f);
  if(verb==='patch'||verb==='label'||verb==='annotate'){const t=f.rest[1]||'',n=f.rest[2]||t.split('/')[1];const k0=(t.split('/')[0]||'');const k=({svc:'service',service:'service',deploy:'deployment.apps',deployment:'deployment.apps',po:'pod',pod:'pod',ns:'namespace',namespace:'namespace',pv:'persistentvolume',pvc:'persistentvolumeclaim',cm:'configmap',configmap:'configmap',node:'node',no:'node',secret:'secret'})[k0]||k0;return{txt:`${k}/${n} ${verb==='patch'?'patched':verb==='label'?'labeled':'annotated'}`}}
+ if(verb==='set'&&/^(env|resources|serviceaccount|sa)$/.test(f.rest[1]||'')){const sub=f.rest[1],t=f.rest[2]||'';const m=/^(deploy|deployment|deployments)\/(.+)$/.exec(t);const n=m?m[2]:/^(deploy|deployment)$/.test(t)?f.rest[3]:null;
+  if(!n)return{txt:`error: you must specify resources by --filename when --local is set.\nExample resource specifications include:\n   '-f rsrc.yaml'\n   '--filename=rsrc.json'`,err:1};
+  if(Object.keys(s.deps).length&&!s.deps[n])return err404('deployments.apps',n);
+  const fr=(argv.find(a=>/^--from=/.test(a))||'').slice(7)||(argv.includes('--from')?argv[argv.indexOf('--from')+1]:'');if(fr){const[fk,fn]=fr.split('/');const L=/^(secret|secrets)$/.test(fk)?s.secrets:s.cms;if(fn&&!L.find(x=>x.name===fn))return err404(/^secret/.test(fk)?'secrets':'configmaps',fn)}
+  return{txt:`deployment.apps/${n} ${sub==='env'?'env':sub==='resources'?'resource requirements':'serviceaccount'} updated`}}
+ if(verb==='port-forward'){const t=f.rest[1]||'';const ports=f.rest.slice(2);if(!t||!ports.length)return{txt:'error: TYPE/NAME and list of ports are required for port-forward',err:1};
+  const[k0,n0]=t.includes('/')?t.split('/'):['pod',t];const svc=/^(svc|service|services)$/.test(k0);
+  if(svc&&!s.svcs.find(x=>x.name===n0))return err404('services',n0);if(!svc&&/^(pod|pods|po)$/.test(k0)&&!s.pods.find(x=>x.name===n0&&!x.gone))return err404('pods',n0);
+  return{txt:ports.map(pp=>{const[a,b]=pp.split(':');return`Forwarding from 127.0.0.1:${a} -> ${b||a}\nForwarding from [::1]:${a} -> ${b||a}`}).join('\n'),note:LANG==='pt'?'# (simulado: no seu terminal o comando fica rodando até Ctrl+C; abra outro terminal e use curl localhost:'+ports[0].split(':')[0]+')':'# (simulated: in your terminal the command keeps running until Ctrl+C; open another terminal and use curl localhost:'+ports[0].split(':')[0]+')'}}
  if(verb==='set'&&f.rest[1]==='image'){const t=f.rest[2]||'';return{txt:`${t.replace(/^deploy\//,'deployment.apps/').replace(/^deployment\//,'deployment.apps/')} image updated`}}
  if(verb==='rollout'){const sub=f.rest[1],t=(f.rest[2]||'').replace(/^deploy(ment)?\//,''),n=f.rest[3]||t;const d=s.deps[n];if(!d)return err404('deployments.apps',n);
   if(sub==='status')return{txt:d.ready>=d.replicas?`deployment "${n}" successfully rolled out`:`Waiting for deployment "${n}" rollout to finish: ${d.ready} of ${d.replicas} updated replicas are available...`};
