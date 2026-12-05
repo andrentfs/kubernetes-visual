@@ -258,6 +258,18 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/rbac/"/>
   </url>
   <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/licao/ecossistema/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/ecossistema/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/ecossistema/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/lesson/ecossistema/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/ecossistema/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/ecossistema/"/>
+  </url>
+  <url>
     <loc>https://andrentfs.github.io/kubernetes-visual/licao/tudo/</loc>
     <lastmod>2026-11-27</lastmod>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/tudo/"/>
@@ -268,6 +280,18 @@
     <lastmod>2026-11-27</lastmod>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/tudo/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/tudo/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/licao/ameacas/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/ameacas/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/ameacas/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/lesson/ameacas/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/ameacas/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/ameacas/"/>
   </url>
   <url>
     <loc>https://andrentfs.github.io/kubernetes-visual/licao/hardening/</loc>

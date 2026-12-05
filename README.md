@@ -10,7 +10,7 @@ A free, visual and interactive Kubernetes course in **English and Brazilian Port
 
 ## What's inside
 
-- **27 lessons, 288 steps** in 6 modules: fundamentals, running apps, operations, cluster administration, security, advanced security (CKS). Content targets **Kubernetes v1.37**, the CKA/CKAD exam version on 27 Nov 2026 (the CKS curriculum is also v1.37) ([`data/meta.js`](data/meta.js)).
+- **29 lessons, 323 steps** in 6 modules (plus 3 extras): fundamentals, running apps, operations, cluster administration, security, advanced security (CKS). Content targets **Kubernetes v1.37**, the CKA/CKAD exam version on 27 Nov 2026 (the CKS curriculum is also v1.37) ([`data/meta.js`](data/meta.js)).
 - **Extras** (not on the exams): Istio (service mesh, mTLS, ambient, Gateway API), Cilium (eBPF, WireGuard, ztunnel, Gateway API) and GitOps (Flux, Argo CD, app of apps). Sources: [`docs/extras-references.md`](docs/extras-references.md).
 - **Animated diagrams:** controllers creating pods, packets flowing through Services, nodes failing, probes, rollouts…
 - **Simulated terminal** in 10 lessons: `kubectl get/describe/logs/exec/scale/rollout…`, outputs derived from the diagram of each step. It's a deterministic simulation, not a real cluster.

@@ -46,11 +46,11 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p class="bc"><a href="../../?lang=pt">Kubernetes Visual</a> / Operação · <a href="../../en/lesson/observ/" hreflang="en">English version</a></p>
 <h1>Observabilidade e debug</h1>
 <p class="lede">Ver o que o app está fazendo: logs, eventos, métricas, comandos dentro do pod e as mudanças de API.</p>
-<p class="chips"><span>12 min</span><span>Intermediário</span><span>10 passos</span></p>
+<p class="chips"><span>12 min</span><span>Intermediário</span><span>13 passos</span></p>
 <a class="cta" href="../../?lang=pt#observ-1">▶ Abrir a lição interativa</a>
 <p><small>Esta é a versão em texto. A lição interativa tem o diagrama animado de cada passo.</small></p>
 <h2>Você vai aprender</h2>
-<ul><li>Ler logs, inclusive de containers específicos</li><li>Saber onde os logs ficam e como centralizar</li><li>Usar events e kubectl top</li><li>Depurar com exec, port-forward e debug</li><li>Formatar saídas com jsonpath e custom-columns</li><li>Lidar com APIs depreciadas</li></ul>
+<ul><li>Ler logs, inclusive de containers específicos</li><li>Saber onde os logs ficam e como centralizar</li><li>Usar events e kubectl top</li><li>Depurar com exec, port-forward e debug</li><li>Formatar saídas com jsonpath e custom-columns</li><li>Lidar com APIs depreciadas</li><li>Entender logs, métricas e traces, Prometheus e OpenTelemetry</li></ul>
 <h2>Passo a passo</h2>
 <section class="st"><h3><span>Passo 1 · Contexto</span>kubectl logs: o que o app disse</h3>
 <p>Tudo que o container escreve na saída padrão (stdout e stderr) vira log. kubectl logs api-7d9 mostra; -f acompanha ao vivo; --tail=50 pega só o fim.</p>
@@ -96,7 +96,21 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p>Manifestos antigos param de funcionar quando o cluster é atualizado. kubectl api-resources e api-versions mostram o que o cluster aceita.</p>
 <p class="nt warn"><b>Atenção:</b> Antes de um upgrade, procure apiVersions removidas nos seus manifestos e charts. O kubectl avisa ao usar APIs depreciadas.</p>
 <pre><code>kubectl api-resources | grep -i ingress</code></pre></section>
-<section class="st"><h3><span>Passo 10 · Resumo</span>Resumo: a caixa de ferramentas</h3>
+<section class="st"><h3><span>Passo 10 · Conceito</span>Logs, métricas e traces</h3>
+<p>Observabilidade é conseguir responder “o que está acontecendo?” sem entrar em cada pod. Ela usa três sinais.</p>
+<p>Logs contam o que aconteceu, linha a linha. Métricas são números ao longo do tempo (CPU, requisições por segundo, erros). Traces seguem uma requisição de serviço em serviço e mostram onde o tempo foi gasto.</p>
+
+<table><thead><tr><th>Sinal</th><th>Responde</th><th>Exemplo</th></tr></thead><tbody><tr><td>Logs</td><td>O que aconteceu?</td><td>Fluentd, Loki</td></tr><tr><td>Métricas</td><td>Quanto e com que frequência?</td><td>Prometheus</td></tr><tr><td>Traces</td><td>Por onde passou e onde demorou?</td><td>Jaeger</td></tr></tbody></table></section>
+<section class="st"><h3><span>Passo 11 · Conceito</span>Prometheus: métricas por pull</h3>
+<p>O app expõe um endpoint /metrics em texto, e o Prometheus vai buscar (scrape) de tempos em tempos. É um modelo pull: quem coleta é o Prometheus, não o app que envia.</p>
+<p>Cada métrica vira uma série temporal com rótulos (pod, namespace, status), consultada com a linguagem PromQL. Exporters fazem o mesmo para quem não fala Prometheus, como o node-exporter para o sistema operacional.</p>
+<p class="nt key"><b>Ideia-chave:</b> kubectl top mostra só o agora, vindo do metrics-server. O Prometheus guarda o histórico e dispara alertas.</p>
+<pre><code>curl -s http://api:8080/metrics | head</code></pre></section>
+<section class="st"><h3><span>Passo 12 · Conceito</span>OpenTelemetry: um padrão para os três sinais</h3>
+<p>O OpenTelemetry dá APIs e SDKs para o app gerar traces, métricas e logs, e o Collector, que recebe, processa e manda para onde você quiser. O protocolo comum é o OTLP.</p>
+<p>Com ele, trocar de ferramenta (Prometheus, Jaeger ou um serviço pago) não exige mudar o código do app. O projeto nasceu em 2019 da fusão de OpenTracing e OpenCensus e virou Graduated na CNCF em 2026.</p>
+</section>
+<section class="st"><h3><span>Passo 13 · Resumo</span>Resumo: a caixa de ferramentas</h3>
 <p>Logs dizem o que o app falou, events o que o cluster fez, top quanto cada um consome.</p>
 
 <table><thead><tr><th>Pergunta</th><th>Comando</th></tr></thead><tbody><tr><td>O que o app disse?</td><td>logs (-c, --previous, -f)</td></tr><tr><td>O que aconteceu?</td><td>get events, describe</td></tr><tr><td>Quanto consome?</td><td>top pods/nodes</td></tr><tr><td>Preciso entrar</td><td>exec, debug</td></tr><tr><td>Preciso testar</td><td>port-forward</td></tr></tbody></table></section>

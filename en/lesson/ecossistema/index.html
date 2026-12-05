@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The cloud native ecosystem and community — Kubernetes Visual</title>
+<meta name="description" content="Kubernetes is one piece of a larger ecosystem: what cloud native means, the CNCF, project maturity levels, open standards, and how the community decides on and ships each release. Lesson from the visual, interactive Kubernetes course.">
+<meta name="author" content="André Luiz">
+<link rel="canonical" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/ecossistema/">
+<link rel="icon" href="https://andrentfs.github.io/kubernetes-visual/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/ecossistema/">
+<link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/ecossistema/">
+<link rel="alternate" hreflang="x-default" href="https://andrentfs.github.io/kubernetes-visual/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kubernetes Visual">
+<meta property="og:title" content="The cloud native ecosystem and community">
+<meta property="og:description" content="Kubernetes is one piece of a larger ecosystem: what cloud native means, the CNCF, project maturity levels, open standards, and how the community decides on and ships each release.">
+<meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/en/lesson/ecossistema/">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The cloud native ecosystem and community">
+<meta name="twitter:description" content="Kubernetes is one piece of a larger ecosystem: what cloud native means, the CNCF, project maturity levels, open standards, and how the community decides on and ships each release.">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"The cloud native ecosystem and community","description":"Kubernetes is one piece of a larger ecosystem: what cloud native means, the CNCF, project maturity levels, open standards, and how the community decides on and ships each release.","url":"https://andrentfs.github.io/kubernetes-visual/en/lesson/ecossistema/","inLanguage":"en","isAccessibleForFree":true,"timeRequired":"PT12M","educationalLevel":"Beginner","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<style>
+body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
+a{color:#1d4ed8}.bc{font-size:.85rem;color:#6b6259}.bc a{color:inherit}
+h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
+.chips span{display:inline-block;border:1.5px solid #211e1b;border-radius:99px;padding:.05rem .6rem;margin:0 .3rem .3rem 0;font-size:.8rem;background:#fffaf3}
+.cta{display:inline-block;margin:1rem 0;padding:.7rem 1.1rem;background:#cfe7b9;color:#211e1b;border:2px solid #211e1b;border-radius:10px;box-shadow:3px 3px 0 #211e1b;text-decoration:none;font-weight:700}
+.st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
+.st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
+.nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
+nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
+</style>
+</head>
+<body>
+<main>
+<p class="bc"><a href="../../../?lang=en">Kubernetes Visual</a> / Security and overview · <a href="../../../licao/ecossistema/" hreflang="pt-BR">Versão em português</a></p>
+<h1>The cloud native ecosystem and community</h1>
+<p class="lede">Kubernetes is one piece of a larger ecosystem: what cloud native means, the CNCF, project maturity levels, open standards, and how the community decides on and ships each release.</p>
+<p class="chips"><span>12 min</span><span>Beginner</span><span>11 steps</span></p>
+<a class="cta" href="../../../?lang=en#ecossistema-1">▶ Open the interactive lesson</a>
+<p><small>This is the text version. The interactive lesson has the animated diagram for each step.</small></p>
+<h2>You will learn</h2>
+<ul><li>Understand what cloud native means</li><li>Recognize immutable infrastructure and declarative APIs</li><li>Know the CNCF’s role and the project levels</li><li>Know the open standards (OCI, CRI, CNI, CSI)</li><li>Understand SIGs, KEPs and the release cycle</li></ul>
+<h2>Step by step</h2>
+<section class="st"><h3><span>Step 1 · Context</span>Kubernetes doesn’t work alone</h3>
+<p>The store runs on Kubernetes, but look at what else is in the cluster: containerd starts the containers, Cilium builds the network, Prometheus collects metrics, etcd stores the state, and Helm installed half of it.</p>
+<p>Each of these is a separate open source project with its own team. Together they make up the cloud native ecosystem.</p>
+
+<pre><code>kubectl get pods -A</code></pre></section>
+<section class="st"><h3><span>Step 2 · Concept</span>What cloud native means</h3>
+<p>The CNCF definition (version 1.1, from 2024) talks about loosely coupled systems that work together in a secure, resilient, manageable, sustainable and observable way, in public, private or hybrid clouds.</p>
+<p>The techniques it lists: containers, service meshes, multi-tenancy, microservices, immutable infrastructure, serverless and declarative APIs. In the diagram, the monolith becomes small services (web, cart, pay, api) that deploy and scale separately.</p>
+<p class="nt key"><b>Key idea:</b> Cloud native isn’t “running in the cloud”. It’s a way of building: small pieces, automation, and a system that adjusts itself.</p></section>
+<section class="st"><h3><span>Step 3 · Concept</span>Immutable and declarative</h3>
+<p>Immutable infrastructure: nobody logs into a container to change the app. A new version is a new image, and old pods are replaced by new ones, as in a rolling update.</p>
+<p>Declarative API: you describe the desired state (image: api:v2, 3 replicas) and controllers work until reality matches. It’s the same control loop you’ve seen since the first lesson.</p>
+
+<pre><code>kubectl apply -f api.yaml</code></pre></section>
+<section class="st"><h3><span>Step 4 · Concept</span>The CNCF: a neutral home for projects</h3>
+<p>The Cloud Native Computing Foundation is part of the Linux Foundation. It hosts open source projects and runs the brand, the events (such as KubeCon) and the certifications, including KCNA and KCSA.</p>
+<p>No company owns Kubernetes: competing companies contribute to the same code under open rules.</p>
+</section>
+<section class="st"><h3><span>Step 5 · Concept</span>Sandbox, Incubating and Graduated</h3>
+<p>Every CNCF project has a maturity level. Sandbox is the entry point, for experimental projects. Incubating is for projects whose use and community are growing. Graduated is for stable, widely adopted, production-ready projects.</p>
+<p>There’s also Archived, for inactive projects. Kubernetes is Graduated, as are Prometheus, etcd, containerd, Helm and, since May 2026, OpenTelemetry.</p>
+
+<table><thead><tr><th>Level</th><th>What it signals</th></tr></thead><tbody><tr><td>Sandbox</td><td>Experimental, the entry point</td></tr><tr><td>Incubating</td><td>Use and community growing</td></tr><tr><td>Graduated</td><td>Stable and production ready</td></tr><tr><td>Archived</td><td>Inactive project</td></tr></tbody></table></section>
+<section class="st"><h3><span>Step 6 · Concept</span>Who does what in the ecosystem</h3>
+<p>The CNCF landscape (landscape.cncf.io) sorts hundreds of projects by function. For the exam, know one or two names in each area and what they’re for.</p>
+<p>Every project in this table is Graduated at the CNCF.</p>
+
+<table><thead><tr><th>Function</th><th>Projects</th></tr></thead><tbody><tr><td>Container runtime</td><td>containerd</td></tr><tr><td>Network and policies</td><td>Cilium</td></tr><tr><td>Service mesh</td><td>Istio</td></tr><tr><td>Metrics</td><td>Prometheus</td></tr><tr><td>Telemetry (traces, metrics, logs)</td><td>OpenTelemetry, Jaeger, Fluentd</td></tr><tr><td>Packages</td><td>Helm</td></tr><tr><td>GitOps</td><td>Argo, Flux</td></tr><tr><td>Runtime security</td><td>Falco</td></tr><tr><td>Serverless</td><td>Knative</td></tr></tbody></table></section>
+<section class="st"><h3><span>Step 7 · Concept</span>Open standards: swap the piece, keep the cluster</h3>
+<p>The OCI (Open Container Initiative) standardizes the image and runtime formats: an image built with one tool runs on any compatible runtime.</p>
+<p>Inside Kubernetes, the kubelet talks to the runtime through CRI, to the network through CNI and to disks through CSI. That’s why you can swap containerd for CRI-O, or one network plugin for another, without changing Kubernetes.</p>
+<p class="nt key"><b>Key idea:</b> Open standards avoid vendor lock-in: the interface stays, the implementation changes.</p>
+<pre><code>crictl info</code></pre></section>
+<section class="st"><h3><span>Step 8 · Concept</span>Who decides: SIGs, KEPs and the Steering Committee</h3>
+<p>Kubernetes work is organized into SIGs (Special Interest Groups), such as SIG Network, SIG Node and SIG Security. Each SIG has chairs, a charter and subprojects with owners. Working Groups bring SIGs together for a short time on topics that cut across several of them.</p>
+<p>A big change becomes a KEP (Kubernetes Enhancement Proposal): the document explains the problem, the proposal and how to test it, and is discussed in the open. The Steering Committee steps in when SIGs reach a deadlock.</p>
+</section>
+<section class="st"><h3><span>Step 9 · Concept</span>Three releases a year</h3>
+<p>Kubernetes ships about three minor releases a year. Each cycle has development, code freeze and release, coordinated by the Release Team.</p>
+<p>Each minor release gets patches for about 14 months (12 of standard support and 2 in maintenance mode). In practice, only the three most recent minor releases get fixes: here, 1.37, 1.36 and 1.35. 1.34 no longer gets patches.</p>
+<p class="nt warn"><b>Watch out:</b> A cluster stuck on an old version gets no security fixes. Plan upgrades, one minor version at a time, as in the kubeadm lesson.</p>
+<pre><code>kubectl version</code></pre></section>
+<section class="st"><h3><span>Step 10 · Solution</span>How to take part</h3>
+<p>Everything is public: issues and pull requests on GitHub, open and recorded SIG meetings, discussion on the Kubernetes Slack. Comments like /sig network and /lgtm organize the work.</p>
+<p>Regular contributors move up through roles: member, reviewer, approver and subproject owner. You don’t have to be a programmer: docs, translation, testing and the Release Team count too.</p>
+</section>
+<section class="st"><h3><span>Step 11 · Summary</span>Summary: the ecosystem on one screen</h3>
+<p>Cloud native is a way of building systems: small, immutable, declarative pieces, automated and observable.</p>
+
+<table><thead><tr><th>Topic</th><th>Remember</th></tr></thead><tbody><tr><td>Cloud native</td><td>Loosely coupled, resilient, observable</td></tr><tr><td>CNCF</td><td>Neutral home, part of the Linux Foundation</td></tr><tr><td>Maturity</td><td>Sandbox → Incubating → Graduated (or Archived)</td></tr><tr><td>Standards</td><td>OCI, CRI, CNI, CSI</td></tr><tr><td>Community</td><td>SIGs, Working Groups, KEPs, Steering Committee</td></tr><tr><td>Releases</td><td>~3 a year; patches for the 3 most recent</td></tr></tbody></table></section>
+<a class="cta" href="../../../?lang=en#ecossistema-1">▶ Open the interactive lesson</a>
+<nav class="pn"><a href="../../../en/lesson/rbac/" rel="prev">Previous lesson: Security and RBAC</a><a href="../../../en/lesson/tudo/" rel="next">Next lesson: Putting it all together</a></nav>
+</main>
+</body>
+</html>

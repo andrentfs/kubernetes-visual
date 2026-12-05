@@ -130,6 +130,7 @@ config:{min:12,lvl:'int',mod:1,steps:[
 {k:'solucao',s:()=>({e:[...nodes({},2),CF.api('a0',0,{st:'new',b:['uid 1000','ok']}),CF.api('a1',1,{st:'new',b:['uid 1000','ok']}),blk('atk',...at(-9,-12),'red',tl('attacker'),{s:1.9,h:30,ic:'user'})],f:[['atk','a0',2,'bad']]})},
 {k:'conceito',s:()=>({e:[...nodes({},2),CF.api('a0',0,{st:'new',b:['drop: ALL']}),CF.api('a1',1,{st:'new',b:['+NET_BIND_SERVICE']})]})},
 {k:'conceito',cmd:'kubectl label ns loja pod-security.kubernetes.io/enforce=restricted',s:()=>({e:[node(0,{lb:'ns: loja · restricted',c:'violet'}),node(1,{lb:'node-2'}),CF.api('a0',0,{st:'new'}),pod('bad',0,4,'pend','root',{b:[tl('rejected'),'bad']}),blk('apis',...at(9,-15),'violet','API server',{s:2,h:30,ic:'shield'})],f:[['apis','bad',2,'bad']]})},
+{k:'conceito',cmd:'kubectl label ns loja pod-security.kubernetes.io/warn=restricted pod-security.kubernetes.io/audit=restricted',s:()=>({e:[node(0,{lb:'ns: loja · baseline',c:'violet'}),node(1,{lb:'node-2'}),CF.api('a0',0,{st:'new'}),pod('p2',0,4,'web','app',{b:['warn: restricted']}),blk('apis',...at(9,-15),'violet','API server',{s:2,h:30,ic:'shield',b:['audit']})],f:[['apis','p2',2]]})},
 {k:'resumo',s:()=>({e:[...nodes({},2),CF.api('a0',0,{st:'new'}),CF.api('a1',1,{st:'new'}),CF.cm(),CF.sec()],l:[['cm','a0'],['cm','a1'],['sec','a0'],['sec','a1']]})}
 ]},
 storage:{min:13,lvl:'int',mod:1,steps:[
@@ -183,6 +184,9 @@ observ:{min:12,lvl:'int',mod:2,steps:[
 {k:'conceito',cmd:'kubectl debug -it api-7d9 --image=busybox --target=api',s:()=>({e:[KB(),...nodes({},2),pod('a0',0,1,'ok','distroless',{b:[tl('noShell')]}),pod('dbg',0,3,'new','debug',{ic:'term',b:['ephemeral']}),pod('a1',1,1)],f:[['kc','dbg',2],['dbg','a0',1,'hc']]})},
 {k:'conceito',cmd:"kubectl get pods -o custom-columns=NAME:.metadata.name,NODE:.spec.nodeName",s:()=>({e:[KB('-o jsonpath'),...cp(['api']),...nodes(),pod('a0',0,1),pod('a1',1,1),pod('a2',2,1)],f:[['api','kc',2]]})},
 {k:'tradeoff',cmd:'kubectl api-resources | grep -i ingress',s:()=>({e:[...nodes({},2),blk('old',...at(3,-15),'grey','extensions/v1beta1',{s:2.2,h:30,ic:'log',st:'dead',b:[tl('removed'),'bad']}),blk('new',...at(16,-15),'green','networking.k8s.io/v1',{s:2.2,h:30,ic:'log',b:['Ingress','ok']}),pod('a0',0,1),pod('a1',1,1)],l:[['new','a1']]})},
+{k:'conceito',s:()=>({e:[...nodes({},2),pod('a0',0,1),pod('a1',1,1),blk('lg',...at(-6,-14),'yellow','logs',{s:2,h:28,ic:'log',b:['Loki']}),blk('mt',...at(9.3,-17),'violet','metrics',{s:2,h:28,ic:'gauge',b:['Prometheus']}),blk('tr',...at(26,-14),'blue','traces',{s:2,h:28,ic:'link',b:['Jaeger']})],f:[['a0','lg',1],['a0','mt',1],['a1','tr',1]]})},
+{k:'conceito',cmd:'curl -s http://api:8080/metrics | head',s:()=>({e:[...nodes({},2),pod('a0',0,1,'ok','api',{b:['/metrics']}),pod('a1',1,1,'ok','api',{b:['/metrics']}),blk('pm',...at(9.3,-17),'orange','Prometheus',{s:2.2,h:30,ic:'gauge',b:['scrape 15s']})],f:[['pm','a0',2],['pm','a1',2]]})},
+{k:'conceito',s:()=>({e:[...nodes({},2),pod('a0',0,1,'ok','api',{b:['SDK']}),pod('a1',1,1,'ok','web',{ic:'web',b:['SDK']}),blk('oc',...at(9.3,-17),'violet','collector',{s:2.1,h:30,ic:'loop',b:['OTLP']}),blk('pm',...at(-6,-14),'orange','Prometheus',{s:2,h:28,ic:'gauge'}),blk('jg',...at(26,-14),'blue','Jaeger',{s:2,h:28,ic:'link'})],f:[['a0','oc',1],['a1','oc',1],['oc','pm',2],['oc','jg',2]]})},
 {k:'resumo',s:()=>({e:[KB(),...nodes({},2),blk('ms',...at(9.3,-15),'violet','metrics-server',{s:2.2,h:30,ic:'gauge'}),pod('a0',0,1,'ok','api',{m:35}),pod('a1',1,1,'ok','api',{m:40})],f:[['a0','kc',1],['a1','kc',1]]})}
 ]},
 kubeadm:{min:15,lvl:'int',mod:3,steps:[
@@ -321,11 +325,56 @@ rbac:{min:13,lvl:'int',mod:4,steps:[
 {k:'tradeoff',cmd:'kubectl auth can-i get secrets -n financeiro --as ana',s:()=>({e:[...RB.base({role:1,rb:1}),RB.ana(),RB.ci(),{...blk('apis',...RB.API,'violet','API server',{ic:'shield',b:['403 Forbidden','bad']})}],f:[['ana','apis',2],['apis','f1',1,'bad']]})},
 {k:'resumo',s:()=>({e:[...RB.base({role:1,rb:1,sa:1}),RB.ana(),RB.ci(),blk('cr',...at(18,4),'violet','ClusterRole',{s:2.1,h:32,ic:'log',b:['view']})],l:[['ana','rb'],['rb','role']]})}
 ]},
+/* ---------- Ecossistema e comunidade (KCNA · Cloud Native Architecture). Fontes: docs/kcna-kcsa-references.md ---------- */
+ecossistema:{min:12,lvl:'beg',mod:4,steps:(()=>{
+const B=(id,p,c,lb,ic,b,o={})=>blk(id,...at(...p),c,lb,{s:2,h:28,ic,b:b?(Array.isArray(b)?b:[b]):null,...o});
+const LOJA=(o={})=>[...nodes(),pod('w0',0,1,'web','web',{ic:'web'}),pod('a1',1,1,o.a||'ok','api',{b:o.ab}),pod('d2',2,1,'ok','db',{ic:'db'})];
+const PRJ=()=>[pod('rt',0,4,'other','containerd',{ic:'box'}),pod('cn',1,4,'other','cilium',{ic:'svc'}),pod('pm',2,4,'other','prometheus',{ic:'gauge'})];
+const LV=(hi)=>[B('sb',[-6,-14],hi==='sb'?'yellow':'paper','Sandbox','box',[tl('experimental')]),B('ic',[6,-14],hi==='ic'?'yellow':'paper','Incubating','loop',[tl('growing')]),B('gr',[18,-14],'green','Graduated','shield',[tl('production'),'ok']),B('ar',[30,-14],'grey','Archived','log',[tl('inactive')])];
+const VER=(o={})=>[B('v34',[-6,-14],'grey','v1.34','log',['EOL','bad'],{st:'dead'}),B('v35',[6,-14],'blue','v1.35','log',['patches']),B('v36',[18,-14],'blue','v1.36','log',['patches']),B('v37',[30,-14],o.new?'green':'blue','v1.37','log',[o.new?tl('newest'):'patches',o.new?'ok':''])];
+return[
+{k:'contexto',cmd:'kubectl get pods -A',s:()=>({e:[...LOJA(),...PRJ(),B('hm',[-8,-26],'violet','Helm','box'),B('et',[34,-26],'violet','etcd','db')],f:[['w0','a1',2],['a1','d2',2]]})},
+{k:'conceito',s:()=>({e:[...nodes(),B('mono',[-8,-20],'grey','monolith','box',[tl('oneDeploy')]),pod('w0',0,1,'web','web',{ic:'web'}),pod('c0',2,4,'ok','cart'),pod('a1',1,1,'ok','api'),pod('p1',1,4,'v2','pay'),pod('d2',2,1,'ok','db',{ic:'db'})],f:[['w0','a1',2],['c0','p1',2],['a1','d2',2]]})},
+{k:'conceito',cmd:'kubectl apply -f api.yaml',s:()=>({e:[...nodes(),B('ym',[-8,-20],'paper','api.yaml','log',['image: api:v2']),pod('w0',0,1,'web','web',{ic:'web'}),pod('a0',0,4,'dead','api:v1'),pod('a1',1,1,'new','api:v2'),pod('a2',2,1,'new','api:v2')],f:[['ym','a1',2],['ym','a2',2]]})},
+{k:'conceito',s:()=>({e:[B('cncf',[16,-26],'violet','CNCF','globe',['Linux Foundation'],{s:2.4,h:34}),B('k8s',[-6,-14],'blue','Kubernetes','pod'),B('pm',[16,-10],'orange','Prometheus','gauge'),B('hm',[36,-14],'yellow','Helm','box')],l:[['cncf','k8s'],['cncf','pm'],['cncf','hm']]})},
+{k:'conceito',s:()=>({e:[...LV('gr')],f:[['sb','ic',2],['ic','gr',2]]})},
+{k:'conceito',s:()=>({e:[...LOJA(),pod('rt',0,4,'other','containerd',{ic:'box'}),pod('cn',1,4,'other','cilium',{ic:'svc'}),pod('ot',2,4,'other','otel',{ic:'gauge'}),pod('fc',2,3,'other','falco',{ic:'shield'}),B('ag',[-8,-26],'orange','Argo CD','loop'),B('pm',[34,-26],'orange','Prometheus','gauge')],f:[['ot','pm',2],['ag','a1',1]]})},
+{k:'conceito',cmd:'crictl info',s:()=>({e:[node(1,{lb:'node-2'}),EX.kl(),EX.cri(),EX.cni(),EX.csi(),B('oci',[42,-24],'blue','OCI','box',[tl('imageSpec')])],l:[['kl','cri'],['kl','cni'],['kl','csi'],['oci','cri','d']]})},
+{k:'conceito',s:()=>({e:[B('kep',[16,-14],'paper','KEP','log',['sig-network'],{s:2.3,h:32}),B('sn',[-6,-14],'blue','SIG Network','svc'),B('sd',[4,-28],'blue','SIG Node','srv'),B('ss',[30,-26],'blue','SIG Security','lock'),B('st',[38,-10],'violet','Steering','user',[tl('escalations')])],f:[['sn','kep',2]],l:[['sd','kep'],['ss','kep'],['st','kep','d']]})},
+{k:'conceito',cmd:'kubectl version',s:()=>({e:[...VER()]})},
+{k:'solucao',s:()=>({e:[B('you',[-8,-14],'orange',tl('you'),'user'),B('iss',[4,-20],'paper','issue','log',['/sig network']),B('pr',[18,-24],'paper','PR','link',['/lgtm']),B('ap',[32,-12],'green','approver','shield',['/approve','ok'])],f:[['you','iss',2],['iss','pr',2],['pr','ap',2]]})},
+{k:'resumo',s:()=>({e:[...LOJA(),...PRJ(),B('cncf',[-8,-26],'violet','CNCF','globe',['graduated','ok']),B('kep',[34,-26],'paper','KEP','log',['v1.37'])],l:[['cncf','rt'],['cncf','pm']]})}
+]})()},
 tudo:{min:5,lvl:'beg',mod:4,steps:[
 {k:'resumo',s:()=>({e:[...cp([],at(-3,-16)),...nodes(),users(9),ING(),SV('HPA 2–10'),pod('t0',0,1,'ok','api',{m:41}),pod('t1',1,1,'ok','api',{m:39}),pod('t2',2,1,'ok','api',{m:40}),pod('t3',1,3,'ok','api',{m:42})],f:[['u','ing',3],['ing','sv',3],['sv','t0',1],['sv','t1',1],['sv','t2',1],['sv','t3',1]]})},
 {k:'resumo',s:()=>({e:[...cp(['api','etcd','sched','ctrl'],at(-3,-16)),...nodes({0:{st:'hi'},1:{st:'hi'},2:{st:'hi'}}),users(9),ING(),SV('HPA 2–10'),pod('t0',0,1),pod('t1',1,1),pod('t2',2,1),pod('t3',1,3)],l:[['cp','n0','d'],['cp','n1','d']],f:[['u','ing',3],['ing','sv',3],['sv','t0',1],['sv','t1',1],['sv','t2',1],['sv','t3',1]]})},
 {k:'resumo',cmd:'kubectl get all',s:()=>({e:[...cp(['api','etcd','sched','ctrl'],at(-3,-16)),...nodes(),users(9),ING(),SV(),pod('t0',0,1),pod('t1',1,1),pod('t2',2,1),pod('t3',1,3)],f:[['u','ing',3],['ing','sv',3],['sv','t0',1],['sv','t1',1],['sv','t2',1],['sv','t3',1]]})}
 ]},
+/* ---------- Modelo de ameaças (KCSA · visão geral, ameaças e frameworks). Fontes: docs/kcna-kcsa-references.md ---------- */
+ameacas:{min:16,lvl:'int',mod:5,steps:(()=>{
+const B=(id,p,c,lb,ic,b,o={})=>blk(id,...at(...p),c,lb,{s:2,h:28,ic,b:b?(Array.isArray(b)?b:[b]):null,...o});
+const AP=(o={})=>[pod('w0',0,1,o.w||'web','web',{ic:'web',b:o.wb}),pod('a1',1,1,o.a||'ok','api',{b:o.ab}),pod('d2',2,1,'ok','db',{ic:'db',b:o.db})];
+const X=b=>B('x',[-8,-14],'red',tl('attacker'),'user',b?[b,'bad']:null,{s:1.9,h:30});
+const C4=(b={})=>[{id:'cl',t:'slab',x:-1.5,y:-2,w:16,d:11,th:10,c:'blue',lb:'Cloud',st:b.cl?'hi':''},{id:'cs',t:'slab',x:0.5,y:-0.5,w:12,d:8,z:10,th:10,c:'violet',lb:'Cluster',lr:1,st:b.cs?'hi':''},{id:'ct',t:'slab',x:3,y:1.2,w:7,d:4.6,z:20,th:10,c:'orange',lb:'Container',lr:1,st:b.ct?'hi':''},blk('cc',...[6.5,3.5],'green','Code',{z:30,s:1.8,h:28,ic:'log',b:b.cc?[b.cc]:null,st:b.code?'hi':''})];
+const DV=()=>B('dev',[-8,-14],'paper','git','link');
+const CI=b=>B('ci',[4,-20],'orange','CI','loop',b);
+const REG=b=>B('reg',[18,-24],'blue','registry','db',b);
+return[
+{k:'contexto',s:()=>({e:[...cp([]),...nodes(),...AP(),X('?')],f:[['x','w0',2,'bad']]})},
+{k:'conceito',s:()=>({e:[...C4()]})},
+{k:'conceito',s:()=>({e:[...C4({cc:'TLS · deps',code:1})]})},
+{k:'conceito',s:()=>({e:[...cpb(['api'],{api:{b:['6443 · TLS']}}),...nodes({1:{st:'hi'}}),...AP({ab:['ns: loja']}),pod('kl1',1,4,'other','kubelet',{ic:'srv',b:['10250']}),users(4,...at(-8,-20))],f:[['u','w0',2]],l:[['cp','kl1','d']]})},
+{k:'conceito',cmd:'kubectl get secret db-cred -o yaml',s:()=>({e:[KX(),...cp(['api','etcd']),...nodes(),...AP(),pod('kl1',1,5,'other','kubelet',{ic:'srv'})],f:[['kc','api',2,'tls'],['api','etcd',1,'tls'],['api','kl1',1,'tls']]})},
+{k:'conceito',s:()=>({e:[...cp([]),...nodes(),...AP({w:'web',wb:['S · T · R','bad'],db:['I · D · E','bad']}),X('STRIDE')],f:[['x','w0',2,'bad']]})},
+{k:'problema',s:()=>({e:[...cp([]),...nodes(),...AP({w:'web',wb:[tl('invaded'),'bad']}),pod('cj',1,4,'web','CronJob',{ic:'cal',b:['*/5 * * * *','bad']}),pod('sp',2,4,'web','static',{ic:'pod',b:['manifests/','bad']}),X()],f:[['x','w0',2,'bad']]})},
+{k:'problema',s:()=>({e:[...nodes(),pod('w0',0,1,'web','web',{ic:'web'}),pod('m1',1,1,'web','miner',{ic:'box',m:99}),pod('a4',1,4,'pend','api',{b:['Pending','bad']}),pod('d2',2,1,'ok','db',{ic:'db'}),X()],f:[['x','m1',2,'bad']]})},
+{k:'problema',s:()=>({e:[...nodes(),...AP({w:'web',wb:[tl('invaded'),'bad']}),pod('dn',1,4,'other','CoreDNS',{ic:'svc'}),X()],f:[['x','w0',2,'bad'],['w0','a1',2,'bad'],['w0','dn',1,'bad']]})},
+{k:'conceito',s:()=>({e:[...nodes(),...AP({w:'web',wb:['Initial Access','bad'],ab:['Lateral Movement','bad'],db:['Impact','bad']}),X()],f:[['x','w0',2,'bad'],['w0','a1',2,'bad'],['a1','d2',2,'bad']]})},
+{k:'conceito',cmd:'kube-bench run',s:()=>({e:[...cp([]),...nodes(),...AP(),B('cis',[-8,-14],'orange','CIS','gauge',['kube-bench']),B('nsa',[-8,-26],'blue','NSA/CISA','shield',['v1.2']),B('nist',[36,-14],'blue','NIST','log',['SP 800-190'])],l:[['cis','cp','d'],['nist','a1','d']]})},
+{k:'conceito',cmd:'cosign verify-attestation --type slsaprovenance --key cosign.pub registry.loja.com/api:v3',s:()=>({e:[DV(),CI(['SLSA L2','ok']),REG(['provenance · SBOM','ok']),...nodes(),pod('a1',1,1,'new','api')],f:[['dev','ci',2],['ci','reg',2],['reg','a1',2]]})},
+{k:'solucao',s:()=>({e:[...cp(['api']),...nodes(),...AP({a:'new'}),B('adm',[-8,-14],'violet','admission','shield',['PSA · VAP','ok']),pod('fc',2,4,'other','falco',{ic:'shield'}),B('cis',[36,-14],'orange','kube-bench','gauge',['PASS','ok'])],l:[['adm','cp','d'],['cis','cp','d']]})},
+{k:'resumo',s:()=>({e:[...C4({cc:'✓',code:1})]})}
+]})()},
 hardening:{min:14,lvl:'adv',mod:5,steps:(()=>{
 const KL=(b={})=>[0,1,2].map(i=>pod('kl'+i,i,4,'other','kubelet',{ic:'srv',b:b[i]}));
 const AP=(o={})=>[pod('w0',0,1,'web','web',{ic:'web'}),pod('a1',1,1,o.a1||'ok','api',{b:o.ab}),pod('x',2,1,o.x||'other','app',{ic:'box',b:o.xb})];
@@ -343,6 +392,8 @@ return[
 {k:'solucao',cmd:'kubectl apply -f deny-metadata.yaml',s:()=>({e:[...cp([]),...nodes(),...KL(),...AP({x:'web'}),MD(),POL(['except /32'])],l:[['pol','x','d']],f:[['x','md',2,'bad']]})},
 {k:'solucao',cmd:'kubectl create secret tls loja-tls --cert=tls.crt --key=tls.key',s:()=>({e:[...nodes(),users(6),{...ING(),b:['TLS · loja.com','ok']},blk('sec',...at(4,-24),'yellow','loja-tls',{s:1.9,h:28,ic:'lock'}),SV(),pod('a0',0,1),pod('a1',1,1),pod('a2',2,1)],l:[['sec','ing','d']],f:[['u','ing',2],['ing','sv',2],['sv','a0',1],['sv','a1',1],['sv','a2',1]]})},
 {k:'conceito',cmd:'sha512sum /usr/bin/kubelet',s:()=>({e:[...cp([]),...nodes(),...KL({0:['sha512 ✓','ok'],1:['sha512 ✓','ok'],2:['sha512 ≠','bad']}),...AP()]})},
+{k:'conceito',cmd:'grep -E "bind-address|profiling|service-account" /etc/kubernetes/manifests/kube-controller-manager.yaml',s:()=>({e:[...cpb(['ctrl','sched'],{ctrl:{b:['SA por controller','ok']},sched:{b:['127.0.0.1','ok']}}),...nodes(),...KL(),pod('kp1',1,5,'other','kube-proxy',{ic:'svc',b:['127.0.0.1:10249']}),...AP()]})},
+{k:'conceito',cmd:'ls -l ~/.kube/config',s:()=>({e:[KX(),...cp(['api']),...nodes(),...AP(),blk('kcf',...at(-6,-12),'yellow','kubeconfig',{s:2,h:28,ic:'lock',b:['chmod 600','ok']}),blk('oidc',...at(-10,-28),'violet','OIDC',{s:2,h:28,ic:'user',b:['token 1h','ok']})],l:[['kcf','kc','d'],['oidc','kc','d']],f:[['kc','api',2,'tls']]})},
 {k:'resumo',s:()=>({e:[...cpb(['api'],{api:{b:['CIS ✓','ok']}}),...nodes(),...KL(),...AP({a1:'new'}),MD(),POL()],l:[['pol','x','d']],f:[['x','md',1,'bad']]})}
 ]})()},
 sistema:{min:13,lvl:'adv',mod:5,steps:(()=>{
@@ -400,6 +451,7 @@ return[
 {k:'solucao',cmd:'cosign verify --key cosign.pub registry.loja.com/api:v3',s:()=>({e:[DEV(),CI(['cosign sign','ok']),REG([tl('signed'),'ok']),...P()],f:[['ci','reg',2],['reg','p1',1]]})},
 {k:'solucao',cmd:'kubectl run x --image=docker.io/evil/miner',s:()=>({e:[DEV(),CI(),REG(),ADM(['registry.loja.com/*']),...P({x:['denied','bad']})],l:[['adm','x','d']]})},
 {k:'tradeoff',cmd:'kubectl set image deploy/api api=registry.loja.com/api@sha256:<digest>',s:()=>({e:[DEV(),CI(),REG(['@sha256','ok']),...P({b:[tl('pinned')]})],f:[['reg','p1',2]]})},
+{k:'conceito',cmd:'kubectl get validatingadmissionpolicies',s:()=>({e:[DEV(),CI(),REG(),ADM(['VAP · CEL','ok']),...P({x:['denied: :latest','bad']})],l:[['adm','x','d']]})},
 {k:'resumo',s:()=>({e:[DEV(),CI(['scan · sign','ok']),REG(['✓','ok']),ADM(),...P()],f:[['dev','ci',1],['ci','reg',1],['reg','p1',1]]})}
 ]})()},
 runtime:{min:14,lvl:'adv',mod:5,steps:(()=>{
@@ -502,4 +554,4 @@ return[
 ]})()}
 
 };};
-window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','tudo','hardening','sistema','isolamento','supply','runtime','istio','cilium','gitops'];
+window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','ecossistema','tudo','ameacas','hardening','sistema','isolamento','supply','runtime','istio','cilium','gitops'];

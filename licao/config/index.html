@@ -46,7 +46,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p class="bc"><a href="../../?lang=pt">Kubernetes Visual</a> / Rodando apps · <a href="../../en/lesson/config/" hreflang="en">English version</a></p>
 <h1>ConfigMaps, Secrets e SecurityContext</h1>
 <p class="lede">Tirar configuração e senhas de dentro da imagem, e rodar containers com o mínimo de poder.</p>
-<p class="chips"><span>12 min</span><span>Intermediário</span><span>11 passos</span></p>
+<p class="chips"><span>12 min</span><span>Intermediário</span><span>12 passos</span></p>
 <a class="cta" href="../../?lang=pt#config-1">▶ Abrir a lição interativa</a>
 <p><small>Esta é a versão em texto. A lição interativa tem o diagrama animado de cada passo.</small></p>
 <h2>Você vai aprender</h2>
@@ -99,7 +99,13 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 
 <table><thead><tr><th>Nível</th><th>O que exige</th></tr></thead><tbody><tr><td>privileged</td><td>Nada, tudo liberado</td></tr><tr><td>baseline</td><td>Bloqueia o mais perigoso</td></tr><tr><td>restricted</td><td>Boas práticas completas</td></tr></tbody></table>
 <pre><code>kubectl label ns loja pod-security.kubernetes.io/enforce=restricted</code></pre></section>
-<section class="st"><h3><span>Passo 11 · Resumo</span>Resumo: configuração e segurança do pod</h3>
+<section class="st"><h3><span>Passo 11 · Conceito</span>Pod Security: enforce, audit e warn</h3>
+<p>Cada namespace pode ter três rótulos, um por modo: enforce recusa o pod que viola o perfil; audit deixa entrar e marca o evento no audit log; warn deixa entrar e mostra um aviso para quem aplicou.</p>
+<p>Um caminho seguro: enforce=baseline, com warn e audit em restricted. Você vê o que quebraria antes de apertar. O rótulo -version (por exemplo, enforce-version=v1.37) prende as regras de uma versão.</p>
+
+<table><thead><tr><th>Modo</th><th>Pod que viola</th></tr></thead><tbody><tr><td>enforce</td><td>É recusado</td></tr><tr><td>audit</td><td>Entra; vai para o audit log</td></tr><tr><td>warn</td><td>Entra; aviso para o usuário</td></tr></tbody></table>
+<pre><code>kubectl label ns loja pod-security.kubernetes.io/warn=restricted pod-security.kubernetes.io/audit=restricted</code></pre></section>
+<section class="st"><h3><span>Passo 12 · Resumo</span>Resumo: configuração e segurança do pod</h3>
 <p>A imagem é a mesma em todo lugar; o que muda vem de ConfigMaps e Secrets, e o container roda com o mínimo de poder.</p>
 
 <table><thead><tr><th>Recurso</th><th>Para quê</th></tr></thead><tbody><tr><td>ConfigMap</td><td>Configuração comum</td></tr><tr><td>Secret</td><td>Senhas, tokens, certificados</td></tr><tr><td>securityContext</td><td>Usuário, permissões, disco</td></tr><tr><td>Pod Security</td><td>Regras por namespace</td></tr></tbody></table></section>

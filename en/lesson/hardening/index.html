@@ -46,11 +46,11 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p class="bc"><a href="../../../?lang=en">Kubernetes Visual</a> / Advanced security (CKS) · <a href="../../../licao/hardening/" hreflang="pt-BR">Versão em português</a></p>
 <h1>Cluster security: CIS, API, tokens, metadata and TLS</h1>
 <p class="lede">Closing the doors a default install leaves open: CIS benchmark, API access, tokens, cloud metadata, TLS and binaries.</p>
-<p class="chips"><span>14 min</span><span>Advanced</span><span>11 steps</span></p>
+<p class="chips"><span>14 min</span><span>Advanced</span><span>13 steps</span></p>
 <a class="cta" href="../../../?lang=en#hardening-1">▶ Open the interactive lesson</a>
 <p><small>This is the text version. The interactive lesson has the animated diagram for each step.</small></p>
 <h2>You will learn</h2>
-<ul><li>See the cluster’s attack surface</li><li>Run kube-bench and fix a failure</li><li>Edit the kube-apiserver without losing the cluster</li><li>Restrict access to the API and to tokens</li><li>Block the cloud metadata endpoint</li><li>Set up TLS on Ingress and verify binaries</li></ul>
+<ul><li>See the cluster’s attack surface</li><li>Run kube-bench and fix a failure</li><li>Edit the kube-apiserver without losing the cluster</li><li>Restrict access to the API and to tokens</li><li>Block the cloud metadata endpoint</li><li>Set up TLS on Ingress and verify binaries</li><li>Protect control plane components and clients</li></ul>
 <h2>Step by step</h2>
 <section class="st"><h3><span>Step 1 · Context</span>Where a cluster can be attacked</h3>
 <p>A freshly installed cluster has several entry points: the API server (6443), etcd (2379), the kubelet on each node (10250) and, in the cloud, the machine’s metadata service (169.254.169.254).</p>
@@ -100,12 +100,22 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p>Compute it with sha512sum (or sha256sum) and compare with the value published for your version and architecture. Different value: don’t use it.</p>
 
 <pre><code>sha512sum /usr/bin/kubelet</code></pre></section>
-<section class="st"><h3><span>Step 11 · Summary</span>Summary: closing the cluster’s entry points</h3>
+<section class="st"><h3><span>Step 11 · Concept</span>Controller-manager, scheduler and kube-proxy</h3>
+<p>The controller-manager holds powerful credentials. With --use-service-account-credentials=true, each controller runs with its own ServiceAccount, and RBAC limits each one. kubeadm already sets this.</p>
+<p>The controller-manager and scheduler expose an HTTPS port (10257 and 10259). With --bind-address=127.0.0.1, only the node itself can reach them. CIS also asks for --profiling=false. kube-proxy keeps its metrics on 127.0.0.1:10249 by default and uses its own kubeconfig, which must be protected.</p>
+
+<pre><code>grep -E &quot;bind-address|profiling|service-account&quot; /etc/kubernetes/manifests/kube-controller-manager.yaml</code></pre></section>
+<section class="st"><h3><span>Step 12 · Concept</span>A kubeconfig is a key</h3>
+<p>Whoever has the file has the access: a kubeconfig carries a certificate or a token. kubeadm’s admin.conf is cluster-admin, and shouldn’t be copied to laptops or CI.</p>
+<p>Protect the file (chmod 600), give each person their own credential with minimal RBAC, and prefer short-lived tokens, through OIDC or an exec credential plugin, over long-lived certificates you can’t revoke.</p>
+<p class="nt warn"><b>Watch out:</b> A leaked client certificate stays valid until it expires: Kubernetes has no revocation list for them.</p>
+<pre><code>ls -l ~/.kube/config</code></pre></section>
+<section class="st"><h3><span>Step 13 · Summary</span>Summary: closing the cluster’s entry points</h3>
 <p>Review the cluster with kube-bench and fix it layer by layer, always backing up what you edit.</p>
 
 <table><thead><tr><th>Layer</th><th>What to do</th></tr></thead><tbody><tr><td>Control plane</td><td>kube-bench and fixes in the manifests</td></tr><tr><td>API</td><td>Node,RBAC, NodeRestriction, nothing for anonymous</td></tr><tr><td>Tokens</td><td>automountServiceAccountToken: false</td></tr><tr><td>Metadata</td><td>egress with except 169.254.169.254/32</td></tr><tr><td>Ingress</td><td>tls Secret + spec.tls</td></tr><tr><td>Binaries</td><td>Check the published hash</td></tr></tbody></table></section>
 <a class="cta" href="../../../?lang=en#hardening-1">▶ Open the interactive lesson</a>
-<nav class="pn"><a href="../../../en/lesson/tudo/" rel="prev">Previous lesson: Putting it all together</a><a href="../../../en/lesson/sistema/" rel="next">Next lesson: System hardening: host, ports, AppArmor and seccomp</a></nav>
+<nav class="pn"><a href="../../../en/lesson/ameacas/" rel="prev">Previous lesson: Threat model: 4Cs, boundaries and frameworks</a><a href="../../../en/lesson/sistema/" rel="next">Next lesson: System hardening: host, ports, AppArmor and seccomp</a></nav>
 </main>
 </body>
 </html>

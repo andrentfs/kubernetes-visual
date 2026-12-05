@@ -35,45 +35,45 @@ Os passos estão no formato `lição-passo`, por exemplo `cluster-5` para o pass
 | | Security | ✅ | rbac, config-7..10, netpol | — |
 | | Troubleshooting | ✅ | trouble, observ, nodefail | — |
 | | Storage | ✅ | storage, extend-3 | — |
-| Cloud Native Application Delivery (16%) | Application Delivery | ✅ | rollout, helm, workloads-10..11, gitops | GitOps está no módulo 07, marcado "fora das provas". Ele vale para a KCNA, então o selo do módulo precisa dizer isso |
+| Cloud Native Application Delivery (16%) | Application Delivery | ✅ | rollout, helm, workloads-10..11, gitops | — (o módulo 07 agora diz "fora da CKA, CKAD e CKS", e as perguntas do GitOps têm selo KCNA) |
 | | Debugging | ✅ | observ, trouble, probes | — |
-| Cloud Native Architecture (12%) | Observability | ◐ | observ (logs, events, `kubectl top`), istio-9 (tracing), cilium-8 (Hubble) | Os três sinais (logs, métricas e traces), Prometheus (coleta por *pull*, exporters, PromQL básico) e OpenTelemetry |
-| | Cloud Native Ecosystem and Principles | ✗ | intro-10 (estado desejado) | O que é cloud native, a CNCF, os níveis de maturidade dos projetos (sandbox, incubating, graduated), o landscape e os princípios (automação, imutabilidade, microsserviços) |
-| | Cloud Native Community and Collaboration | ✗ | — | Governança aberta, SIGs, KEPs, ciclo de releases do Kubernetes e como contribuir |
+| Cloud Native Architecture (12%) | Observability | ✅ | observ-1..9, observ-10..12 (três sinais, Prometheus, OpenTelemetry), istio-9, cilium-8 | — |
+| | Cloud Native Ecosystem and Principles | ✅ | ecossistema-1..7, intro-10 | — |
+| | Cloud Native Community and Collaboration | ✅ | ecossistema-8..10 | — |
 
 ## KCSA
 
 | Domínio (peso) | Subtema | | Onde o site ensina | O que falta |
 |---|---|---|---|---|
-| Overview of Cloud Native Security (14%) | The 4Cs of Cloud Native Security | ✗ | hardening-1 (entradas do cluster), runtime-4 (ameaças por camada) | As camadas Cloud, Cluster, Container e Code, e o que proteger em cada uma |
+| Overview of Cloud Native Security (14%) | The 4Cs of Cloud Native Security | ✅ | ameacas-2..3 | — |
 | | Cloud Provider and Infrastructure Security | ✅ | hardening-7..8, sistema-2..5 | — |
-| | Controls and Frameworks | ◐ | hardening-2..3 (CIS Benchmark) | Outros controles e frameworks além do CIS |
+| | Controls and Frameworks | ✅ | hardening-2..3, ameacas-11 | — |
 | | Isolation Techniques | ✅ | isolamento-6..8, sistema-6..9, netpol | — |
 | | Artifact Repository and Image Security | ✅ | images-5..8, supply | — |
 | | Workload and Application Code Security | ✅ | config-7..10, images-8, runtime-6 | — |
 | Kubernetes Cluster Component Security (22%) | API Server | ✅ | rbac-3, hardening-3..5 | — |
-| | Controller Manager | ◐ | cluster-6, nodefail-1, trouble-10 | A parte de segurança: credenciais por controller, chave das ServiceAccounts e portas expostas |
-| | Scheduler | ◐ | cluster-5, sistema-3 (porta 10259), trouble-10 | A parte de segurança: bind só local e autenticação |
+| | Controller Manager | ✅ | cluster-6, hardening-11 | — |
+| | Scheduler | ✅ | cluster-5, sistema-3, hardening-11 | — |
 | | Kubelet | ✅ | cluster-7, sistema-3, hardening (pergunta sobre NodeRestriction) | — |
 | | Container Runtime | ✅ | cluster-8, extend-2, isolamento-7..8 | — |
-| | KubeProxy | ◐ | network-3, cilium-1, cilium-5 | A parte de segurança: porta de métricas, kubeconfig próprio |
+| | KubeProxy | ✅ | network-3, hardening-11 | — |
 | | Pod | ✅ | config-7..10 | — |
 | | Etcd | ✅ | cluster-4, kubeadm-9..10, isolamento-3..4, sistema-3 | — |
 | | Container Networking | ✅ | network-2, netpol, cilium, istio | — |
-| | Client Security | ◐ | kubeadm-6 (kubeconfig) | Proteger o kubeconfig, credenciais de curta duração e plugins de autenticação |
-| | Storage | ◐ | storage-3 (hostPath), isolamento-3 (Secrets cifrados) | Riscos de volumes (hostPath, permissões) reunidos num só lugar |
+| | Client Security | ✅ | kubeadm-6, hardening-12 | — |
+| | Storage | ◐ | storage-3 (hostPath), isolamento-3 (Secrets cifrados), ameacas-7 (hostPath com escrita) | Um passo que reúna os riscos de volumes (permissões, fsGroup, hostPath) |
 | Kubernetes Security Fundamentals (22%) | Pod Security Standards | ✅ | config-10, isolamento-6 | — |
-| | Pod Security Admissions | ◐ | config-10 | Os três modos (enforce, audit, warn) e as versões do perfil |
+| | Pod Security Admissions | ✅ | config-10..11 | — |
 | | Authentication | ✅ | rbac-3..4, hardening-5, kubeadm-12 | — |
 | | Secrets | ✅ | config-5..6, isolamento-2..5, rbac-11 | — |
 | | Isolation and Segmentation | ✅ | isolamento-6, netpol | — |
 | | Audit Logging | ✅ | runtime-7..9 | — |
 | | Network Policy | ✅ | netpol, hardening-8, cilium-6 | — |
-| Kubernetes Threat Model (16%) | Kubernetes Trust Boundaries and Data Flow | ✗ | — | As fronteiras de confiança do cluster e por onde os dados passam |
-| | Persistence | ◐ | runtime-5 (fase do ataque) | Como um invasor fica no cluster (static pods, CronJobs, imagens alteradas, credenciais) |
-| | Denial of Service | ◐ | sched-3..4, isolamento-6 | Ligar quotas e limites à ameaça de negação de serviço |
+| Kubernetes Threat Model (16%) | Kubernetes Trust Boundaries and Data Flow | ✅ | ameacas-4..5 | — |
+| | Persistence | ✅ | ameacas-7, runtime-5 | — |
+| | Denial of Service | ✅ | ameacas-8, sched-3..4, isolamento-6 | — |
 | | Malicious Code Execution and Compromised Applications in Containers | ✅ | runtime-1..6, isolamento-7..8 | — |
-| | Attacker on the Network | ◐ | istio-1, netpol-1, isolamento-9 | Reunir as ameaças de rede: escuta, movimento lateral e falsificação |
+| | Attacker on the Network | ✅ | ameacas-9, netpol, isolamento-9 | — |
 | | Access to Sensitive Data | ✅ | hardening-7..8, rbac-11, isolamento-2..5 | — |
 | | Privilege Escalation | ✅ | config-7..9, sistema-6..9, rbac-11 | — |
 | Platform Security (16%) | Supply Chain Security | ✅ | supply | — |
@@ -82,22 +82,19 @@ Os passos estão no formato `lição-passo`, por exemplo `cluster-5` para o pass
 | | Service Mesh | ✅ | istio, cilium-10 | — |
 | | PKI | ✅ | kubeadm-12, istio-4 | — |
 | | Connectivity | ✅ | istio, cilium-9, hardening-9 | — |
-| | Admission Control | ◐ | rbac-3, config-10, supply-8 | Webhooks de admissão (validação e mutação) e ValidatingAdmissionPolicy |
-| Compliance and Security Frameworks (10%) | Compliance Frameworks | ◐ | hardening-2 (CIS) | Outros frameworks e o que cada um pede |
-| | Threat Modeling Frameworks | ◐ | runtime-5 (MITRE ATT&CK) | STRIDE e a matriz de ameaças para Kubernetes |
-| | Supply Chain Compliance | ◐ | supply-5 (SBOM), supply-7 (assinaturas) | SLSA e procedência (provenance) |
-| | Automation and Tooling | ✅ | hardening-2, supply-3, supply-6, runtime-2 | — |
+| | Admission Control | ✅ | rbac-3, config-10..11, supply-8, supply-10 | — |
+| Compliance and Security Frameworks (10%) | Compliance Frameworks | ✅ | hardening-2, ameacas-11 | — |
+| | Threat Modeling Frameworks | ✅ | ameacas-6, ameacas-10, runtime-5 | — |
+| | Supply Chain Compliance | ✅ | supply-5, supply-7, ameacas-12 | — |
+| | Automation and Tooling | ✅ | hardening-2, supply-3, supply-6, runtime-2, ameacas-13 | — |
 
 ## Resumo
 
 | Prova | ✅ | ◐ | ✗ |
 |---|---|---|---|
-| KCNA (13 subtemas) | 10 | 1 | 2 |
-| KCSA (42 subtemas) | 26 | 14 | 2 |
+| KCNA (13 subtemas) | 13 | 0 | 0 |
+| KCSA (42 subtemas) | 41 | 1 | 0 |
 
-As lacunas se concentram em dois blocos:
+Atualizado em 04/12/2026, depois das lições *Ecossistema e comunidade cloud native* (módulo 05) e *Modelo de ameaças* (módulo 06) e dos passos acrescentados em observ, hardening, config e supply. Fontes em [`kcna-kcsa-references.md`](kcna-kcsa-references.md).
 
-1. **KCNA, Cloud Native Architecture (12%)**: ecossistema, comunidade e a parte de observabilidade além do `kubectl`.
-2. **KCSA, visão geral, modelo de ameaças e frameworks (40% somados)**: 4Cs, fronteiras de confiança, classes de ameaça e frameworks de conformidade e de modelagem de ameaças.
-
-O restante são acréscimos curtos (um ou dois passos) em lições que já existem.
+Na primeira versão do mapa (mesma data) eram KCNA 10/1/2 e KCSA 26/14/2. Falta só **Storage** (KCSA, Cluster Component Security) ganhar um passo próprio.

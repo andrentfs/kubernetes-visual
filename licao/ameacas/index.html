@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Modelo de ameaças: 4Cs, fronteiras e frameworks — Kubernetes Visual</title>
+<meta name="description" content="Antes de configurar defesas, pense como o atacante: as camadas da segurança cloud native, as fronteiras de confiança do cluster, as ameaças mais comuns e os frameworks que organizam tudo isso. Lição do curso visual e interativo de Kubernetes.">
+<meta name="author" content="André Luiz">
+<link rel="canonical" href="https://andrentfs.github.io/kubernetes-visual/licao/ameacas/">
+<link rel="icon" href="https://andrentfs.github.io/kubernetes-visual/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/ameacas/">
+<link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/ameacas/">
+<link rel="alternate" hreflang="x-default" href="https://andrentfs.github.io/kubernetes-visual/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kubernetes Visual">
+<meta property="og:title" content="Modelo de ameaças: 4Cs, fronteiras e frameworks">
+<meta property="og:description" content="Antes de configurar defesas, pense como o atacante: as camadas da segurança cloud native, as fronteiras de confiança do cluster, as ameaças mais comuns e os frameworks que organizam tudo isso.">
+<meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/licao/ameacas/">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Modelo de ameaças: 4Cs, fronteiras e frameworks">
+<meta name="twitter:description" content="Antes de configurar defesas, pense como o atacante: as camadas da segurança cloud native, as fronteiras de confiança do cluster, as ameaças mais comuns e os frameworks que organizam tudo isso.">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Modelo de ameaças: 4Cs, fronteiras e frameworks","description":"Antes de configurar defesas, pense como o atacante: as camadas da segurança cloud native, as fronteiras de confiança do cluster, as ameaças mais comuns e os frameworks que organizam tudo isso.","url":"https://andrentfs.github.io/kubernetes-visual/licao/ameacas/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT16M","educationalLevel":"Intermediário","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<style>
+body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
+a{color:#1d4ed8}.bc{font-size:.85rem;color:#6b6259}.bc a{color:inherit}
+h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
+.chips span{display:inline-block;border:1.5px solid #211e1b;border-radius:99px;padding:.05rem .6rem;margin:0 .3rem .3rem 0;font-size:.8rem;background:#fffaf3}
+.cta{display:inline-block;margin:1rem 0;padding:.7rem 1.1rem;background:#cfe7b9;color:#211e1b;border:2px solid #211e1b;border-radius:10px;box-shadow:3px 3px 0 #211e1b;text-decoration:none;font-weight:700}
+.st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
+.st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
+.nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
+nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
+</style>
+</head>
+<body>
+<main>
+<p class="bc"><a href="../../?lang=pt">Kubernetes Visual</a> / Segurança avançada (CKS) · <a href="../../en/lesson/ameacas/" hreflang="en">English version</a></p>
+<h1>Modelo de ameaças: 4Cs, fronteiras e frameworks</h1>
+<p class="lede">Antes de configurar defesas, pense como o atacante: as camadas da segurança cloud native, as fronteiras de confiança do cluster, as ameaças mais comuns e os frameworks que organizam tudo isso.</p>
+<p class="chips"><span>16 min</span><span>Intermediário</span><span>14 passos</span></p>
+<a class="cta" href="../../?lang=pt#ameacas-1">▶ Abrir a lição interativa</a>
+<p><small>Esta é a versão em texto. A lição interativa tem o diagrama animado de cada passo.</small></p>
+<h2>Você vai aprender</h2>
+<ul><li>Explicar os 4Cs da segurança cloud native</li><li>Mapear fronteiras de confiança e fluxo de dados</li><li>Usar STRIDE para levantar ameaças</li><li>Reconhecer persistência, negação de serviço e ataques de rede</li><li>Conhecer CIS, NSA/CISA, NIST e SLSA</li></ul>
+<h2>Passo a passo</h2>
+<section class="st"><h3><span>Passo 1 · Contexto</span>Por onde começar a proteger?</h3>
+<p>A loja tem control plane, três nodes e pods de web, api e banco. Do lado de fora, alguém quer entrar. Ligar todas as defesas sem critério gasta tempo e ainda deixa buracos.</p>
+<p>Um modelo de ameaças responde a três perguntas: o que proteger, de quem e por onde o ataque pode vir. As próximas lições de segurança são as respostas.</p>
+</section>
+<section class="st"><h3><span>Passo 2 · Conceito</span>Os 4Cs: Cloud, Cluster, Container e Code</h3>
+<p>A documentação do Kubernetes descreveu a segurança cloud native em quatro camadas, uma dentro da outra: Cloud (ou o datacenter), Cluster, Container e Code.</p>
+<p>Cada camada depende da de fora. Um código perfeito não salva um cluster com o API server aberto na internet, nem uma conta de nuvem com credenciais vazadas. É a defesa em profundidade.</p>
+<p class="nt key"><b>Ideia-chave:</b> A documentação atual organiza o mesmo tema pelas fases do ciclo de vida: Develop, Distribute, Deploy e Runtime. A prova KCSA ainda cobra os 4Cs pelo nome.</p></section>
+<section class="st"><h3><span>Passo 3 · Conceito</span>O que proteger em cada camada</h3>
+<p>Cada C tem seus controles, e quase todos já aparecem em outras lições deste curso.</p>
+
+<table><thead><tr><th>Camada</th><th>Exemplos de controle</th></tr></thead><tbody><tr><td>Cloud</td><td>IAM mínimo, rede privada, bloquear 169.254.169.254</td></tr><tr><td>Cluster</td><td>RBAC, admissão, NetworkPolicy, audit log, Secrets cifrados</td></tr><tr><td>Container</td><td>Imagem mínima e escaneada, sem root, seccomp e AppArmor</td></tr><tr><td>Code</td><td>TLS, dependências atualizadas, sem senha no código</td></tr></tbody></table></section>
+<section class="st"><h3><span>Passo 4 · Conceito</span>Fronteiras de confiança</h3>
+<p>Uma fronteira de confiança é onde o nível de confiança muda, e todo pedido que a cruza precisa ser verificado. No cluster: internet → Ingress; quem chama → API server (6443); control plane → kubelet (10250); container → kernel do node; e namespace → namespace.</p>
+<p>A auditoria de segurança do Kubernetes de 2019, patrocinada pela CNCF, montou o modelo de ameaças a partir dessas zonas e dos dados que passam entre elas.</p>
+</section>
+<section class="st"><h3><span>Passo 5 · Conceito</span>Seguindo os dados</h3>
+<p>Siga um kubectl get secret: o pedido sai do kubectl em TLS, passa por autenticação, RBAC e admissão no API server e é lido do etcd. Para o pod usar o Secret, o API server entrega ao kubelet do node, que monta no container.</p>
+<p>Cada seta é um lugar para proteger: TLS em todas, Secrets cifrados no etcd, kubelet que só lê o que é dos pods dele (NodeRestriction).</p>
+
+<pre><code>kubectl get secret db-cred -o yaml</code></pre></section>
+<section class="st"><h3><span>Passo 6 · Conceito</span>STRIDE: seis perguntas para cada peça</h3>
+<p>O STRIDE, da Microsoft, ajuda a não esquecer nenhum tipo de ameaça. Para cada componente e cada seta do fluxo, pergunte se dá para:</p>
+
+<table><thead><tr><th>Letra</th><th>Ameaça</th><th>No cluster</th></tr></thead><tbody><tr><td>S</td><td>Spoofing (se passar por outro)</td><td>Token roubado de ServiceAccount</td></tr><tr><td>T</td><td>Tampering (alterar)</td><td>Imagem trocada no registry</td></tr><tr><td>R</td><td>Repudiation (negar que fez)</td><td>Sem audit log, ninguém prova</td></tr><tr><td>I</td><td>Information disclosure (vazar)</td><td>Secret em variável aparecendo em log</td></tr><tr><td>D</td><td>Denial of service (derrubar)</td><td>Pod sem limits esgota o node</td></tr><tr><td>E</td><td>Elevation of privilege (subir de nível)</td><td>Pod privilegiado escapa para o node</td></tr></tbody></table></section>
+<section class="st"><h3><span>Passo 7 · Problema</span>Persistência: o invasor quer voltar</h3>
+<p>Depois de entrar, o atacante quer ficar, mesmo que alguém apague o pod. A matriz de ameaças para Kubernetes da Microsoft lista técnicas como: um CronJob que recria o acesso, um static pod em /etc/kubernetes/manifests, um container com backdoor, um hostPath com escrita no node, um webhook de admissão malicioso e o token da ServiceAccount.</p>
+<p>Defesas: RBAC sem create em cronjobs e webhooks para quem não precisa, Pod Security restricted (sem hostPath), audit log e Falco olhando o que muda.</p>
+</section>
+<section class="st"><h3><span>Passo 8 · Problema</span>Negação de serviço</h3>
+<p>Um pod sem limits começa a minerar criptomoeda: usa toda a CPU do node, e o pod da api que precisava entrar fica Pending. A matriz chama isso de resource hijacking e denial of service.</p>
+<p>Defesas: requests e limits em todo container, LimitRange com padrões, ResourceQuota por namespace e o API Priority and Fairness, que impede um cliente de afogar o API server.</p>
+</section>
+<section class="st"><h3><span>Passo 9 · Problema</span>Atacante na rede</h3>
+<p>Por padrão, todo pod fala com todo pod. Um pod invadido chega direto à api e ao banco, pode tentar envenenar o DNS (CoreDNS poisoning) ou falsificar ARP e IP, e o tráfego entre pods viaja em texto puro.</p>
+<p>Defesas: NetworkPolicy com default deny, mTLS entre serviços (service mesh), e tirar NET_RAW dos containers (o perfil restricted tira todas as capabilities).</p>
+</section>
+<section class="st"><h3><span>Passo 10 · Conceito</span>MITRE ATT&amp;CK e a matriz do Kubernetes</h3>
+<p>O MITRE ATT&amp;CK descreve ataques reais em táticas, que são os objetivos do atacante: acesso inicial, execução, persistência, escalada de privilégios, evasão, acesso a credenciais, descoberta, movimento lateral, coleta e impacto. A matriz da Microsoft aplica essas táticas ao Kubernetes, com técnicas para cada uma.</p>
+<p>O STRIDE ajuda a desenhar o sistema; o ATT&amp;CK ajuda a detectar e investigar ataques, como na lição de segurança em execução.</p>
+</section>
+<section class="st"><h3><span>Passo 11 · Conceito</span>Frameworks de conformidade</h3>
+<p>O CIS Kubernetes Benchmark lista configurações recomendadas, uma a uma, e o kube-bench confere o cluster contra ele. O Kubernetes Hardening Guide da NSA e da CISA (versão 1.2, de 2022) cobre pods, rede, autenticação, auditoria e upgrades. O NIST SP 800-190 é o guia de segurança de containers do governo americano.</p>
+<p>Normas de setor e auditorias pedem provas de controle. Esses guias dão a lista do que conferir, e as ferramentas geram a evidência.</p>
+
+<pre><code>kube-bench run</code></pre></section>
+<section class="st"><h3><span>Passo 12 · Conceito</span>Cadeia de suprimentos em conformidade: SLSA</h3>
+<p>O SLSA (Supply-chain Levels for Software Artifacts) mede a confiança no build. Build L1: o build gera procedência (provenance), o registro de quem construiu, como e com quais entradas. L2: o build roda numa plataforma hospedada que assina essa procedência. L3: a plataforma é reforçada, e um build não interfere no outro nem acessa as chaves de assinatura.</p>
+<p>Junto com o SBOM e a assinatura da imagem (lição de cadeia de suprimentos), dá para provar de onde veio cada pod.</p>
+
+<pre><code>cosign verify-attestation --type slsaprovenance --key cosign.pub registry.loja.com/api:v3</code></pre></section>
+<section class="st"><h3><span>Passo 13 · Solução</span>Automatizar a conformidade</h3>
+<p>Conferir à mão não escala. Na admissão, o Pod Security Admission aplica os perfis, e a ValidatingAdmissionPolicy (ou ferramentas como Kyverno e Gatekeeper) barra o que foge da regra antes de entrar no cluster.</p>
+<p>Na operação, kube-bench roda o CIS periodicamente, scanners olham imagens e manifestos, o Falco vigia o que roda e o audit log guarda quem fez o quê.</p>
+</section>
+<section class="st"><h3><span>Passo 14 · Resumo</span>Resumo: pensar antes de proteger</h3>
+<p>Comece pelo modelo: camadas, fronteiras, fluxos e ameaças. Depois escolha os controles e meça com os frameworks.</p>
+
+<table><thead><tr><th>Tema</th><th>Guarde</th></tr></thead><tbody><tr><td>4Cs</td><td>Cloud, Cluster, Container, Code: de fora para dentro</td></tr><tr><td>Fronteiras</td><td>Onde a confiança muda: verificar tudo que cruza</td></tr><tr><td>STRIDE</td><td>Spoofing, Tampering, Repudiation, Info disclosure, DoS, Elevation</td></tr><tr><td>Ameaças</td><td>Persistência, DoS, rede, dados sensíveis, escalada</td></tr><tr><td>Frameworks</td><td>CIS, NSA/CISA, NIST SP 800-190, MITRE ATT&amp;CK</td></tr><tr><td>Cadeia</td><td>SLSA, procedência, SBOM, assinatura</td></tr></tbody></table></section>
+<a class="cta" href="../../?lang=pt#ameacas-1">▶ Abrir a lição interativa</a>
+<nav class="pn"><a href="../../licao/tudo/" rel="prev">Lição anterior: Juntando tudo</a><a href="../../licao/hardening/" rel="next">Próxima lição: Segurança do cluster: CIS, API, tokens, metadados e TLS</a></nav>
+</main>
+</body>
+</html>

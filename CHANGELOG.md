@@ -4,6 +4,13 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added — toward Kubestronaut: KCNA and KCSA content inside the course
+- **New lesson in module 05: “The cloud native ecosystem and community”** (11 steps): what cloud native means (CNCF definition v1.1), immutable and declarative, the CNCF, Sandbox → Incubating → Graduated (and Archived), the landscape, open standards (OCI, CRI, CNI, CSI), SIGs, KEPs and the Steering Committee, ~3 releases a year with ~14 months of patches, and how to take part.
+- **New lesson in module 06: “Threat model: 4Cs, boundaries and frameworks”** (14 steps): the 4Cs, trust boundaries and data flow, STRIDE, persistence, denial of service, attacker on the network, MITRE ATT&CK and the Kubernetes threat matrix, CIS, NSA/CISA and NIST SP 800-190, SLSA and provenance, and automating compliance.
+- **Steps added to existing lessons**: logs, metrics and traces, Prometheus and OpenTelemetry (*Observability*); controller-manager, scheduler and kube-proxy hardening and kubeconfig protection (*Cluster security*); Pod Security enforce/audit/warn (*ConfigMaps, Secrets and SecurityContext*); admission webhooks and ValidatingAdmissionPolicy (*Supply chain*).
+- 21 new questions with KCNA/KCSA seals. Coverage map (`docs/exam-coverage.md`): KCNA 13/13 covered, KCSA 41/42 (Storage still partial). Sources in `docs/kcna-kcsa-references.md`, checked 2026-12-04.
+- Module 07 tag now reads “not on CKA, CKAD or CKS”, since GitOps, Istio and Cilium do count for KCNA/KCSA.
+
 ### Added — questions in every lesson and module review (ADR-008, phase 2)
 - **All 27 lessons** now have questions: 60 “guess before you see”, 40 “point it out” and 150 “check what stuck” (5 per lesson), in PT and EN, each with its KCNA/KCSA seal.
 - **Module review**: at the end of each module’s last lesson, 6 questions that tie its lessons together, mixed with 4 random questions from that module (42 new).

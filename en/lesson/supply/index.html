@@ -46,7 +46,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p class="bc"><a href="../../../?lang=en">Kubernetes Visual</a> / Advanced security (CKS) · <a href="../../../licao/supply/" hreflang="pt-BR">Versão em português</a></p>
 <h1>Supply chain: images, SBOM and signatures</h1>
 <p class="lede">From code to pod, every stage can be attacked. Minimal images, vulnerability scans, SBOM, static analysis, signatures and allowed registries only.</p>
-<p class="chips"><span>14 min</span><span>Advanced</span><span>10 steps</span></p>
+<p class="chips"><span>14 min</span><span>Advanced</span><span>11 steps</span></p>
 <a class="cta" href="../../../?lang=en#supply-1">▶ Open the interactive lesson</a>
 <p><small>This is the text version. The interactive lesson has the animated diagram for each step.</small></p>
 <h2>You will learn</h2>
@@ -96,7 +96,12 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p>Pinning the digest guarantees you run what was scanned and signed, but every update means changing the digest in the manifest, ideally from CI.</p>
 
 <pre><code>kubectl set image deploy/api api=registry.loja.com/api@sha256:&lt;digest&gt;</code></pre></section>
-<section class="st"><h3><span>Step 10 · Summary</span>Summary: trusting every link</h3>
+<section class="st"><h3><span>Step 10 · Concept</span>Webhooks and ValidatingAdmissionPolicy</h3>
+<p>Admission webhooks call an external service on every request: a mutating one can change the object (for example, inject a sidecar), and a validating one approves or rejects it. Kyverno and Gatekeeper work this way.</p>
+<p>ValidatingAdmissionPolicy, stable since v1.30, validates inside the API server, with rules in CEL and no external service. It needs a ValidatingAdmissionPolicyBinding to take effect.</p>
+<p class="nt warn"><b>Watch out:</b> A webhook that’s down can block the whole cluster, depending on its failurePolicy. Be careful who can create webhooks: a malicious one sees and changes everything.</p>
+<pre><code>kubectl get validatingadmissionpolicies</code></pre></section>
+<section class="st"><h3><span>Step 11 · Summary</span>Summary: trusting every link</h3>
 <p>Control each stage: what goes into the image, what it contains, who signed it and where it comes from.</p>
 
 <table><thead><tr><th>Link</th><th>Control</th></tr></thead><tbody><tr><td>Base</td><td>distroless or alpine, unprivileged USER</td></tr><tr><td>Vulnerabilities</td><td>trivy image</td></tr><tr><td>Inventory</td><td>SBOM (CycloneDX, SPDX)</td></tr><tr><td>Manifests</td><td>kubesec, kube-linter</td></tr><tr><td>Integrity</td><td>cosign sign / verify</td></tr><tr><td>Origin</td><td>ValidatingAdmissionPolicy or ImagePolicyWebhook</td></tr></tbody></table></section>
