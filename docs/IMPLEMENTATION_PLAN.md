@@ -222,7 +222,7 @@ Complexidade relativa: P (até ~1 dia), M (2–3 dias), G (1 semana), GG (mais d
 | S3 | Comparativo de interrupções | Tabela e animação curta para restart/replacement/failure/drain/graceful/eviction/PDB, validadas na documentação oficial | M | S1 |
 | S4 | Rede por pacote | Para cada cenário do §5: IP origem→destino, porta, DNAT/SNAT quando houver, endpoint escolhido; Service/EndpointSlice/NetworkPolicy desenhados como objetos (não como saltos) | GG | S1 |
 | S5 | YAML sincronizado | Trecho do passo destacado; campos explicados; edição validada (ex.: `replicas` 0–10) refaz a simulação | G | S1, F5 |
-| T1 | Modo incidente | Solução só aparece depois de pelo menos N comandos relevantes ou de pedir dica; hipóteses com feedback | G | S1 |
+| T1 | Modo incidente ([ADR-011 proposta](adr/ADR-011-guided-incidents.md)) | Solução só aparece depois de pelo menos N comandos relevantes ou de pedir dica; hipóteses com feedback | G | S1 |
 | T2 | 16 cenários | Cada um com os 10 itens do §6, logs e eventos com formato real de kubectl | GG | T1 |
 | A1 | HPA interativo | Controle de CPU/RPS altera réplicas pela fórmula oficial; gráfico ao vivo; janela de estabilização respeitada | G | S1 |
 | A2 | VPA, CA, Karpenter, KEDA + RabbitMQ | Diferença workload × recurso × node clara; KEDA escala a partir da fila, inclusive para 0 | GG | A1 |
