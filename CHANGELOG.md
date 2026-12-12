@@ -25,8 +25,9 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 - **No giveaways**: options are shuffled every time they appear (lesson, checks and Review), and distractors were rewritten as plausible mistakes with a reason, so the right answer is no longer the longest one. A test keeps it that way.
 - Questions moved to one file per module (`data/recall/m01.js`…`m07.js`). Tests: content (minimums per lesson, module review, answer length) and E2E updated for the new questions.
 
-### Docs
-- ADR-009 (proposed): community suggestions for Istio (per-request gRPC balancing, JWT), explicit IPsec in Cilium and a future “Progressive delivery” lesson.
+### Added — community suggestions ([ADR-009](docs/adr/ADR-009-community-suggestions-mesh-delivery.md))
+- Istio now covers per-request gRPC balancing and JWT. Cilium covers IPsec alongside WireGuard.
+- Two extra lessons cover progressive delivery and DevSecOps, each with 12 steps in both languages.
 
 ### Added — questions inside the lessons and spaced review (ADR-008, pilot: module 01)
 - **Guess before you see**: before a key step, the diagram pauses and asks what will happen; the answer is revealed by the animation (“See what happens ▶”). Always skippable. Placed only where the outcome is counterintuitive (about 1 every 4–5 steps, never in the first 2).

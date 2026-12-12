@@ -1,58 +1,69 @@
 # ADR-011 — Laboratório de incidentes guiados por evidências
 
-- **Status:** proposto (12/12/2026)
+- **Status:** proposta revisada em 12/12/2026
 - **Escopo:** [Fase 3, T1 e T2](../IMPLEMENTATION_PLAN.md#fase-3--troubleshooting)
-- **Relacionados:** [ADR-002](ADR-002-file-structure.md), [ADR-004](ADR-004-simulation-engine.md) e [ADR-008](ADR-008-retrieval-and-spaced-review.md)
+- **Relacionadas:** [ADR-002](ADR-002-file-structure.md), [ADR-004](ADR-004-simulation-engine.md), [ADR-008](ADR-008-retrieval-and-spaced-review.md) e [ADR-012](ADR-012-terminal-sessions.md)
 
 ## Contexto
 
-A lição `trouble` já ensina diagnóstico em 11 passos. No quinto, o texto explica por que o Service está sem destinos. Para praticar o mesmo caso, o aluno precisa primeiro observar o sintoma e descobrir a causa. Ocultar apenas o texto deixaria pistas no título, no diagrama e nos comandos sugeridos.
+A lição `trouble` ensina diagnóstico em 11 passos. No quinto, o título explica o problema e o diagrama já mostra `app=wbe` ao lado dos pods com `app=web`. Para praticar, o aluno precisa descobrir essa divergência. Ocultar apenas o parágrafo explicativo manteria a resposta nas etiquetas.
 
-O [terminal](../../js/term/engine.js) deriva o estado de cada passo e mantém uma sessão ativa. Hoje a interface recebe texto para exibição. Usar esse texto para avaliar a investigação tornaria o exercício sensível a mudanças de idioma e formatação.
+Há também um limite pedagógico em repetir sempre o mesmo chamado. Se toda falha de acesso for um erro no seletor, basta decorar uma correção. Propomos começar com dois casos que tenham o mesmo enunciado e exijam decisões diferentes.
 
 ## Decisão proposta
 
-Manter a lição intacta e oferecer um laboratório opcional, carregado sob demanda em `#sim/incident/<id>`. Separar três responsabilidades.
+Manter a lição intacta. Oferecer um laboratório opcional por link direto e pela aula, com rota `#sim/incident/<id>` e carregamento sob demanda. A tentativa começa com um cliente, um Service, os pods e o acesso falhando. O aluno explora o problema pelo terminal simulado.
 
-1. **Cenário.** Cada caso declara um identificador estável, estado inicial, sintoma, evidências exigidas, hipóteses com feedback, dica, correção e condição de recuperação. Textos em PT e EN usam os mesmos identificadores. O cenário define quais informações aparecem em cada etapa.
-2. **Terminal.** Reutilizar o interpretador e expor uma sessão pública isolada por tentativa. A execução devolve a saída habitual e observações estruturadas sobre os recursos efetivamente consultados. O cenário interpreta essas observações. Manter os métodos de teste com prefixo `_` fora da integração. Terminal e diagrama leem o mesmo estado simulado.
-3. **Investigação.** Uma função pura recebe o estado da tentativa e uma ação, e devolve o próximo estado. A interface apenas apresenta as ações permitidas. Para eventos temporais, usar o relógio da ADR-004. As evidências já observadas permanecem ao voltar no tempo. Reiniciar limpa a tentativa e restaura o cenário.
+### O que muda na tela
 
-### Quando revelar a resposta
+| Etapa | Ação do aluno | Resposta do laboratório |
+|---|---|---|
+| Abrir | Ler o chamado e observar a falha. | Mostrar só o que o chamado informa. O título, as sugestões, a legenda e os nomes acessíveis preservam a investigação. |
+| Investigar | Consultar recursos em qualquer ordem. | Destacar no diagrama o recurso consultado. Associar cada dado descoberto à linha que o revelou, com alternativa textual e acesso por teclado. |
+| Comparar | Confrontar o seletor com os rótulos e a prontidão. | Mostrar os valores observados lado a lado. Campos desconhecidos continuam sem valor. A conclusão fica com o aluno. |
+| Diagnosticar | Escolher uma hipótese e identificar o dado que a sustenta. | Se a explicação conflitar com a evidência, apontar a contradição e permitir nova consulta. Se for coerente e correta, liberar a correção. |
+| Corrigir | Escolher uma alteração entre opções plausíveis. | Aplicar a ação prevista ao estado simulado. Uma escolha inadequada mantém a falha e permite nova tentativa. |
+| Verificar | Conferir o estado atualizado e repetir o acesso. | Concluir quando a nova evidência confirmar a recuperação e a requisição funcionar. Mostrar o antes e o depois, a causa e o link para a aula. |
 
-- Começar pelo sintoma. Esconder explicações, títulos e sugestões que entreguem a causa.
-- Liberar as hipóteses quando o aluno reunir as evidências exigidas ou pedir uma dica. Marcar a tentativa como assistida nesse segundo caminho. A dica indica o que comparar.
-- Aceitar comandos equivalentes em qualquer ordem. Repetir a mesma observação, consultar outro recurso ou digitar um comando inválido não avança a investigação.
-- Uma hipótese incorreta orienta nova investigação. A correta revela a causa e libera a escolha da correção. Aplicar a correção ao estado simulado e só concluir quando a condição de recuperação for satisfeita.
+**Dica.** Oferecer uma pista de investigação a qualquer momento. Uma possibilidade é “Compare o que o Service procura com o que os pods anunciam.” A dica libera as hipóteses e marca a tentativa como assistida. O aluno ainda precisa consultar o dado que justifica a escolha, corrigir e verificar a recuperação. O resumo distingue os caminhos assistido e independente.
 
-**Ajuste proposto a T1.** Substituir a contagem de N comandos por evidências distintas. Uma consulta pode mostrar dois fatos úteis. Dez consultas iguais continuam mostrando um só. O caminho por dica previsto no plano permanece disponível.
+### Regra de avanço
 
-### Piloto — Service sem destinos
+Substituir a antiga contagem de comandos de T1 por evidências distintas. Sem dica, as hipóteses ficam disponíveis quando o aluno reunir os fatos exigidos pelo caso. No caso 01, os três fatos se referem ao namespace `default`.
 
-Reaproveitar o caso do passo 5 de `trouble`. O enunciado informa apenas que os pods estão em execução e o Service `web` está inacessível.
+1. O Service `web` está sem destinos prontos.
+2. Seu seletor é `app=wbe`.
+3. Os pods prontos da aplicação têm `app=web`.
 
-| Evidência | Uma forma de obtê-la no piloto |
-|---|---|
-| O Service está sem destinos | `kubectl get endpointslices -l kubernetes.io/service-name=web` |
-| O seletor do Service é `app=wbe` | `kubectl describe service web` |
-| Os pods prontos têm o rótulo `app=web` | `kubectl get pods --show-labels` |
+`k describe svc web` exibe os dois primeiros fatos. `k get po --show-labels` exibe o terceiro. Também vale consultar EndpointSlices, obter o seletor com `k get svc web -o wide` e conferir os pods. Uma linha filtrada, uma resposta repetida ou um recurso homônimo de outro namespace não acrescenta fatos. A [ADR-012](ADR-012-terminal-sessions.md) detalha como preservar essa correspondência.
 
-Exigir os três fatos no caminho sem dica. Se o aluno suspeitar da porta, pedir que confira quais pods foram selecionados. Ao identificar a divergência, oferecer a correção do seletor para `app=web`. O piloto aplica a escolha sem exigir edição livre de YAML. A nova consulta e o diagrama devem mostrar o mesmo conjunto de destinos prontos, agora não vazio.
+No caso 02, exigir correspondência dos rótulos, ausência de prontidão e falha da probe. Para que a causa possa ser comprovada, o caso inclui o contrato de saúde da aplicação (caminho `/ready`) e permite consultar o caminho configurado na probe (`/readyz`) e o evento HTTP 404. Esses caminhos pertencem à aplicação fictícia do exercício.
 
-## Alternativas consideradas
+### Como saber se o aluno distinguiu as causas
 
-- **Adicionar bloqueios à lição atual.** Reaproveita a navegação, mas interfere na leitura livre e mistura o progresso da lição com o da tentativa.
-- **Comparar comandos com uma lista literal.** É simples para um caso, mas penaliza aliases e caminhos válidos de diagnóstico.
-- **Criar outro terminal para os incidentes.** Facilita respostas específicas no piloto, mas duplica a interpretação de comandos e pode produzir resultados divergentes entre aula e laboratório.
+| | Caso 01 | Caso 02 |
+|---|---|---|
+| Chamado | O cliente não acessa `web`. Os pods estão em execução. | Mesmo enunciado. |
+| Evidência decisiva | O seletor diverge dos rótulos de pods prontos. | O seletor corresponde aos rótulos. Os pods não estão prontos e o evento da probe mostra erro no caminho consultado. |
+| Dado para confirmar | Comparar os dois valores de `app`. | Comparar o caminho consultado pela probe com o caminho de saúde documentado no caso. |
+| Ação | Corrigir o seletor e manter os pods. | Corrigir o caminho da probe e observar a nova verificação. |
+| Prova | Os destinos correspondem aos pods prontos e o cliente volta a acessar `web`. | Os pods ficam prontos e o mesmo cliente acessa `web`. |
 
-## Consequências e validação
+Os casos usam IDs estáveis. Para a demonstração, variar a ordem e manter as mesmas opções de diagnóstico. Exibir a explicação da lição somente ao final ou quando a pessoa sair para estudar. A simulação é local e o conteúdo dos casos pode ser inspecionado no navegador.
 
-A mudança exige separar a sessão do terminal da interface e testar quais fatos cada saída realmente mostra. O site continua estático e sem backend. O bloqueio é pedagógico. Quem inspeciona os arquivos baixados pode ler a solução.
+### Limites entre os componentes
 
-Antes de expandir para os 16 casos de T2, validar o piloto com:
+- **Cenário.** Dados PT/EN, recursos iniciais, regras de evidência, hipóteses, correções e prova de recuperação. O [contrato do catálogo](../IMPLEMENTATION_PLAN.md#contrato-de-um-caso) vale para cada caso.
+- **Investigação.** Uma função pura aplica ações à tentativa. Evidências já vistas permanecem no histórico ao voltar no tempo. A verificação final exige uma nova observação do estado corrigido. Usar o relógio da ADR-004 quando houver eventos temporais.
+- **Interface.** O [roteador](../../js/ui.js) deve distinguir incidentes de `#sim/nodefail` antes de carregar a tela apropriada. Ao trocar de idioma, preservar os dados da tentativa. Ao reiniciar, apagar histórico, evidências e dica. Ao sair, cancelar a atividade pendente e manter o progresso da aula.
 
-- Testes unitários para ordem das consultas, alias `k`, repetição, recurso errado, dica, hipótese incorreta, recuperação e reinício.
-- Testes de integração que comparem as observações com a saída visível e confirmem que uma tentativa não altera a lição.
-- Testes de ponta a ponta em PT e EN, com teclado e em tela pequena, cobrindo os caminhos independente e assistido, inclusive a ausência de respostas antecipadas nos textos acessíveis.
+## Alternativas e consequências
 
-A aprovação desta ADR define o modelo do laboratório. O catálogo completo de T2 e a simulação de permissões para `auth can-i` continuam pendentes. O piloto não depende deles.
+Adaptar o quinto passo com bloqueios afetaria a leitura livre. Estender o quiz da ADR-008 permitiria avaliar a escolha de uma resposta, mas faltaria testar o efeito da correção no sistema. Um laboratório separado preserva ambos e exige uma rota, uma sessão e testes de navegação próprios.
+
+## Critérios para ampliar o catálogo
+
+- Testar a função de investigação com fatos fora de ordem, ajuda, hipótese incorreta, ação ineficaz e tentativa de concluir usando um resultado anterior.
+- Percorrer os dois casos em PT e EN, inclusive pelo teclado e em tela pequena. Conferir que a origem da falha não aparece antes da investigação, inclusive nos textos acessíveis.
+- Demonstrar que repetir a solução do primeiro caso no segundo não resolve o incidente. Verificar que o aluno consegue explicar qual dado mudou a decisão.
+- Assegurar que nenhum caso altera o outro, as lições, o simulador de falha de node ou a fila de revisão.

@@ -8,6 +8,8 @@ index.html ─┬─ css/app.css
             ├─ data/certs.js       CKA/CKAD/CKS domains, weights, competencies → lessons; CERTS_TAB (exam box tab rule)
             ├─ data/scenes.js      window.buildScenes(H): scenes per lesson/step (language-neutral)
             ├─ i18n/labels.js      window.TXT.{pt,en}.lbl: short diagram labels, both languages (always loaded)
+            ├─ data/recall/        exam mappings and bilingual question banks for modules 01–07
+            ├─ js/recall/srs.js    spaced review scheduler
             ├─ js/term/lessons.js  ┐
             ├─ js/term/files.js    ├─ simulated terminal (data → window.K8STERM_DATA; engine → window.K8STERM)
             ├─ js/term/engine.js   ┘
@@ -16,10 +18,11 @@ index.html ─┬─ css/app.css
                  ├─ i18n/pt.js or en.js   UI texts, lessons, captions (only the active language)
                  ├─ js/content.js         active language, builds the lesson list L
                  ├─ js/renderer.js        paint(): diff-based SVG rendering, links, packets, camera, anti-overlap
+                 ├─ js/recall/ui.js   in-lesson questions, module checks and review (#revisao or #review)
                  └─ js/ui.js            routing (#lesson-step, #cka, #ckad, #cks), panels, “On the exam” box (CKA/CKAD/CKS tabs), search, progress, theme, terminal wiring
 ```
 
-Mock exams (`#quiz`): `data/quiz/kcna.js` and `data/quiz/kcsa.js` (`window.K8SQUIZ`, both languages) and `js/quiz/ui.js` (`window.QUIZ`), loaded on demand when the tab opens and drawn inside `#cert`. `scripts/gen-quiz-refs.mjs` writes `docs/quiz-references.md` so the CI link check covers every question link.
+Mock exams (`#quiz`): `data/quiz/kcna.js` and `data/quiz/kcsa.js` (`window.K8SQUIZ`, both languages) and `js/quiz/ui.js` (`window.QUIZ`), loaded on demand when the tab opens and drawn inside `#cert`. The review screen can also load the question banks when a missed exam question is due. `scripts/gen-quiz-refs.mjs` writes `docs/quiz-references.md` so the CI link check covers every question link.
 
 Simulators ([ADR-004](adr/ADR-004-simulation-engine.md)) live in `js/sim/` and are loaded on demand (`window.K8S_load`) when the route `#sim/<id>` opens:
 
@@ -37,7 +40,7 @@ Classic scripts share top-level declarations, so **the order of `<script>` tags 
 
 ## State kept in the browser (`localStorage`)
 
-`k8s-lang`, `k8s-theme`, `k8s-done` (lessons completed), `k8s-chk` (CKA/CKAD/CKS checklist), `k8s-exam` (tab chosen in the “On the exam” box).
+`k8s-lang`, `k8s-theme`, `k8s-done` (lessons completed), `k8s-chk` (CKA/CKAD/CKS checklist), `k8s-exam` (tab chosen in the “On the exam” box), `k8s-side` (sidebar), `k8s-srs` (review schedule), `k8s-quiz-<id>` (exam attempt) and `k8s-quiz-best` (best scores).
 
 ## Quality gates
 
