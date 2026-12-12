@@ -15,6 +15,8 @@ Curso interativo e visual sobre Kubernetes, em português (Brasil) e inglês. Ca
 - **Prática** com terminal simulado em 10 lições, perguntas interativas, revisão de módulo e revisão espaçada.
 - **Simulados KCNA e KCSA** com 200 questões por prova. Cada tentativa tem 60 questões sorteadas e dura até 90 minutos. Os erros entram na revisão.
 
+**Laboratório de incidentes.** Abra a lição de troubleshooting e escolha entre 16 casos. Digite `help` para consultar os comandos do caso. Tab completa comandos de `kubectl` e `k` no laboratório e nas aulas. Veja o [catálogo](docs/IMPLEMENTATION_PLAN.md#catálogo-de-incidentes).
+
 ## Desenvolvimento (Docker)
 
 O desenvolvimento é orientado a Docker ([ADR-001](docs/adr/ADR-001-docker-first.md)): só é preciso ter Docker e `make`.

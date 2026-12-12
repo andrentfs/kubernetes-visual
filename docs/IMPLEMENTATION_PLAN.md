@@ -1,8 +1,8 @@
 # Kubernetes Visual — Plano de implementação
 
-Revisão de 12/12/2026 sobre `d2253f1`. **Proposta para o próximo ciclo.** Na primeira demonstração, o aluno deve descobrir por que o Service `web` falhou, corrigir a causa e provar que o acesso voltou a funcionar. A lição atual continua disponível para quem quer aprender o método antes de praticar.
+**16 incidentes implementados em 12/12/2026.** Na primeira demonstração, o aluno deve descobrir por que o Service `web` falhou, corrigir a causa e provar que o acesso voltou a funcionar. A lição atual continua disponível para quem quer aprender o método antes de praticar.
 
-[Próxima entrega](#próxima-entrega) · [16 incidentes](#catálogo-proposto) · [Demais fases](#demais-fases) · [Validação](#validação-e-publicação) · [Roadmap](../ROADMAP.md)
+[Piloto de incidentes](#piloto-de-incidentes) · [16 incidentes](#catálogo-de-incidentes) · [Demais fases](#demais-fases) · [Validação](#validação-e-publicação) · [Roadmap](../ROADMAP.md)
 
 ## Ponto de partida
 
@@ -13,13 +13,13 @@ Revisão de 12/12/2026 sobre `d2253f1`. **Proposta para o próximo ciclo.** Na p
 | Aprendizagem | 337 perguntas de lição e módulo, revisão espaçada, 200 questões de KCNA e 200 de KCSA. Cada tentativa usa 60 questões em 90 minutos. | [Perguntas](../data/recall/) · [Simulados](../data/quiz/) · [Cobertura](exam-coverage.md) |
 | Entrega | Site estático, páginas por lição nos dois idiomas, Docker, testes e CI. As medições disponíveis do Lighthouse são as iniciais. | [Arquitetura](ARCHITECTURE.md) · [CI](../.github/workflows/test.yml) · [Relatórios](lighthouse/README.md) |
 
-A numeração das fases foi preservada para rastrear as decisões anteriores. **A ordem proposta começa em T1.** O relógio S1 e o terminal já existem. O primeiro incidente dispensa rede por pacote, editor de YAML e simulação completa de permissões. Fazê-lo agora permite verificar se o aluno consegue investigar com os recursos atuais antes de ampliar os simuladores.
+A numeração das fases foi preservada para rastrear as decisões anteriores. **O primeiro ciclo começou por T1.** O relógio S1 e o terminal já existem. O primeiro incidente dispensa rede por pacote, editor de YAML e simulação completa de permissões. Fazê-lo agora permite verificar se o aluno consegue investigar com os recursos atuais antes de ampliar os simuladores.
 
-## Próxima entrega
+## Piloto de incidentes
 
 ### Fase 3 — Troubleshooting
 
-A aula e o terminal estão implementados. O modo incidente ainda é uma proposta. A [ADR-011](adr/ADR-011-guided-incidents.md) define a experiência de investigação. A [ADR-012](adr/ADR-012-terminal-sessions.md) define como o terminal pode relatar o que foi exibido sem compartilhar uma tentativa com a aula. Ambas aguardam decisão.
+A lição de troubleshooting dá acesso aos 16 casos. A [ADR-011](adr/ADR-011-guided-incidents.md) define a experiência de investigação. A [ADR-012](adr/ADR-012-terminal-sessions.md) define como o terminal pode relatar o que foi exibido sem compartilhar uma tentativa com a aula. T1 e T2 estão disponíveis localmente. A avaliação pedagógica com alunos segue pendente.
 
 Os dois primeiros casos começam com o mesmo chamado.
 
@@ -46,11 +46,11 @@ O segundo caso testa se o aluno aprendeu a distinguir causas. Reaplicar a corre�
 
 **Demonstração de T1.3.** Abrir `#sim/incident/01` sem passar pela aula. Executar `k describe svc web` e `k get po --show-labels` em qualquer ordem. Comparar os dados, escolher uma causa, indicar a evidência e aplicar a correção. Conferir os destinos e repetir o acesso no diagrama. Reiniciar, pedir uma dica e concluir novamente. Voltar à aula com o progresso anterior intacto.
 
-**Limite de escopo.** Ficam fora do piloto a edição livre de manifestos, um cluster persistente, pontuação, ranking e gravação da tentativa na revisão espaçada. O laboratório deverá rodar no navegador, sob demanda, com dados simulados.
+**Limite de escopo.** Ficam fora do piloto a edição livre de manifestos, um cluster persistente, pontuação, ranking e gravação da tentativa na revisão espaçada. O laboratório roda no navegador, sob demanda, com dados simulados.
 
-### Catálogo proposto
+### Catálogo de incidentes
 
-O plano anterior reservava 16 incidentes e citava 14 temas. A proposta completa a lista com API server e scheduler, presentes em `trouble`. Os casos 01 e 02 contam no total. Os números identificam os casos e permitem links estáveis.
+Abra `#sim/incident/01` e use o seletor para alternar entre os casos. Cada troca inicia uma tentativa limpa. Os números identificam os casos e permitem links estáveis.
 
 | Caso | Sintoma e foco da investigação | Prova de recuperação |
 |---|---|---|
@@ -71,7 +71,7 @@ O plano anterior reservava 16 incidentes e citava 14 temas. A proposta completa 
 | 15 | Operação negada · RBAC | A identidade executa a operação necessária e continua sem permissão extra |
 | 16 | HPA sem métricas | Métrica disponível e decisão de escala explicável sob carga |
 
-**Lotes depois do par inicial.** Começar por 03–05 (eventos e logs), seguir por 06–08 (agendamento e volumes) e 09–11 (componentes do cluster). Encaixar 12–14 com S4. Para 15, substituir o `yes` fixo de `auth can-i` por decisões por identidade, verbo, recurso e namespace. Preparar 16 com o modelo de métricas de A1. Essas dependências são locais a cada lote.
+**Cobertura da simulação.** Os [casos 03–16](../js/sim/catalog.js) oferecem consultas com respostas determinísticas antes e depois da correção. O comando `help` lista o repertório do caso. O caso 15 simula permissões da identidade `report`. O caso 16 apresenta uma decisão de escala fixa. Continuam independentes os simuladores completos de pacotes (S4) e carga variável (A1).
 
 ### Contrato de um caso
 
@@ -127,7 +127,7 @@ A [ADR-008](adr/ADR-008-retrieval-and-spaced-review.md) tem as etapas implementa
 
 1. Reproduzir o problema com teste antes da correção. Para cada entrega, rodar `make test` (unitários, paridade PT/EN e Playwright). A CI também verifica links e manifestos.
 2. Para o laboratório, testar caminhos independente e assistido, hipótese errada, nova verificação, reinício, troca de idioma e navegação durante saída pendente. Conferir teclado, celular e abertura por `file://`. Verificar que `#trouble-5` e `#sim/nodefail` continuam acessíveis.
-3. Demonstrar os dois casos sem revelar qual é qual. Registrar a evidência citada pelo aluno e se conseguiu verificar a recuperação. Se bastar repetir a primeira resposta, ajustar o exercício antes de ampliar o catálogo.
+3. Demonstrar os dois casos sem revelar qual é qual. Registrar a evidência citada pelo aluno e se conseguiu verificar a recuperação. Se bastar repetir a primeira resposta, ajustar o exercício.
 4. Atualizar este plano e o [roadmap](../ROADMAP.md) com a entrega verificada. Registrar decisões nas [ADRs](adr/) e mudanças do produto no [changelog](../CHANGELOG.md). Prévia local com `make up`. Publicação no GitHub Pages continua sujeita à autorização do autor.
 
 Para consultar o planejamento anterior sem modificar a árvore de trabalho, usar `git show d2253f1:docs/IMPLEMENTATION_PLAN.md`.

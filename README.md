@@ -19,6 +19,8 @@ A free, visual and interactive Kubernetes course in **English and Brazilian Port
 - **Node failure simulator:** take nodes down, go back in time, change the timings ([ADR-004](docs/adr/ADR-004-simulation-engine.md)).
 - **CKA, CKAD and CKS pages:** official domains and weights ([`cncf/curriculum`](https://github.com/cncf/curriculum) v1.37), competency → lesson mapping, checklist and exam tips.
 
+**Incident lab.** Open the troubleshooting lesson to choose from 16 cases. Type `help` for supported queries. Tab completes `kubectl` and `k` commands in the lab and lessons. See the [case catalog](docs/IMPLEMENTATION_PLAN.md#catálogo-de-incidentes).
+
 ## Development (Docker)
 
 Development is Docker-first ([ADR-001](docs/adr/ADR-001-docker-first.md)). You only need Docker (and `make`).

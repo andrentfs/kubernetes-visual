@@ -1,6 +1,6 @@
 # ADR-012 — Sessões isoladas e evidências no terminal simulado
 
-- **Status:** proposta para revisão, 12/12/2026
+- **Status:** aceita e implementada em 12/12/2026
 - **Escopo:** [T1.1 e T1.2](../IMPLEMENTATION_PLAN.md#ordem-de-execução)
 - **Relacionadas:** [ADR-002](ADR-002-file-structure.md), [ADR-004](ADR-004-simulation-engine.md), [ADR-011](ADR-011-guided-incidents.md)
 
@@ -22,7 +22,7 @@ Em `d2253f1`, carregar a cena do passo `#trouble-5` e consultar o terminal simul
 
 Os pontos de intervenção são `parseArgs`, a resolução de Service em `dispatch` e `describeSvc`, a seleção de pods em `epsOf` e a resposta padrão de `netTest`. Esses problemas podem ser corrigidos com testes próprios antes de criar o laboratório.
 
-## Decisão proposta
+## Decisão
 
 ### 1. Uma sessão por tentativa
 
@@ -78,3 +78,13 @@ O custo é manter observações junto aos formatadores. Começar apenas com as c
 2. Comparar observações com a tabela acima em PT e EN. Testar `k` e `kubectl`, filtros equivalentes, ordem das consultas, repetição e fatos removidos por filtros.
 3. Intercalar aula e duas sessões. Corrigir apenas uma, trocar idioma, reiniciar durante impressão e confirmar isolamento de histórico, estado, destaques e eventos.
 4. Executar os testes atuais das lições, em especial DNS, NetworkPolicy e comandos sugeridos. Garantir que um erro real de consulta permaneça visível no laboratório.
+
+## Implementação do piloto
+
+`K8STERM.createSession(read)` recebe uma função que lê o estado da tentativa. A sessão oferece `execute(line, lang)` e `history()`. No laboratório a saída é síncrona. Ao entrar, `cancelOutput()` interrompe a impressão e a fila da aula. Cada observação inclui `row`, índice da linha na saída filtrada a partir de zero.
+
+A simulação cobre consultas aos pods, Service, EndpointSlice e eventos dos casos, além do teste de acesso a `web`. Ver [testes de sessão](../../tests/unit/incidents.test.mjs) e [regressões do terminal](../../tests/unit/term.test.mjs).
+
+## Descoberta de comandos
+
+O [autocomplete](../../js/term/completion.js) usa os recursos disponíveis e as consultas do caso ativo. O laboratório compartilha esse vocabulário com `help`. Tab completa uma parte, setas percorrem a lista, Enter aceita a opção selecionada e Esc fecha as sugestões. Sem lista aberta, as setas percorrem o histórico. As sugestões não executam consultas nem registram evidências. O terminal simula um subconjunto de comandos, com saídas simplificadas e transições imediatas.

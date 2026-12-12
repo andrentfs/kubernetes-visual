@@ -12,6 +12,7 @@ index.html ─┬─ css/app.css
             ├─ js/recall/srs.js    spaced review scheduler
             ├─ js/term/lessons.js  ┐
             ├─ js/term/files.js    ├─ simulated terminal (data → window.K8STERM_DATA; engine → window.K8STERM)
+            ├─ js/term/completion.js  context-aware suggestions and keyboard handling
             ├─ js/term/engine.js   ┘
             ├─ js/geometry.js      isometric projection, colours, icons, scene helpers
             └─ js/boot.js          picks the language, then loads in order (ADR-003):
@@ -29,6 +30,8 @@ Simulators ([ADR-004](adr/ADR-004-simulation-engine.md)) live in `js/sim/` and a
 - `engine.js` (`window.K8SSIM`): shared clock: speed, pause, step, seek, exact rewind, user actions. No DOM.
 - `nodefail.js` (`window.K8SSIM_NODEFAIL`): node failure model (state and rules only).
 - `ui.js` (`window.SIMUI`): the screen, drawn with the same `paint()` as the lessons.
+
+The incident routes `#sim/incident/01` through `#sim/incident/16` load `js/sim/incidents.js`, `js/sim/catalog.js` and `js/sim/incident-ui.js`. Each attempt has a private terminal session and an in-memory cluster snapshot. The renderer and the terminal share the same ready targets. Only observations from visible output lines advance the investigation. See [ADR-011](adr/ADR-011-guided-incidents.md) and [ADR-012](adr/ADR-012-terminal-sessions.md).
 
 Classic scripts share top-level declarations, so **the order of `<script>` tags matters** ([ADR-002](adr/ADR-002-file-structure.md)).
 

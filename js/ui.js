@@ -84,17 +84,32 @@ function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd
  <aside class="cside" style="display:grid;gap:18px"><section class="card csec"><h2>${esc(T.ui.facts)}</h2><dl class="facts">${X.facts.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
  <section class="card csec"><h2>${esc(T.ui.tips)}</h2><div class="tips">${X.tips.map(([a,b])=>`<div class="tip"><b>${esc(a)}</b><p>${esc(b)}</p></div>`).join('')}</div></section>
  <section class="card csec"><h2>${esc(T.ui.roadmap)}</h2><ul class="rm">${plans.map((p,i)=>`<li><i>${i+1}</i>${esc(p)}</li>`).join('')}</ul></section></aside></div><p class="csrc">${esc(T.ui.src.replace('{f}',(window.CERTS_META||{}).files?.[k]||'').replace('{d}',new Date(((window.CERTS_META||{}).checked||'2026-11-27')+'T12:00:00').toLocaleDateString(LANG==='pt'?'pt-BR':'en-US',{day:'numeric',month:'short',year:'numeric'})))} <a href="${(window.CERTS_META||{}).source}" target="_blank" rel="noopener">github.com/cncf/curriculum</a></p>`}
-function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';document.querySelectorAll('#tabs button').forEach(b=>{b.querySelector('span').textContent=CT().tabs[b.dataset.v];b.setAttribute('aria-current',b.dataset.v===v?'page':'false')});if(v!=='learn'&&v!=='quiz'&&v!=='review'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
+function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';document.querySelectorAll('#tabs button').forEach(b=>{b.querySelector('span').textContent=CT().tabs[b.dataset.v];b.setAttribute('aria-current',b.dataset.v===v?'page':'false')});if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
 /** Simulados KCNA/KCSA: carregados sob demanda na primeira vez que a aba abre. */
 function openQuiz(sub){setView('quiz');window.K8S_load(['data/quiz/kcna.js','data/quiz/kcsa.js','js/quiz/ui.js'],()=>{if(VIEW==='quiz'&&window.QUIZ)QUIZ.open(sub)})}
-function openSim(id){setView('learn');window.K8S_load(['js/sim/engine.js','js/sim/nodefail.js','js/sim/ui.js'],()=>window.SIMUI&&SIMUI.open(id))}
-function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)RECALLUI.close();if(hv==='revisao'||hv==='review'){if(window.SIMUI&&SIMUI.active){SIMUI.close()}cur=null;RECALLUI.openReview();return}if(hv==='quiz'||hv.startsWith('quiz/')){if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}openQuiz(hv.slice(5));return}if(hv.startsWith('sim/')){openSim(hv.slice(4));return}if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}if(hv==='cka'||hv==='ckad'||hv==='cks'){setView(hv);return}if(VIEW!=='learn')cur=null;setView('learn');$('#svw')._u=0;if(/^[a-z]+-\d+$/.test(hv))window._lastLesson=hv;const[li,si]=parse(),les=L[li],st=les.steps[si],fresh=!cur||cur[0]!==li;cur=[li,si];
+function openSim(id){setView('learn');window.K8S_load(['js/sim/engine.js','js/sim/nodefail.js','js/sim/ui.js'],()=>location.hash==='#sim/'+id&&window.SIMUI&&SIMUI.open(id))}
+function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)RECALLUI.close();
+ const lab=/^sim\/incident\/(0[1-9]|1[0-6])$/.exec(hv);
+ if(lab){
+  if(window.SIMUI?.active)SIMUI.close();
+  window.K8STERM.cancelOutput();
+  cur=null;setView('incident');applyUI();
+  window.K8S_load(['js/sim/incidents.js','js/sim/catalog.js','js/sim/incident-ui.js'],()=>{
+   const active=/^#sim\/incident\/(0[1-9]|1[0-6])$/.exec(location.hash);
+   if(active)window.INCIDENTUI?.open(active[1]);
+  });
+  return;
+ }
+ window.INCIDENTUI?.close();
+ if(hv==='revisao'||hv==='review'){if(window.SIMUI&&SIMUI.active){SIMUI.close()}cur=null;RECALLUI.openReview();return}if(hv==='quiz'||hv.startsWith('quiz/')){if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}openQuiz(hv.slice(5));return}if(hv.startsWith('sim/')){openSim(hv.slice(4));return}if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}if(hv==='cka'||hv==='ckad'||hv==='cks'){setView(hv);return}if(VIEW!=='learn')cur=null;setView('learn');$('#svw')._u=0;if(/^[a-z]+-\d+$/.test(hv))window._lastLesson=hv;const[li,si]=parse(),les=L[li],st=les.steps[si],fresh=!cur||cur[0]!==li;cur=[li,si];
  if(si===les.steps.length-1&&!DONE.has(les.id)){DONE.add(les.id);try{localStorage.setItem('k8s-done',JSON.stringify([...DONE]))}catch(e){}}buildSide();
  {const grp=L.filter(l=>l.x===les.x);$('#prog').textContent=`${U_(les.x?'extra':'lesson')} ${grp.indexOf(les)+1} ${U_('of')} ${grp.length}`;}
  const inMod=L.filter(l=>l.mod===les.mod),pos=inMod.indexOf(les)+1;
  $('#crumb').innerHTML=`0${les.mod+1}. ${TX().mods[les.mod]} <span style="margin:0 6px">/</span> <b>${U_('lesson')} ${pos} ${U_('of')} ${inMod.length}</b>`;
  $('#title').textContent=les.title;$('#lede').textContent=les.lede;
  $('#chips').innerHTML=`<span class="chip a">◷ ${les.min} min</span><span class="chip b">▮ ${les.lvl}</span><span class="chip c">☰ ${les.steps.length} ${U_('steps')}</span>`+(les.sim?`<a class="chip sim" href="#sim/${les.sim}">▶ ${U_('simChip')}</a>`:'');
+ if(les.id==='trouble')$('#chips').insertAdjacentHTML('beforeend',
+  '<a class="chip sim" href="#sim/incident/01">▶ '+(LANG==='pt'?'Laboratório · 16 casos':'Lab · 16 cases')+'</a>');
  $('#mets').innerHTML=les.ml.map((lb,i)=>{let v=st.m[i]||'—',t='';if(v[0]==='!'){t='bad';v=v.slice(1)}else if(v[0]==='+'){t='ok';v=v.slice(1)}return`<div class="met ${t}"><small>${micon(lb)}${esc(lb)}</small><b>${esc(v)}</b></div>`}).join('');
  $('#trkn').textContent=`${U_('step')} ${si+1} ${U_('of')} ${les.steps.length}`;
  const dots=$('#dots');dots.innerHTML=les.steps.map((s,i)=>`<div class="dot ${i===si?'on':i<si?'past':''}"><button type="button" data-s="${i}" aria-label="${U_('step')} ${i+1}: ${esc(s.n)}">${i+1}</button><em>${esc(s.n)}</em></div>`).join('');

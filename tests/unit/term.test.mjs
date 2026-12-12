@@ -117,3 +117,18 @@ test('versão simulada vem da versão de referência (data/meta.js)', () => {
   assert.match(run('kubectl version').txt, new RegExp('Server Version: ' + K8S_REF.patch.replace(/\./g, '\\.')));
   assert.match(run('kubectl get nodes').txt, new RegExp(K8S_REF.patch.replace(/\./g, '\\.')));
 });
+
+test('trouble-5: Service respeita namespace, seletor completo e ausência de destinos', () => {
+  const state = load([{ t: 'block', id: 'sv', lb: 'Service', b: ['selector: app=wbe'] },
+    pod('w0','web','n0')], { lesson: 'trouble', step: 4 });
+  assert.equal(run('k -n teste describe svc web').err, 1);
+  assert.equal(run('k get endpointslices --selector=kubernetes.io/service-name=absent').txt,
+    run('k get endpointslices -l kubernetes.io/service-name=absent').txt);
+  const cmd = 'k exec ' + state.pods[0].name + ' -- curl http://web';
+  assert.equal(run(cmd).err, 1);
+  state.svcs[1].selector.app='web';
+  state.pods[0].ns='outro';
+  assert.match(run('k get endpointslices -l kubernetes.io/service-name=web').txt, /<unset>/);
+  state.pods[0].ns='default';
+  assert.match(run(cmd).txt,/200 OK/);
+});

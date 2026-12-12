@@ -1,6 +1,6 @@
 # ADR-011 — Laboratório de incidentes guiados por evidências
 
-- **Status:** proposta revisada em 12/12/2026
+- **Status:** aceita e implementada em 12/12/2026
 - **Escopo:** [Fase 3, T1 e T2](../IMPLEMENTATION_PLAN.md#fase-3--troubleshooting)
 - **Relacionadas:** [ADR-002](ADR-002-file-structure.md), [ADR-004](ADR-004-simulation-engine.md), [ADR-008](ADR-008-retrieval-and-spaced-review.md) e [ADR-012](ADR-012-terminal-sessions.md)
 
@@ -8,9 +8,9 @@
 
 A lição `trouble` ensina diagnóstico em 11 passos. No quinto, o título explica o problema e o diagrama já mostra `app=wbe` ao lado dos pods com `app=web`. Para praticar, o aluno precisa descobrir essa divergência. Ocultar apenas o parágrafo explicativo manteria a resposta nas etiquetas.
 
-Há também um limite pedagógico em repetir sempre o mesmo chamado. Se toda falha de acesso for um erro no seletor, basta decorar uma correção. Propomos começar com dois casos que tenham o mesmo enunciado e exijam decisões diferentes.
+Há também um limite pedagógico em repetir sempre o mesmo chamado. Se toda falha de acesso for um erro no seletor, basta decorar uma correção. Começamos com dois casos que tenham o mesmo enunciado e exijam decisões diferentes.
 
-## Decisão proposta
+## Decisão
 
 Manter a lição intacta. Oferecer um laboratório opcional por link direto e pela aula, com rota `#sim/incident/<id>` e carregamento sob demanda. A tentativa começa com um cliente, um Service, os pods e o acesso falhando. O aluno explora o problema pelo terminal simulado.
 
@@ -67,3 +67,13 @@ Adaptar o quinto passo com bloqueios afetaria a leitura livre. Estender o quiz d
 - Percorrer os dois casos em PT e EN, inclusive pelo teclado e em tela pequena. Conferir que a origem da falha não aparece antes da investigação, inclusive nos textos acessíveis.
 - Demonstrar que repetir a solução do primeiro caso no segundo não resolve o incidente. Verificar que o aluno consegue explicar qual dado mudou a decisão.
 - Assegurar que nenhum caso altera o outro, as lições, o simulador de falha de node ou a fila de revisão.
+
+## Implementação do piloto
+
+O [modelo](../../js/sim/incidents.js) e a [interface](../../js/sim/incident-ui.js) são carregados nas rotas `#sim/incident/01` e `#sim/incident/02`. Na aula de troubleshooting, usar **Caso 01** ou **Caso 02**. O aluno também pode abrir um caso pelo resumo do outro. Cada correção atualiza imediatamente o estado. Os dois exercícios não simulam a passagem do tempo.
+
+Os [testes de navegador](../../tests/e2e/incidents.spec.mjs) cobrem a navegação e a recuperação. A validação com alunos continua pendente.
+
+## Expansão para 16 casos
+
+O [catálogo](../../js/sim/catalog.js) associa linhas de saída a fatos consultáveis por comandos equivalentes. Nos casos 03–16, duas evidências distintas liberam o diagnóstico. Após a correção, uma nova consulta comprova o efeito. Nos casos 13 e 15, também é necessário confirmar que a operação proibida continua bloqueada. O seletor troca a tentativa inteira.

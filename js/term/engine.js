@@ -119,6 +119,7 @@ const API_LOGS=(t)=>[
  `${t(12)} INFO  POST /api/pedidos 201 42ms`,
  `${t(4)} INFO  GET /healthz 200 1ms`];
 /* ---------- derive cluster state ---------- */
+function terminal(read){
 let ST=null,CTX=null,LANG='pt',HIST=[],HI=-1,REAL={};
 function derive(c){
  const E=c.sc.e,ov=OV[c.lesson]||{},so=Object.assign({},ov.all||{},ov[c.step+1]||{});
@@ -191,19 +192,19 @@ function parseArgs(argv){const f={ns:null,all:false,o:null,l:null,w:false,prev:f
   if(a==='-n'||a==='--namespace')f.ns=argv[++i];else if(/^--namespace=/.test(a))f.ns=a.split('=')[1];
   else if(a==='-A'||a==='--all-namespaces')f.all=true;
   else if(a==='-o'||a==='--output')f.o=argv[++i];else if(/^-o(.+)/.test(a)&&!/^-o=/.test(a))f.o=a.slice(2);else if(/^(-o|--output)=/.test(a))f.o=a.split('=')[1];
-  else if(a==='-l'||a==='--selector')f.l=argv[++i];else if(/^(-l|--selector)=/.test(a))f.l=a.split('=')[1];
+  else if(a==='-l'||a==='--selector')f.l=argv[++i];else if(/^(-l|--selector)=/.test(a))f.l=a.slice(a.indexOf('=')+1);
   else if(a==='-w'||a==='--watch')f.w=true;else if(a==='-p'||a==='--previous')f.prev=true;
   else if(a==='-c'||a==='--container')f.c=argv[++i];else if(/^(-c|--container)=/.test(a))f.c=a.split('=')[1];
-  else if(a==='--show-labels')f.labels=true;else if(/^--dry-run/.test(a))f.dry=true;
+  else if(a==='--sort-by')f.kv['sort-by']=argv[++i];else if(a==='--as')f.kv.as=argv[++i];else if(a==='--show-labels')f.labels=true;else if(/^--dry-run/.test(a))f.dry=true;
   else if(/^--[a-z-]+=/.test(a)){const[k,v]=a.slice(2).split(/=(.*)/);f.kv[k]=v}
   else if(/^--[a-z-]+$/.test(a)&&argv[i+1]&&!/^-/.test(argv[i+1])&&['image','replicas','port','schedule','target-port','type','name','restart','from'].includes(a.slice(2)))f.kv[a.slice(2)]=argv[++i];
   else if(a==='-f'||a==='--filename')f.kv.f=argv[++i];
   else if(a==='--')break;
-  else if(/^-/.test(a)){}
+  else if(/^-/.test(a)){f.unknown=true}
   else f.rest.push(a)}
  return f}
 function matchSel(labels,sel){if(!sel)return true;return sel.split(',').every(t=>{const[k,v]=t.split('=');return labels&&labels[k]===v})}
-const RT={po:'pods',pod:'pods',pods:'pods',deploy:'deployments',deployment:'deployments',deployments:'deployments',rs:'replicasets',replicaset:'replicasets',replicasets:'replicasets',svc:'services',service:'services',services:'services',ep:'endpoints',endpoints:'endpoints',endpointslice:'endpointslices',endpointslices:'endpointslices',no:'nodes',node:'nodes',nodes:'nodes',ing:'ingress',ingress:'ingress',ingresses:'ingress',ds:'daemonsets',daemonset:'daemonsets',daemonsets:'daemonsets',sts:'statefulsets',statefulset:'statefulsets',statefulsets:'statefulsets',job:'jobs',jobs:'jobs',cj:'cronjobs',cronjob:'cronjobs',cronjobs:'cronjobs',pvc:'pvc',persistentvolumeclaim:'pvc',persistentvolumeclaims:'pvc',ev:'events',event:'events',events:'events',ns:'namespaces',namespace:'namespaces',namespaces:'namespaces',lease:'leases',leases:'leases',all:'all',pv:'pv',persistentvolume:'pv',persistentvolumes:'pv',sc:'storageclasses',storageclass:'storageclasses',storageclasses:'storageclasses',cm:'configmaps',configmap:'configmaps',configmaps:'configmaps',secret:'secrets',secrets:'secrets',netpol:'networkpolicies',networkpolicy:'networkpolicies',networkpolicies:'networkpolicies',gateway:'gateways',gateways:'gateways',gtw:'gateways',gatewayclass:'gatewayclasses',gatewayclasses:'gatewayclasses',gc:'gatewayclasses',httproute:'httproutes',httproutes:'httproutes'};
+const RT={role:'roles',roles:'roles',hpa:'hpa',horizontalpodautoscaler:'hpa',horizontalpodautoscalers:'hpa',po:'pods',pod:'pods',pods:'pods',deploy:'deployments',deployment:'deployments',deployments:'deployments',rs:'replicasets',replicaset:'replicasets',replicasets:'replicasets',svc:'services',service:'services',services:'services',ep:'endpoints',endpoints:'endpoints',endpointslice:'endpointslices',endpointslices:'endpointslices',no:'nodes',node:'nodes',nodes:'nodes',ing:'ingress',ingress:'ingress',ingresses:'ingress',ds:'daemonsets',daemonset:'daemonsets',daemonsets:'daemonsets',sts:'statefulsets',statefulset:'statefulsets',statefulsets:'statefulsets',job:'jobs',jobs:'jobs',cj:'cronjobs',cronjob:'cronjobs',cronjobs:'cronjobs',pvc:'pvc',persistentvolumeclaim:'pvc',persistentvolumeclaims:'pvc',ev:'events',event:'events',events:'events',ns:'namespaces',namespace:'namespaces',namespaces:'namespaces',lease:'leases',leases:'leases',all:'all',pv:'pv',persistentvolume:'pv',persistentvolumes:'pv',sc:'storageclasses',storageclass:'storageclasses',storageclasses:'storageclasses',cm:'configmaps',configmap:'configmaps',configmaps:'configmaps',secret:'secrets',secrets:'secrets',netpol:'networkpolicies',networkpolicy:'networkpolicies',networkpolicies:'networkpolicies',gateway:'gateways',gateways:'gateways',gtw:'gateways',gatewayclass:'gatewayclasses',gatewayclasses:'gatewayclasses',gc:'gatewayclasses',httproute:'httproutes',httproutes:'httproutes'};
 
 /* ---------- system pods ---------- */
 function sysPods(s){const so=s.so;const L=[
@@ -220,10 +221,14 @@ function sysPods(s){const so=s.so;const L=[
 /* ---------- get ---------- */
 function readyS(p){if(p.readyS)return p.readyS;const n=p.containers.length;const r=p.ready?n:(p.status==='Running'&&p.reason==='readiness'||p.reason==='startup'||p.reason==='loading')?Math.max(0,n-1):0;return`${p.status==='Completed'?0:r}/${n}`}
 function restartsS(p){return p.restarts?`${p.restarts} (${p.restarts>3?'2m':'45s'} ago)`:'0'}
+// Zero-based output rows allow pipes to discard hidden observations.
+function fact(resource,obj,field,value,row){
+ return {resource,namespace:obj.ns||'default',name:obj.name,field,value,revision:ST.revision,row}
+}
 function getPods(s,f){
  let list=s.pods.filter(p=>!p.gone);
  const ns=f.ns||'default';const others=[...new Set(list.filter(p=>p.ns!=='default').map(p=>p.ns))];
- if(f.all)list=[...sysPods(s),...list];else if(ns==='kube-system')list=sysPods(s);else list=list.filter(p=>p.ns===ns);
+ if(f.all&&!read)list=[...sysPods(s),...list];else if(ns==='kube-system')list=sysPods(s);else list=list.filter(p=>p.ns===ns);
  if(f.l)list=list.filter(p=>matchSel(p.labels,f.l));
  if(f.rest[2]){const n=f.rest[2];const p=list.find(x=>x.name===n);if(!p)return err404('pods',n);list=[p]}
  if(!list.length)return{txt:`No resources found in ${f.all?'any':ns} namespace.`+(!f.ns&&!f.all&&others.length?`\n# ${LANG==='pt'?'Dica: os pods desta lição estão nos namespaces '+others.join(', ')+'. Use -A ou -n '+others[0]+'.':'Tip: this lesson’s pods are in the '+others.join(', ')+' namespaces. Use -A or -n '+others[0]+'.'}`:'')};
@@ -232,7 +237,10 @@ function getPods(s,f){
  const wide=f.o==='wide';
  const head=[...(f.all?['NAMESPACE']:[]),'NAME','READY','STATUS','RESTARTS','AGE',...(wide?['IP','NODE','NOMINATED NODE','READINESS GATES']:[]),...(f.labels?['LABELS']:[])];
  const rows=list.map(p=>[...(f.all?[p.ns]:[]),p.name,readyS(p),p.status,restartsS(p),p.age,...(wide?[p.ip,p.node,'<none>','<none>']:[]),...(f.labels?[Object.entries(p.labels||{}).map(([k,v])=>k+'='+v).join(',')]:[])]);
- return{txt:table(rows,head),hi:list}}
+ return{txt:table(rows,head),hi:list,observations:read?list.flatMap((p,i)=>[
+  fact('pods',p,'ready',p.ready,i+1),
+  ...(f.labels?[fact('pods',p,'labels',p.labels,i+1)]:[])
+ ]):[]}}
 function err404(kind,n){return{txt:`Error from server (NotFound): ${kind} "${n}" not found`,err:1}}
 function getDeps(s,f,one){let d=Object.values(s.deps);if((f.ns||'default')!=='default'&&!f.all)d=[];
  if(f.all)d=[{name:'coredns',ns:'kube-system',replicas:2,ready:2,image:'registry.k8s.io/coredns/coredns:v1.11.1',labels:{'k8s-app':'kube-dns'}},{name:'calico-kube-controllers',ns:'kube-system',replicas:1,ready:1,image:'calico/kube-controllers:v3.28.0',labels:{}},...d];
@@ -243,18 +251,21 @@ function getDeps(s,f,one){let d=Object.values(s.deps);if((f.ns||'default')!=='de
  return{txt:table(d.map(x=>[...(f.all?[x.ns||'default']:[]),x.name,`${x.ready}/${x.replicas}`,x.replicas,x.ready,x.age||'2d',...(wide?[x.name.replace(/-v\d$/,''),x.image,Object.entries(x.labels||{}).filter(([k])=>k!=='pod-template-hash').map(([k,v])=>k+'='+v).join(',')]:[])]),[...(f.all?['NAMESPACE']:[]),'NAME','READY','UP-TO-DATE','AVAILABLE','AGE',...(wide?['CONTAINERS','IMAGES','SELECTOR']:[])]),hi:s.pods.filter(p=>d.some(x=>p.owner?.name===x.name))}}
 function getRS(s,f){const d=Object.values(s.deps);if(!d.length)return{txt:'No resources found in default namespace.'};
  return{txt:table(d.map(x=>[`${x.name}-${hs(x.name+s.lesson,9)}`,x.replicas,x.replicas,x.ready,x.age||'2d']),['NAME','DESIRED','CURRENT','READY','AGE'])}}
-function epsOf(s,sv){return s.pods.filter(p=>!p.gone&&p.status==='Running'&&p.ready&&matchSel(p.labels,Object.entries(sv.selector||{}).map(([k,v])=>k+'='+v).join(',')))}
+function epsOf(s,sv){
+ if(s.targets && sv.name==='web')return s.targets;
+ return s.pods.filter(p=>(p.ns||'default')===(sv.ns||'default')&&!p.gone&&p.status==='Running'&&p.ready&&matchSel(p.labels,Object.entries(sv.selector||{}).map(([k,v])=>k+'='+v).join(',')))}
 function getSvc(s,f,one){let L=f.all?s.svcs:s.svcs.filter(x=>(x.ns||'default')===(f.ns||'default'));if((f.ns||'default')!=='default'&&!f.all&&f.ns==='kube-system')L=f.ns==='kube-system'?[{name:'kube-dns',ip:'10.96.0.10',port:'53/UDP,53/TCP,9153/TCP',type:'ClusterIP',age:'30d',selector:{'k8s-app':'kube-dns'}}]:[];
  if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('services',one)}
  if(!L.length)return{txt:`No resources found in ${f.ns} namespace.`};
  const wide=f.o==='wide';
- return{txt:table(L.map(x=>[x.name,x.type,x.ip,x.ext||'<none>',x.port,x.age,...(wide?[x.selector?Object.entries(x.selector).map(([k,v])=>k+'='+v).join(','):'<none>']:[])]),['NAME','TYPE','CLUSTER-IP','EXTERNAL-IP','PORT(S)','AGE',...(wide?['SELECTOR']:[])]),hiE:L.map(x=>x.eid).filter(Boolean)}}
+ return{txt:table(L.map(x=>[x.name,x.type,x.ip,x.ext||'<none>',x.port,x.age,...(wide?[x.selector?Object.entries(x.selector).map(([k,v])=>k+'='+v).join(','):'<none>']:[])]),['NAME','TYPE','CLUSTER-IP','EXTERNAL-IP','PORT(S)','AGE',...(wide?['SELECTOR']:[])]),hiE:L.map(x=>x.eid).filter(Boolean),
+ observations:read&&wide?L.map((x,i)=>fact('services',x,'selector',x.selector,i+1)):[]}}
 function getEps(s,f,one){let L=s.svcs.filter(x=>f.all||(x.ns||'default')===(f.ns||'default'));
  const m=/^kubernetes\.io\/service-name=(.+)$/.exec(f.l||'');if(m)L=L.filter(x=>x.name===m[1]);
  const rows=L.map(x=>{const nm=x.name+'-'+hs(x.name+s.lesson,5);if(!x.selector)return{nm,x,row:[nm,'IPv4','6443','192.168.1.10','30d'],eps:[]};const e=epsOf(s,x);const ips=e.map(p=>p.ip);return{nm,x,eps:e,row:[nm,'IPv4',String(x.target),ips.length?(ips.length>3?ips.slice(0,3).join(',')+` + ${ips.length-3} more...`:ips.join(',')):'<unset>',x.age]}});
  const R=one?rows.filter(r=>r.nm===one):rows;if(one&&!R.length)return err404('endpointslices.discovery.k8s.io',one);
  if(!R.length)return{txt:`No resources found in ${f.ns||'default'} namespace.`};
- return{txt:table(R.map(r=>f.all?[r.x.ns||'default',...r.row]:r.row),[...(f.all?['NAMESPACE']:[]),'NAME','ADDRESSTYPE','PORTS','ENDPOINTS','AGE']),hi:R.flatMap(r=>r.eps),hiE:R.map(r=>r.x.eid).filter(Boolean)}}
+ return{txt:table(R.map(r=>f.all?[r.x.ns||'default',...r.row]:r.row),[...(f.all?['NAMESPACE']:[]),'NAME','ADDRESSTYPE','PORTS','ENDPOINTS','AGE']),observations:read?R.map((r,i)=>fact('services',r.x,'readyTargets',r.eps.map(p=>p.ip),i+1)):[],hi:R.flatMap(r=>r.eps),hiE:R.map(r=>r.x.eid).filter(Boolean)}}
 function getEp(s,f,one){const r=getEp0(s,f,one);return r.err?r:{...r,txt:'Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice\n'+r.txt}}
 function getEp0(s,f,one){let L=s.svcs;if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('endpoints',one)}
  const hi=[];const rows=L.map(x=>{if(!x.selector)return[x.name,'192.168.1.10:6443','30d'];const e=epsOf(s,x);hi.push(...e);const t=e.map(p=>p.ip+':'+x.target);return[x.name,t.length?(t.length>3?t.slice(0,3).join(',')+` + ${t.length-3} more...`:t.join(',')):'<none>',x.age]});
@@ -311,7 +322,11 @@ function netTest(s,p,cmd){const c0=cmd[0];const args=cmd.slice(1).filter(a=>!/^-
  if(!host)return{txt:`${c0}: missing host`,err:1};
  const key=`${p.ns}/${p.lb}`;const rmap=s.so.reach||{};let r=rmap[key]??rmap[p.lb]??'open';if(r==='open'&&s.so.reachPort&&port&&String(port)!==String(s.so.reachPort)&&/^db/.test(host))r='timeout';
  if(s.so.dnsDown||r==='dns'){return{txt:c0==='curl'?`curl: (6) Could not resolve host: ${host}`:`${c0}: bad address '${host}'`,err:1,hi:[p]}}
- const sv=s.svcs.find(x=>x.name===host.split('.')[0]);const ip=sv&&sv.ip!=='None'?sv.ip:'10.244.2.3';
+ const [service,namespace=p.ns||'default']=host.split('.');
+ const sv=s.svcs.find(x=>x.name===service&&(x.ns||'default')===namespace);
+ if(r==='open'&&sv?.selector&&!epsOf(s,sv).length)
+  return{txt:c0+': '+host+': Connection refused',err:1,hi:[p]};
+ const ip=sv&&sv.ip!=='None'?sv.ip:'10.244.2.3';
  if(r==='timeout')return{txt:c0==='curl'?`curl: (28) Connection timed out after 2002 milliseconds`:c0==='wget'?`Connecting to ${host} (${ip}:${port||80})\nwget: download timed out`:`nc: ${host} (${ip}:${port}): Connection timed out`,err:1,hi:[p]};
  return{txt:c0==='curl'?`HTTP/1.1 200 OK\ncontent-type: application/json\n\n{"status":"ok"}`:c0==='wget'?`Connecting to ${host} (${ip}:${port||80})\nwriting to stdout\n{"status":"ok"}\n-                    100% |********************************|    15  0:00:00 ETA\nwritten to stdout`:`${host} (${ip}:${port}) open`,hi:[p],hiE:[sv&&sv.eid].filter(Boolean)}}
 function execCmd(s,f,argv){const i=argv.indexOf('--');const cmd=i>0?argv.slice(i+1):[];let t=(f.rest[1]||'').replace(/^(pod|pods|po)\//,'');
@@ -403,9 +418,16 @@ function describeDep(s,d){const pods=s.pods.filter(p=>p.owner?.name===d.name);co
   `Conditions:\n  Type           Status  Reason\n  ----           ------  ------\n  Available      ${un?'False':'True'}    ${un?'MinimumReplicasUnavailable':'MinimumReplicasAvailable'}\n  Progressing    True    NewReplicaSetAvailable`,
   `OldReplicaSets:  <none>`,`NewReplicaSet:   ${d.name}-${hs(d.name+s.lesson,9)} (${d.replicas}/${d.replicas} replicas created)`,
   evT([['Normal','ScalingReplicaSet','2d','deployment-controller',`Scaled up replica set ${d.name}-${hs(d.name+s.lesson,9)} from 0 to ${d.replicas}`]])].join('\n')}
-function describeSvc(s,sv){const e=sv.selector?epsOf(s,sv):[];
- return[`Name:                     ${sv.name}`,`Namespace:                default`,`Labels:                   ${sv.selector?'app='+sv.name:'component=apiserver'}`,`Annotations:              <none>`,`Selector:                 ${sv.selector?Object.entries(sv.selector).map(([k,v])=>k+'='+v).join(','):'<none>'}`,`Type:                     ${sv.type}`,`IP Family Policy:         SingleStack`,`IP Families:              IPv4`,`IP:                       ${sv.ip}`,`IPs:                      ${sv.ip}`,
-  `Port:                     <unset>  ${sv.port}`,`TargetPort:               ${sv.target||6443}/TCP`,`Endpoints:                ${sv.selector?(e.length?e.map(p=>p.ip+':'+sv.target).join(','):''):'192.168.1.10:6443'}`,`Session Affinity:         None`,`Internal Traffic Policy:  Cluster`,'Events:                   <none>'].join('\n')}
+function describeSvc(s,sv,observations=[]){
+ const e=sv.selector?epsOf(s,sv):[];
+ function show(field,value,text){
+  if(read)observations.push({...fact('services',sv,field,value),text});
+  return text;
+ }
+ const lines=[`Name:                     ${sv.name}`,`Namespace:                ${sv.ns||'default'}`,`Labels:                   ${sv.selector?'app='+sv.name:'component=apiserver'}`,`Annotations:              <none>`,show('selector',sv.selector,`Selector:                 ${sv.selector?Object.entries(sv.selector).map(([k,v])=>k+'='+v).join(','):'<none>'}`),`Type:                     ${sv.type}`,`IP Family Policy:         SingleStack`,`IP Families:              IPv4`,`IP:                       ${sv.ip}`,`IPs:                      ${sv.ip}`,
+  `Port:                     <unset>  ${sv.port}`,`TargetPort:               ${sv.target||6443}/TCP`,show('readyTargets',e.map(p=>p.ip),`Endpoints:                ${sv.selector?(e.length?e.map(p=>p.ip+':'+sv.target).join(','):''):'192.168.1.10:6443'}`),`Session Affinity:         None`,`Internal Traffic Policy:  Cluster`,'Events:                   <none>'];
+ for(const item of observations){item.row=lines.indexOf(item.text);delete item.text}
+ return lines.join('\n')}
 
 /* ---------- logs ---------- */
 function logsOf(s,p,f){const t=sec=>iso(ago(sec));
@@ -586,20 +608,180 @@ function fileCmd(s,line){const a=tok(line);const c=a[0];
  return null}
 
 /* ---------- main dispatcher ---------- */
+// Match resource queries after alias, namespace and flag parsing. One output row
+// can be reached by several commands. pipe() drops evidence for hidden rows.
+function caseQuery(s,verb,f,argv){
+ const spec=s.scenario;
+ if(!spec?.rows)return;
+ const ns=f.ns||'default';
+ const args=f.rest.slice(1);
+ if(args[0]?.includes('/')&&['get','describe','logs','exec'].includes(verb)){
+  const [kind,name]=args[0].split('/');
+  args.splice(0,1,...(['logs','exec'].includes(verb)?[name]:[kind,name]));
+ }
+ if(args.length&&['get','describe','top'].includes(verb))args[0]=RT[args[0]]||args[0];
+ if(verb==='auth'&&args[0]==='can-i')args[2]=RT[args[2]]||args[2];
+ if(f.prev)args.push('--previous');
+ if(argv.includes('--'))args.push(...argv.slice(argv.indexOf('--')));
+ if(f.kv.as)args.push('--as='+f.kv.as);
+ if(f.kv.raw)args.push('--raw='+f.kv.raw);
+ if(ns!=='default')args.push('-n',ns);
+ const key=[verb,...args].join(' ');
+ const lines=[],observations=[];
+ for(const [i,[queries,before,after]] of spec.rows.entries()){
+  const match=queries.some(q=>q===key ||
+    (key==='get pods web-1'&&q==='get pods'&&s.pods.length===1) ||
+    (key==='get pods'&&q==='get pods web-1') ||
+    (key==='get nodes node-1'&&q==='get nodes') ||
+    (verb==='get' && args.length===1 && q.startsWith(key+' ') && !q.includes(' -')) ||
+    (verb==='describe' && args.length===1 && q.startsWith(key+' ') && !q.includes(' -')));
+  if(!match)continue;
+  const value=verb==='auth'?canI(s,f).txt:s.revision?after:before;
+  observations.push(fact(args[0]||verb,{name:args[1]||args[0],ns},'row'+i,value,lines.length));
+  lines.push(value);
+ }
+ if(!lines.length)return;
+ return {txt:lines.join('\n'),observations};
+}
+function canI(s,f){
+ if(f.rest[1]!=='can-i'||!f.rest[3])return {txt:'Usage: kubectl auth can-i VERB RESOURCE',err:1};
+ const user=f.kv.as,resource=RT[f.rest[3]]||f.rest[3];
+ const allowed=!user || (user==='report' && s.id==='15' && s.revision &&
+  f.rest[2]==='list'&&resource==='pods'&&(f.ns||'default')==='default'&&!f.all);
+ return {txt:allowed?'yes':'no'};
+}
+function manifests(s,resource,target,f){
+ const lines=[],observations=[];
+ function line(text,obj,field,value){
+  if(field)observations.push(fact(resource,obj,field,value,lines.length));
+  lines.push(text);
+ }
+ const list=(resource==='pods'?s.pods:s.svcs).filter(x=>(!target||target===x.name)&&
+   (!f.l||matchSel(x.labels,f.l)));
+ if(!list.length)return err404(resource,target||'');
+ for(const x of list){
+  if(lines.length)line('---');
+  line('apiVersion: v1');
+  line('kind: '+(resource==='pods'?'Pod':'Service'));
+  line('metadata:');line('  name: '+x.name);line('  namespace: default');
+  if(resource==='services'){
+   line('spec:');line('  selector:');line('    app: '+x.selector.app,x,'selector',x.selector);
+   line('  ports:');line('    - port: '+x.target);line('      targetPort: '+x.target);
+  }else{
+   line('  labels:');line('    app: '+x.labels.app,x,'labels',x.labels);
+   line('spec:');line('  containers:');line('    - name: '+x.containers[0]);
+   line('      readinessProbe:');line('        httpGet:');line('          port: 80');
+   line('          path: '+x.path,x,'path',x.path);
+   line('status:');line('  conditions:');line('    - type: Ready');
+   line('      status: "'+(x.ready?'True':'False')+'"',x,'ready',x.ready);
+  }
+ }
+ return {txt:lines.join('\n'),observations};
+}
+function incidentQuery(s,verb,f,argv){
+ const [kind,name]= (f.rest[1]||'').split('/');
+ const resource=RT[kind], target=name||f.rest[2];
+ const unsupported=()=>({err:1,txt:LANG==='pt'?'Consulta indisponível. Use get, describe ou help.':'Query unavailable. Use get, describe or help.'});
+ if(f.unknown||f.w||f.c||f.dry||[f.ns,f.l,f.o].some(v=>v===undefined||v==='')||
+    Object.keys(f.kv).some(k=>!['as','raw','sort-by'].includes(k)))return unsupported();
+ if(verb==='logs'&&f.l){
+  if(f.ns==='kube-system'&&f.l==='k8s-app=kube-dns')f.rest[1]='coredns';
+  else if(f.l==='app=web'&&(!f.ns||f.ns==='default'))f.rest[1]='web-1';
+  else return unsupported();
+  f.l=null;
+ }
+ if(f.l && !(verb==='get'&&(resource==='pods'||resource==='endpointslices'&&/^kubernetes\.io\/service-name=.+$/.test(f.l))))return unsupported();
+ let details;
+ if(!f.l&&!f.all&&!f.labels&&(!f.o||f.o==='wide')){
+   const response=caseQuery(s,verb,f,argv);
+   if(response && resource==='pods'&&verb==='describe'&&(!f.ns||f.ns==='default'))details=response;
+   else if(response)return response;
+ }
+ if(s.id==='10'&&!s.revision)return {txt:'The connection to the server :6443 was refused',err:1};
+ if(verb==='auth')return canI(s,f);
+ if(f.kv.as)return {txt:'Forbidden',err:1};
+ if(f.ns&&f.ns!=='default')return err404(resource,target||'');
+ if(verb==='exec'&&s.id==='12'&&!s.revision&&argv.at(-1)==='http://web')return {txt:'curl: (6) Could not resolve host: web',err:1};
+ if(verb==='exec' && argv.slice(-3).join(' ')==='-- curl http://web')return execCmd(s,f,argv);
+ if(verb==='logs'&&/^po(ds?)?\//.test(f.rest[1]))f.rest[1]=f.rest[1].split('/')[1];
+ if(verb==='logs'&&s.pods.some(p=>p.name===f.rest[1])){
+  return {txt:f.prev?'No previous container logs':s.pods[0].status==='Running'?'Listening on :80':'container is not running'};
+ }
+ if(verb==='get'&&resource==='nodes'&&!target)return {txt:'NAME     STATUS\nnode-1   '+(s.id==='09'&&!s.revision?'NotReady':'Ready')+'\nnode-2   Ready'};
+ if(verb==='get'&&resource==='all'){
+  const pods=getPods(s,{...f,rest:['get','pods']});
+  const svc=getSvc(s,f);
+  return {...pods,txt:pods.txt+'\n'+svc.txt};
+ }
+ if(!['get','describe'].includes(verb)||!['pods','services','endpointslices','events'].includes(resource))return unsupported();
+ if(verb==='get'&&f.o==='yaml'&&['pods','services'].includes(resource))return manifests(s,resource,target,f);
+ if(f.o&&f.o!=='wide'&&!(f.o==='name'&&resource==='pods'))return unsupported();
+ if(verb==='get'&&resource==='pods'&&f.all&&!f.o){
+  const base=getPods(s,f);
+  const extra=caseQuery(s,'get',{...f,ns:'kube-system'},argv);
+  if(extra){
+    const offset=base.txt.split('\n').length;
+    base.txt+='\nkube-system   '+extra.txt;
+    base.observations.push(...extra.observations.map(o=>({...o,row:o.row+offset})));
+  }
+  return base;
+ }
+ if(verb==='describe'&&resource==='endpointslices'){
+   const result=getEps(s,f,target);
+   if(result.err)return result;
+   const ips=s.targets.map(p=>p.ip);
+   return {txt:'Service: web\nAddressType: IPv4\nEndpoints: '+(ips.join(', ')||'<none>'),
+     observations:[fact('services',s.svcs[0],'readyTargets',ips,2)]};
+ }
+ if(resource==='pods'&&verb==='describe'||resource==='events'&&verb==='get'){
+  const pods=s.pods.filter(p=>!target||p.name===target);
+  if(!pods.length)return err404('pods',target);
+  const lines=[],observations=[];
+  for(const p of pods){
+   const show=(text,field,value)=>{
+    if(field)observations.push(fact('pods',p,field,value,lines.length));
+    lines.push(text);
+   };
+   if(resource==='pods'){
+    show('Name: '+p.name);
+    show('Labels: app='+p.labels.app,'labels',p.labels);
+    show('Status: '+p.status);
+    show('Node: '+p.node);
+    show('Ready: '+(p.ready?'True':'False'),'ready',p.ready);
+    show('Readiness: http-get http://:80'+p.path,'path',p.path);
+   }
+   if(!p.ready&&p.path==='/readyz')show('Warning  Unhealthy  pod/'+p.name+'  Readiness probe failed: HTTP statuscode: 404','failure',404);
+  }
+  if(details){
+    const offset=lines.length;
+    lines.push(details.txt);
+    observations.push(...details.observations.map(o=>({...o,row:o.row+offset})));
+  }
+  return {txt:lines.join('\n')||'No events found in default namespace.',observations};
+ }
+ return dispatch(s,verb,f,argv)
+}
 function exec(line){const s=ST,so=s.so;let raw=line.trim().replace(/^(sudo\s+)?k(?=\s|$)/,'$1kubectl').replace(/\|\s*k(?=\s)/g,'| kubectl');if(!raw)return{txt:''};
  const parts=raw.split(/\s*\|\s*/);let cmd=parts[0];
  // exact overrides
  for(const[re,txt]of(so.out||[])){if(re.test(cmd)&&txt!==null){if(typeof txt==='string'&&txt.startsWith('@describe:')){const p=s.pods.find(x=>x.name===txt.slice(10))||s.pods.find(x=>/relatorios/.test(x.name));return pipe({txt:describePod(s,p),hi:[p]},parts)}return pipe({txt},parts)}}
+ if(read&&['help','kubectl help','?','kubectl --help'].includes(cmd))return {txt:window.K8SCOMPLETE?.commands(s).join('\n')||T[LANG].help};
  if(cmd==='help'||cmd==='kubectl help'||cmd==='?')return{txt:T[LANG].help};
  if(cmd==='clear')return{clear:1};
  if(cmd==='history')return{txt:HIST.map((h,i)=>String(i+1).padStart(4)+'  '+h).join('\n')};
- const sh=shellCmd(s,cmd);if(sh)return pipe(sh,parts);
- const fc=fileCmd(s,cmd);if(fc)return pipe(fc,parts);
+ if(read&&!cmd.startsWith('kubectl ')){
+  const response=caseQuery(s,cmd,{rest:[cmd],kv:{}},[]);
+  if(response)return pipe(response,parts);
+ }
+ if(read&&!cmd.startsWith('kubectl '))return {err:1,txt:T[LANG].unknownCmd(cmd)};
+ const sh=read?null:shellCmd(s,cmd);if(sh)return pipe(sh,parts);
+ const fc=read?null:fileCmd(s,cmd);if(fc)return pipe(fc,parts);
  const argv=tok(cmd);if(argv[0]==='k')argv[0]='kubectl';
  if(argv[0]==='kubectl'){const lead=[];while(argv[1]&&/^-/.test(argv[1])){const a=argv.splice(1,1)[0];lead.push(a);if((a==='-n'||a==='--namespace'||a==='--context')&&argv[1])lead.push(argv.splice(1,1)[0])}argv.push(...lead)}
  if(argv[0]!=='kubectl'){if(/^(alias|export|source|complete)\b/.test(argv[0]))return{txt:''};return{txt:`bash: ${argv[0]}: command not found\n`+T[LANG].unknownCmd(argv[0]),err:1}}
  if(so.apiDown)return{txt:'The connection to the server 192.168.1.10:6443 was refused - did you specify the right host or port?',err:1,hiE:['api','kc']};
  const verb=argv[1],f=parseArgs(argv.slice(1));
+ if(read)return pipe(incidentQuery(s,verb,f,argv),parts);
  let r=dispatch(s,verb,f,argv);
  // Comandos de exemplo da lição (caixa “Na prova”) que citam um recurso fora do diagrama: cria o recurso e roda de novo.
  if(r&&r.err&&so.fx){for(const[re,spec]of so.fx){if(re.test(cmd)){const added=fixture(s,spec);r=dispatch(s,verb,parseArgs(argv.slice(1)),argv);if(spec.tmp)unfix(s,added);break}}}
@@ -616,7 +798,13 @@ function fixture(s,spec){const add=[];
  return add}
 function unfix(s,added){added.forEach(([k,o])=>{if(k==='deps')delete s.deps[o];else{const i=s[k].indexOf(o);if(i>=0)s[k].splice(i,1)}})}
 function tok(s){const o=[];let cur='',q=null;for(const ch of s){if(q){if(ch===q)q=null;else cur+=ch}else if(ch==='"'||ch==="'")q=ch;else if(/\s/.test(ch)){if(cur){o.push(cur);cur=''}}else cur+=ch}if(cur)o.push(cur);return o}
-function pipe(r,parts){if(!r||r.clear)return r;let txt=r.txt||'';for(const p of parts.slice(1)){const a=tok(p);if(a[0]==='grep'){let A=0,B=0,pat=null;const fl=new Set();for(let i=1;i<a.length;i++){const x=a[i];let m=/^-([ABC])(\d*)$/.exec(x);if(m){const n=+(m[2]||a[++i]||0);if(m[1]!=='B')A=n;if(m[1]!=='A')B=n;continue}if(/^-[a-zA-Z]+$/.test(x)){[...x.slice(1)].forEach(c=>fl.add(c));continue}if(pat==null)pat=x}pat=pat||'';const inv=fl.has('v'),ic=fl.has('i');const re=new RegExp(pat.replace(/[.*+?^${}()[\]\\]/g,'\\$&'),ic?'i':'');const ls=txt.split('\n');const keep=new Set();ls.forEach((l,i)=>{if(re.test(l)!==inv)for(let j=Math.max(0,i-B);j<=Math.min(ls.length-1,i+A);j++)keep.add(j)});txt=ls.filter((_,i)=>keep.has(i)).join('\n')}else if(a[0]==='base64'&&(a.includes('-d')||a.includes('--decode'))){try{txt=atob(txt.trim())}catch(e){txt='base64: invalid input'}}else if(a[0]==='tail'){const n=+(a[1]||'').replace('-n','').replace('-','')||10;txt=txt.split('\n').slice(-n).join('\n')}else if(a[0]==='head'){const n=+(a[1]||'').replace('-n','').replace('-','')||10;txt=txt.split('\n').slice(0,n).join('\n')}else if(a[0]==='wc'&&a.includes('-l')){txt=String(txt.split('\n').filter(Boolean).length)}}
+function pipeCount(args){
+ const count=args[1]==='-n'?args[2]:(args[1]||'10').replace(/^-(?:n)?/,'');
+ return /^\d+$/.test(count)?Number(count):0;
+}
+function pipe(r,parts){if(!r||r.clear)return r;let txt=r.txt||'',rows=txt.split('\n').map((_,i)=>i);
+ for(const p of parts.slice(1)){const a=tok(p);if(a[0]==='grep'){let A=0,B=0,pat=null;const fl=new Set();for(let i=1;i<a.length;i++){const x=a[i];let m=/^-([ABC])(\d*)$/.exec(x);if(m){const n=+(m[2]||a[++i]||0);if(m[1]!=='B')A=n;if(m[1]!=='A')B=n;continue}if(/^-[a-zA-Z]+$/.test(x)){[...x.slice(1)].forEach(c=>fl.add(c));continue}if(pat==null)pat=x}pat=pat||'';const inv=fl.has('v'),ic=fl.has('i');const re=new RegExp(pat.replace(/[.*+?^${}()[\]\\]/g,'\\$&'),ic?'i':'');const ls=txt.split('\n');const keep=new Set();ls.forEach((l,i)=>{if(re.test(l)!==inv)for(let j=Math.max(0,i-B);j<=Math.min(ls.length-1,i+A);j++)keep.add(j)});rows=rows.filter((_,i)=>keep.has(i));txt=ls.filter((_,i)=>keep.has(i)).join('\n')}else if(a[0]==='base64'&&(a.includes('-d')||a.includes('--decode'))){rows=[];try{txt=atob(txt.trim())}catch(e){txt='base64: invalid input'}}else if(a[0]==='tail'){const n=pipeCount(a);rows=n?rows.slice(-n):[];txt=n?txt.split('\n').slice(-n).join('\n'):''}else if(a[0]==='head'){const n=pipeCount(a);rows=rows.slice(0,n);txt=txt.split('\n').slice(0,n).join('\n')}else if(a[0]==='wc'&&a.includes('-l')){rows=[];txt=String(txt.split('\n').filter(Boolean).length)}else rows=[]}
+ if(read)r.observations=(r.observations||[]).filter(o=>rows.includes(o.row)).map(o=>({...o,row:rows.indexOf(o.row)}));
  return{...r,txt}}
 function dispatch(s,verb,f,argv){const one=f.rest[2];
  if(!verb)return{txt:'kubectl controls the Kubernetes cluster manager.\n\n'+T[LANG].help};
@@ -636,7 +824,8 @@ function dispatch(s,verb,f,argv){const one=f.rest[2];
   if(R==='pods'){if(!n){const L=s.pods.filter(p=>!p.gone);return{txt:L.map(p=>describePod(s,p)).join('\n\n\n'),hi:L}}const p=s.pods.find(x=>x.name===n&&!x.gone)||sysPods(s).find(x=>x.name===n);if(!p)return err404('pods',n);if(p.sys)return{txt:`Name:             ${p.name}\nNamespace:        kube-system\nNode:             controlplane/192.168.1.10\nStatus:           Running\nControlled By:    Node/controlplane\nEvents:           <none>`};return{txt:describePod(s,p),hi:[p]}}
   if(R==='nodes'){const L=n?s.nodes.filter(x=>x.name===n):s.nodes;if(!L.length)return err404('nodes',n);return{txt:L.map(x=>describeNode(s,x)).join('\n\n\n'),hiE:L.map(x=>x.eid).filter(Boolean)}}
   if(R==='deployments'){const d=n?s.deps[n]:Object.values(s.deps)[0];if(!d)return err404('deployments.apps',n||'');return{txt:describeDep(s,d),hi:s.pods.filter(p=>p.owner?.name===d.name)}}
-  if(R==='services'){const sv=s.svcs.find(x=>x.name===n)||(!n&&s.svcs[1]);if(!sv)return err404('services',n||'');return{txt:describeSvc(s,sv),hiE:[sv.eid].filter(Boolean),hi:sv.selector?epsOf(s,sv):[]}}
+  if(R==='services'){const sv=s.svcs.find(x=>(n?x.name===n:x.selector)&&(x.ns||'default')===(f.ns||'default'));if(!sv)return err404('services',n||'');const observations=[];
+   return{txt:describeSvc(s,sv,observations),observations,hiE:[sv.eid].filter(Boolean),hi:sv.selector?epsOf(s,sv):[]}}
   if(R==='endpoints'){return getEp(s,f,n)}
   if(R==='configmaps'){const c=s.cms.find(x=>x.name===n)||(!n&&s.cms[0]);if(!c)return err404('configmaps',n||'');return{txt:describeCM(s,c),hiE:[c.eid]}}
   if(R==='secrets'){const c=s.secrets.find(x=>x.name===n)||(!n&&s.secrets[0]);if(!c)return err404('secrets',n||'');return{txt:describeSecret(s,c),hiE:[c.eid]}}
@@ -687,7 +876,7 @@ function dispatch(s,verb,f,argv){const one=f.rest[2];
  if(verb==='top')return top(s,f);
  if(verb==='edit')return{txt:'Edit cancelled, no changes made.',note:LANG==='pt'?'# Por ser uma simulação, não dá para editar recursos aqui. Use kubectl get <recurso> -o yaml para ver o conteúdo.':'# Since this is a simulation, resources can’t be edited here. Use kubectl get <resource> -o yaml to view the content.'};
  if(verb==='explain'){const k=f.rest[1]||'pod';return{txt:`KIND:       ${k.split('.')[0].replace(/^./,c=>c.toUpperCase())}\nVERSION:    v1\n\nFIELD: ${k} <Object>\n\nDESCRIPTION:\n    ${LANG==='pt'?'(simulado) Use kubectl explain para ver os campos de qualquer recurso sem sair do terminal.':'(simulated) Use kubectl explain to see any resource field without leaving the terminal.'}`}}
- if(verb==='auth')return{txt:'yes'};
+ if(verb==='auth')return canI(s,f);
  if(verb==='version')return{txt:`Client Version: ${REFV}\nServer Version: ${REFV}`};
  if(verb==='cluster-info')return{txt:'Kubernetes control plane is running at https://192.168.1.10:6443\nCoreDNS is running at https://192.168.1.10:6443/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy'};
  if(verb==='config')return{txt:/current-context/.test(argv.join(' '))?'kubernetes-admin@kubernetes':table([['*','kubernetes-admin@kubernetes','kubernetes','kubernetes-admin','']],['CURRENT','NAME','CLUSTER','AUTHINFO','NAMESPACE'])};
@@ -715,23 +904,25 @@ function suggest(s,cmd){const o=[];const add=c=>{if(c&&!o.includes(c))o.push(c)}
  return o.slice(0,4)}
 
 /* ---------- UI ---------- */
-let root,out,inp,chipsEl,hiFn,lastKey='',busy=false,QUEUE=[];
+let root,out,inp,chipsEl,hiFn,lastKey='',busy=false,QUEUE=[],timer;
+function cancelOutput(){clearTimeout(timer);QUEUE=[];busy=false}
 function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}
 function color(l){return esc(l).replace(/\b(Running|Ready|Completed|Bound|Active|True|created|configured|exposed|scaled|patched|deleted|successfully rolled out)\b/g,'<i class="tg">$1</i>').replace(/\b(CrashLoopBackOff|ImagePullBackOff|ErrImagePull|OOMKilled|Error|NotReady|Failed|FailedScheduling|Unhealthy|BackOff|Warning|Unknown|refused|NotFound|FATAL|ERROR|Exited|Insufficient cpu)\b/g,'<i class="tr">$1</i>').replace(/\b(Pending|ContainerCreating|Terminating|Init:0\/1|WARN|Waiting|activating)\b/g,'<i class="ty">$1</i>')}
 function print(lines,cls,done){const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;const arr=lines.split('\n');
  if(reduce||arr.length>60){out.insertAdjacentHTML('beforeend',arr.map(l=>`<div class="${cls||''}">${cls==='cm'?esc(l):cls==='nt'?esc(l):color(l)||'&nbsp;'}</div>`).join(''));out.scrollTop=out.scrollHeight;done&&done();return}
- let i=0;const dt=Math.max(6,Math.min(28,500/arr.length));const tick=()=>{if(i>=arr.length){done&&done();return}const l=arr[i++];out.insertAdjacentHTML('beforeend',`<div class="${cls||''}">${cls==='nt'?esc(l):color(l)||'&nbsp;'}</div>`);out.scrollTop=out.scrollHeight;setTimeout(tick,dt)};tick()}
+ let i=0;const dt=Math.max(6,Math.min(28,500/arr.length));const tick=()=>{if(i>=arr.length){done&&done();return}const l=arr[i++];out.insertAdjacentHTML('beforeend',`<div class="${cls||''}">${cls==='nt'?esc(l):color(l)||'&nbsp;'}</div>`);out.scrollTop=out.scrollHeight;timer=setTimeout(tick,dt)};tick()}
 function run(line){if(busy){QUEUE.push(line);return}line=line.trim();if(!line)return;HIST.push(line);HI=HIST.length;
  out.insertAdjacentHTML('beforeend',`<div class="cm"><b>$</b> ${esc(line)}</div>`);out.scrollTop=out.scrollHeight;
  let r;try{r=exec(line)}catch(e){r={txt:'error: '+e.message,err:1};console.error(e)}
  if(r&&r.clear){out.innerHTML='';return}
  busy=true;const fin=()=>{busy=false;if(r.hi||r.hiE)hiFn([...(r.hi||[]).flatMap(p=>p.eid||[]),...(r.hiE||[])]);if(QUEUE.length)run(QUEUE.shift())};
  const after=()=>{if(r.note)print(r.note,'nt',fin);else fin()};
- const w=()=>{if(r.watch&&r.watch.length){let k=0;const nx=()=>{if(k>=r.watch.length){after();return}const l=r.watch[k++];setTimeout(()=>print(l,/^#/.test(l)?'nt':'',nx),900)};nx()}else after()};
+ const w=()=>{if(r.watch&&r.watch.length){let k=0;const nx=()=>{if(k>=r.watch.length){after();return}const l=r.watch[k++];timer=setTimeout(()=>print(l,/^#/.test(l)?'nt':'',nx),900)};nx()}else after()};
  if(r.txt==='')w();else print(r.txt||'',r.err?'er':'',w)}
 function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;
  root.innerHTML=`<div class="thd"><span class="tdots"><i></i><i></i><i></i></span><b class="ttl"></b><em class="tsim"></em><button type="button" class="tclr"></button></div><p class="tdisc"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span></span></p><div class="tchips"><span class="ttry"></span><span class="tcl"></span></div><div class="tout" role="log" aria-live="polite"></div><label class="tin"><b>$</b><input type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="kubectl"></label>`;
  out=root.querySelector('.tout');inp=root.querySelector('input');chipsEl=root.querySelector('.tcl');
+ window.K8SCOMPLETE?.bind(inp,()=>ST);
  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=inp.value;inp.value='';run(v)}else if(e.key==='ArrowUp'){if(HI>0){HI--;inp.value=HIST[HI];e.preventDefault()}}else if(e.key==='ArrowDown'){if(HI<HIST.length-1){HI++;inp.value=HIST[HI]}else{HI=HIST.length;inp.value=''}e.preventDefault()}else if(e.key==='l'&&e.ctrlKey){out.innerHTML='';e.preventDefault()}e.stopPropagation()});
  root.querySelector('.tclr').addEventListener('click',()=>{out.innerHTML='';inp.focus()});
  chipsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;inp.value='';run(b.dataset.c);inp.focus({preventScroll:true})});
@@ -745,7 +936,17 @@ function step(c){if(!root)return;LANG=c.lang;const on=LESSONS.includes(c.lesson)
  const sg=suggest(ST,c.cmd);chipsEl.innerHTML=sg.map(x=>`<button type="button" data-c="${esc(x)}">${esc(x)}</button>`).join('');
  inp.value=c.cmd||'';out.scrollTop=out.scrollHeight}
 function runNow(cmd){if(!root||root.hidden)return;root.scrollIntoView({behavior:'smooth',block:'nearest'});inp.value='';run(cmd);inp.focus({preventScroll:true})}
-window.K8STERM={init,step,run:runNow,has:id=>LESSONS.includes(id),T:()=>T[LANG],_exec:exec,_state:()=>ST,
+if(read)return {
+ execute(line,lang='pt'){
+  ST=read(); LANG=lang; HIST.push(line);
+  const result=exec(line);
+  return {observations:[],...JSON.parse(JSON.stringify(result))};
+ },
+ history:()=>HIST.slice()
+};
+return {cancelOutput,createSession:terminal,targets:epsOf,init,step,run:runNow,has:id=>LESSONS.includes(id),T:()=>T[LANG],_exec:exec,_state:()=>ST,
  /* test hooks: build the simulated state without the DOM */
  _load:c=>{LANG=c.lang||'pt';ST=derive(c);return ST},_lessons:()=>LESSONS.slice()};
+}
+window.K8STERM=terminal();
 })();

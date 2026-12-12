@@ -4,6 +4,11 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Incident lab
+- 16 bilingual cases in the troubleshooting lesson with isolated terminal sessions, evidence linked to command output, optional hints and recovery checks.
+- Added command completion for `kubectl` and `k` in the lab and lesson terminals. Lab help lists queries for the active case.
+- Fixed Service namespace lookup, label selectors containing an equals sign and simulated requests to Services with no ready destinations.
+
 ### Added — KCNA and KCSA question banks (ADR-008, step 7)
 - **200 questions per exam** (KCNA and KCSA), original, in PT and EN, distributed by the official domain weights (KCNA 88/56/32/24; KCSA 28/44/44/32/32/20). Written in six batches, each one tested.
 - **Real exam format:** each attempt draws 60 questions by weight (largest remainder) in 90 minutes. Old 30-question attempts start over.
