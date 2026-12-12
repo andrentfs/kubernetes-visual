@@ -9,7 +9,7 @@ Currículos oficiais da CNCF, conferidos em **04/12/2026**:
 | Prova | Arquivo | SHA-256 do PDF baixado |
 |---|---|---|
 | KCNA | [KCNA_Curriculum.pdf](https://raw.githubusercontent.com/cncf/curriculum/master/KCNA_Curriculum.pdf) | `2141ce75db8c67a72588775345d3b8448e4a6d3f3b46c37f86f4b388c153b8ff` |
-| KCSA | [KCSA Curriculum.pdf](https://raw.githubusercontent.com/cncf/curriculum/master/KCSA%20Curriculum.pdf) | `2855eb7db729ab9ad0136b87d002560f82297e66e811026159df946227d5114a` |
+| KCSA | [KCSA Curriculum.pdf](https://raw.githubusercontent.com/cncf/curriculum/f5ab45e/KCSA%20Curriculum.pdf) | `2855eb7db729ab9ad0136b87d002560f82297e66e811026159df946227d5114a` |
 
 Domínios, pesos e subtemas são os mesmos de `data/recall/exams.js`. O currículo lista só os nomes dos subtemas, sem detalhe. Por isso a coluna "o que o site ensina" é o nosso recorte de cada tema, e a fonte de cada conteúdo novo vem da documentação oficial do projeto.
 
