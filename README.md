@@ -16,6 +16,8 @@ A free, visual and interactive Kubernetes course in **English and Brazilian Port
 - **Simulated terminal** in 10 lessons: `kubectl get/describe/logs/exec/scale/rollout…`, outputs derived from the diagram of each step. It's a deterministic simulation, not a real cluster.
 - **KCNA and KCSA mock exams:** a bank of 200 original questions per exam, weighted by the official curriculum. Each attempt draws 60 by weight in 90 minutes, like the real exam, with review, docs links and “review step X” back to the lesson. Wrong answers join the spaced Review.
 - **Questions inside the lessons:** predict before the diagram moves, point at the right block, and “check what stuck”, all feeding a spaced Review (ADR-008).
+- **[Trace a request](docs/packet-path.md)** from client to pod and back. Inspect IPs and ports, compare iptables with eBPF and test NetworkPolicy decisions.
+- **[Compare disruptions](docs/disruptions.md)** in the node failure lesson. Pick two scenarios, set each PodDisruptionBudget and track pod identity and availability on a shared timeline.
 - **Node failure simulator:** take nodes down, go back in time, change the timings ([ADR-004](docs/adr/ADR-004-simulation-engine.md)).
 - **CKA, CKAD and CKS pages:** official domains and weights ([`cncf/curriculum`](https://github.com/cncf/curriculum) v1.37), competency → lesson mapping, checklist and exam tips.
 
@@ -58,7 +60,7 @@ The site also opens straight from disk (`index.html`), no server needed.
 | `js/` | `geometry.js`, `content.js`, `renderer.js`, `ui.js` (engine and UI) |
 | `js/recall/`, `data/recall/` | Lesson questions, module checks and spaced review |
 | `js/quiz/`, `data/quiz/` | KCNA and KCSA mock exams, loaded on demand |
-| `js/sim/` | Simulators, loaded on demand: `engine.js` (clock), `nodefail.js` (model), `ui.js` (screen) |
+| `js/sim/` | Simulators, loaded on demand: `engine.js` (clock), `disruptions.js` + `compare.js`, `packet.js` + `packet-ui.js`, `nodefail.js` (model), `ui.js` (screen) |
 | `js/term/` | Simulated terminal: `lessons.js` (data), `files.js` (example YAML), `engine.js` (interpreter) |
 | `tests/` | `unit/`, `e2e/`, `tools/` |
 

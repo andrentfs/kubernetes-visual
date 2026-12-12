@@ -1,0 +1,68 @@
+import {test, expect} from '@playwright/test';
+import {open} from './helpers.mjs';
+
+const row = (page, name) => page.locator('#cmp-table tr').filter({hasText:name}).locator('td');
+const advance = page => page.locator('[data-a="next"]').click();
+
+test('da lição ao comparativo, com dois drains e retorno ao simulador livre', async ({page}) => {
+  const errors = await open(page,'nodefail-1','pt');
+  await page.locator('.chip.compare').click();
+  await expect(page.locator('#title')).toHaveText('Comparar interrupções');
+  await page.locator('#cmpBudget').click();
+  await advance(page);
+  await expect(row(page,'Atendendo')).toHaveText(['2/3','3/3']);
+  await expect(row(page,'Decisão do PDB')).toHaveText(['Permitido','429 · bloqueado']);
+  await advance(page);
+  await expect(row(page,'Réplica 3')).toContainText(['api-4','api-3']);
+  await expect(page.locator('#cap')).toContainText('O PDB exige três');
+  expect(await page.evaluate(()=>window.__audit())).toEqual([]);
+  await advance(page);
+  await advance(page);
+  await expect(row(page,'Com 2 de 3')).toHaveText(['6 s','0 s']);
+  await expect(row(page,'Atendendo')).toHaveText(['3/3','3/3']);
+  await expect(page.locator('[data-a="next"]')).toBeDisabled();
+  await page.keyboard.press('ArrowLeft');
+  await expect(row(page,'Atendendo')).toHaveText(['2/3','3/3']);
+  await page.keyboard.press('r');
+  await expect(page.locator('#simr')).toHaveValue('0');
+  await page.locator('#cmp-type-0').selectOption('evict');
+  await expect(page.locator('#simr')).toHaveValue('0');
+  await advance(page);
+  await expect(row(page,/^node-3/)).toHaveText(['Pronto','Cordon']);
+  await page.locator('a[href="#sim/nodefail"]').click();
+  await expect(page.locator('#simn button')).toHaveCount(3);
+  await page.locator('.chip.compare').click();
+  await expect(page.locator('#cmp-type-0')).toHaveValue('evict');
+  await page.locator('a[href="#nodefail-1"]').click();
+  await expect(page.locator('body')).not.toHaveClass(/simmode|comparing/);
+  expect(errors).toEqual([]);
+});
+
+test('link direto, identidade, controles e troca de idioma em tela estreita', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const errors = await open(page,'sim/compare','en');
+  await expect(page.locator('#title')).toHaveText('Compare disruptions');
+  await expect(page.locator('#side .les').first()).toBeAttached();
+  await page.locator('#cmp-min-1').selectOption('3');
+  await page.locator('#simsp').selectOption('10');
+  await page.locator('#simplay').click();
+  await expect(page.locator('#simr')).toHaveValue('7');
+  await expect(row(page,/^UID/)).toHaveText(['same UID','new UID']);
+  await page.locator('#langB').click();
+  await page.locator('#langM [data-l="pt"]').click();
+  await expect(row(page,/^UID/)).toHaveText(['mesmo UID','novo UID']);
+  await expect(page.locator('#cmp-min-1')).toHaveValue('3');
+  await expect(page.locator('#simsp')).toHaveValue('10');
+  await page.locator('[data-a="restart"]').click();
+  await expect(row(page,'Atendendo')).toHaveText(['3/3','3/3']);
+  await page.locator('#cmpLoss').click();
+  await advance(page);
+  await expect(row(page,'Destinos')).toHaveText(['3/3','2/3']);
+  await expect(row(page,'Atendendo')).toHaveText(['2/3','2/3']);
+  await page.locator('#simr').press('End');
+  await expect(row(page,'Com 2 de 3')).toHaveText(['355 s','8 s']);
+  await page.locator('#simr').press('Home');
+  await expect(row(page,'Com 2 de 3')).toHaveText(['0 s','0 s']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(errors).toEqual([]);
+});

@@ -9,7 +9,7 @@ The [investigation flow](docs/adr/ADR-011-guided-incidents.md) and [isolated ter
 | Phase | Available today | Remaining work |
 |---|---|---|
 | 1 · Foundation | Docker, CI, automated tests, manifest checks, versioned course content, licenses and SEO metadata | Confirm the external link preview and extend source and maturity notes by lesson |
-| 2 · Simulations | Shared clock and interactive node failure with rewind | Compare disruptions, trace individual packets and edit validated YAML alongside the diagram |
+| 2 · Simulations | Shared clock, interactive node failure with rewind, [six disruption scenarios](docs/disruptions.md) and [request tracing](docs/packet-path.md) | Edit validated YAML alongside the diagram |
 | 3 · Troubleshooting | Guided lesson, 16 incident cases, contextual completion and scoped RBAC exercise | Learner validation and wider command coverage |
 | 4 · Autoscaling | Step-by-step scaling lesson | Interactive HPA charts and controls, VPA, Cluster Autoscaler, Karpenter and KEDA with RabbitMQ |
 | 5 · Learning | CKA, CKAD and CKS guides, lesson and module questions, spaced review, KCNA and KCSA practice exams | Learning paths, exam-specific review filters, progress transfer, history, favourites and glossary |

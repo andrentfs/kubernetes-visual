@@ -87,7 +87,13 @@ function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd
 function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';document.querySelectorAll('#tabs button').forEach(b=>{b.querySelector('span').textContent=CT().tabs[b.dataset.v];b.setAttribute('aria-current',b.dataset.v===v?'page':'false')});if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
 /** Simulados KCNA/KCSA: carregados sob demanda na primeira vez que a aba abre. */
 function openQuiz(sub){setView('quiz');window.K8S_load(['data/quiz/kcna.js','data/quiz/kcsa.js','js/quiz/ui.js'],()=>{if(VIEW==='quiz'&&window.QUIZ)QUIZ.open(sub)})}
-function openSim(id){setView('learn');window.K8S_load(['js/sim/engine.js','js/sim/nodefail.js','js/sim/ui.js'],()=>location.hash==='#sim/'+id&&window.SIMUI&&SIMUI.open(id))}
+function openSim(id){
+  setView('learn');
+  const files=['js/sim/engine.js','js/sim/nodefail.js','js/sim/ui.js'];
+  if(id==='packet')files.push('js/sim/packet.js','js/sim/packet-ui.js');
+  if(id==='compare')files.push('js/sim/disruptions.js','js/sim/compare.js');
+  window.K8S_load(files,()=>location.hash==='#sim/'+id&&window.SIMUI&&SIMUI.open(id));
+}
 function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)RECALLUI.close();
  const lab=/^sim\/incident\/(0[1-9]|1[0-6])$/.exec(hv);
  if(lab){
@@ -108,6 +114,10 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)REC
  $('#crumb').innerHTML=`0${les.mod+1}. ${TX().mods[les.mod]} <span style="margin:0 6px">/</span> <b>${U_('lesson')} ${pos} ${U_('of')} ${inMod.length}</b>`;
  $('#title').textContent=les.title;$('#lede').textContent=les.lede;
  $('#chips').innerHTML=`<span class="chip a">◷ ${les.min} min</span><span class="chip b">▮ ${les.lvl}</span><span class="chip c">☰ ${les.steps.length} ${U_('steps')}</span>`+(les.sim?`<a class="chip sim" href="#sim/${les.sim}">▶ ${U_('simChip')}</a>`:'');
+ if(['service','network','netpol','cilium'].includes(les.id))$('#chips').insertAdjacentHTML('beforeend',
+  '<a class="chip sim" href="#sim/packet">▶ '+esc(U_('pktChip'))+'</a>');
+ if(les.id==='nodefail')$('#chips').insertAdjacentHTML('beforeend',
+  '<a class="chip compare" href="#sim/compare">'+esc(U_('cmpTitle'))+'</a>');
  if(les.id==='trouble')$('#chips').insertAdjacentHTML('beforeend',
   '<a class="chip sim" href="#sim/incident/01">▶ '+(LANG==='pt'?'Laboratório · 16 casos':'Lab · 16 cases')+'</a>');
  $('#mets').innerHTML=les.ml.map((lb,i)=>{let v=st.m[i]||'—',t='';if(v[0]==='!'){t='bad';v=v.slice(1)}else if(v[0]==='+'){t='ok';v=v.slice(1)}return`<div class="met ${t}"><small>${micon(lb)}${esc(lb)}</small><b>${esc(v)}</b></div>`}).join('');

@@ -12,6 +12,8 @@ Curso interativo e visual sobre Kubernetes, em português (Brasil) e inglês. Ca
 
 - **34 lições e 390 passos** em cada idioma. Os seis módulos principais têm 29 lições e 324 passos. O progresso considera essas 29 lições. A [versão de referência do Kubernetes](data/meta.js) é a v1.37.
 - **Cinco lições extras** com 66 passos sobre Istio, Cilium, GitOps, entrega progressiva e DevSecOps. Consulte as [fontes dos extras](docs/extras-references.md).
+- **[Seguir pacote](docs/packet-path.md)** do cliente ao pod e de volta. Veja os endereços e portas, compare iptables com eBPF e teste decisões de NetworkPolicy.
+- **[Comparar interrupções](docs/disruptions.md)** na lição “Quando um node cai”. Selecione dois cenários, ajuste o PodDisruptionBudget de cada um e acompanhe a identidade dos pods e a disponibilidade no mesmo relógio.
 - **Prática** com terminal simulado em 10 lições, perguntas interativas, revisão de módulo e revisão espaçada.
 - **Simulados KCNA e KCSA** com 200 questões por prova. Cada tentativa tem 60 questões sorteadas e dura até 90 minutos. Os erros entram na revisão.
 
@@ -70,7 +72,7 @@ Se mudar o `package.json`, rode `make clean` para recriar o volume de `node_modu
 | `js/geometry.js` · `content.js` · `renderer.js` · `ui.js` | Motor isométrico e interface ([ADR-002](docs/adr/ADR-002-file-structure.md)) |
 | `js/recall/`, `data/recall/` | Perguntas das lições, revisão de módulo e revisão espaçada |
 | `js/quiz/`, `data/quiz/` | Simulados KCNA e KCSA, carregados sob demanda |
-| `js/sim/` | Simuladores, carregados sob demanda: `engine.js` (relógio, [ADR-004](docs/adr/ADR-004-simulation-engine.md)), `nodefail.js` (modelo), `ui.js` (tela) |
+| `js/sim/` | Simuladores, carregados sob demanda: `engine.js` (relógio, [ADR-004](docs/adr/ADR-004-simulation-engine.md)), `disruptions.js` + `compare.js`, `packet.js` + `packet-ui.js`, `nodefail.js` (modelo), `ui.js` (tela) |
 | `js/term/` | Terminal `kubectl` simulado: `lessons.js` (dados por lição), `files.js` (YAMLs), `engine.js` (interpretador) |
 
 O site também abre direto do disco (`index.html`), sem servidor.

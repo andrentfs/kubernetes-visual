@@ -29,7 +29,10 @@ Simulators ([ADR-004](adr/ADR-004-simulation-engine.md)) live in `js/sim/` and a
 
 - `engine.js` (`window.K8SSIM`): shared clock: speed, pause, step, seek, exact rewind, user actions. No DOM.
 - `nodefail.js` (`window.K8SSIM_NODEFAIL`): node failure model (state and rules only).
-- `ui.js` (`window.SIMUI`): the screen, drawn with the same `paint()` as the lessons.
+- `ui.js` (`window.SIMUI`) shares the timeline and controls across node failure, disruption comparison and request tracing.
+- `#sim/compare` also loads `disruptions.js` and `compare.js`. Two workload copies share a single clock and the lesson renderer. The [comparison guide](disruptions.md) documents the timeline and assumptions.
+
+The route `#sim/packet` loads `packet.js` and `packet-ui.js`. The model filters ready endpoints with `K8STERM.targets`. The diagram, address display and history read the same sequence of events. See [ADR-013](adr/ADR-013-packet-path.md) and the [request path guide](packet-path.md).
 
 The incident routes `#sim/incident/01` through `#sim/incident/16` load `js/sim/incidents.js`, `js/sim/catalog.js` and `js/sim/incident-ui.js`. Each attempt has a private terminal session and an in-memory cluster snapshot. The renderer and the terminal share the same ready targets. Only observations from visible output lines advance the investigation. See [ADR-011](adr/ADR-011-guided-incidents.md) and [ADR-012](adr/ADR-012-terminal-sessions.md).
 

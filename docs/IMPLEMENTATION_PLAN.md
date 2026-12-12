@@ -9,7 +9,7 @@
 | Área | O que já funciona | Onde conferir |
 |---|---|---|
 | Curso | 29 lições principais com 324 passos e 5 extras com 66 passos. Total de 34 lições e 390 passos em cada idioma. O progresso do curso considera as 29 principais. | [Ordem e cenas](../data/scenes.js) · [Contagem do curso](../js/content.js) · [Paridade PT/EN](../tests/tools/i18n-parity.mjs) |
-| Prática | Terminal em 10 lições, incluindo os 11 passos de `trouble`. O simulador livre de falha de node já tem pausa, velocidade, avanço, retorno e ações. | [Terminal](../js/term/lessons.js) · [Simulador](../js/sim/nodefail.js) · [Teste de interface](../tests/e2e/sim.spec.mjs) |
+| Prática | Terminal em 10 lições, incluindo os 11 passos de `trouble`. Simuladores de falha de node, [interrupções](disruptions.md) e [rede](packet-path.md). | [Terminal](../js/term/lessons.js) · [Simulador](../js/sim/nodefail.js) · [Teste de interface](../tests/e2e/sim.spec.mjs) |
 | Aprendizagem | 337 perguntas de lição e módulo, revisão espaçada, 200 questões de KCNA e 200 de KCSA. Cada tentativa usa 60 questões em 90 minutos. | [Perguntas](../data/recall/) · [Simulados](../data/quiz/) · [Cobertura](exam-coverage.md) |
 | Entrega | Site estático, páginas por lição nos dois idiomas, Docker, testes e CI. As medições disponíveis do Lighthouse são as iniciais. | [Arquitetura](ARCHITECTURE.md) · [CI](../.github/workflows/test.yml) · [Relatórios](lighthouse/README.md) |
 
@@ -71,7 +71,7 @@ Abra `#sim/incident/01` e use o seletor para alternar entre os casos. Cada troca
 | 15 | Operação negada · RBAC | A identidade executa a operação necessária e continua sem permissão extra |
 | 16 | HPA sem métricas | Métrica disponível e decisão de escala explicável sob carga |
 
-**Cobertura da simulação.** Os [casos 03–16](../js/sim/catalog.js) oferecem consultas com respostas determinísticas antes e depois da correção. O comando `help` lista o repertório do caso. O caso 15 simula permissões da identidade `report`. O caso 16 apresenta uma decisão de escala fixa. Continuam independentes os simuladores completos de pacotes (S4) e carga variável (A1).
+**Cobertura da simulação.** Os [casos 03–16](../js/sim/catalog.js) oferecem consultas com respostas determinísticas antes e depois da correção. O comando `help` lista o repertório do caso. O caso 15 simula permissões da identidade `report`. O caso 16 apresenta uma decisão de escala fixa. O [simulador de rede](packet-path.md) usa o mesmo filtro de endpoints e pode ser usado separadamente. A carga variável faz parte de A1.
 
 ### Contrato de um caso
 
@@ -94,12 +94,12 @@ F1–F7 e F9 entregues. F8 tem metadados, sitemap e testes. A conferência exter
 
 ### Fase 2 — Simulações
 
-S1 e S2 entregues. S3 pode avançar em paralelo ao laboratório. Priorizar S4 depois dos dois primeiros casos para reaproveitar a verificação de acesso. S5 pode começar com um único campo antes de comportar outros recursos.
+S1, S2, [S3](disruptions.md) e [S4](packet-path.md) entregues localmente. A [ADR-013](adr/ADR-013-packet-path.md) registra como o caminho da requisição usa os destinos prontos do terminal. O próximo passo é S5, começando pelo campo `replicas` de um Deployment.
 
 | ID | Primeiro resultado | Critério de conclusão |
 |---|---|---|
-| S3 | Comparar duas interrupções sobre a mesma carga em `nodefail`. | Tabela e animações distinguem restart, substituição, falha, drain, desligamento gracioso, eviction e o papel do PDB. Mostrar identidade, disponibilidade e tempo. |
-| S4 | Enviar uma requisição ao Service, registrar origem, destino, portas e endpoint escolhido. | Mostrar mesmo pod, mesmo node e outro node, alterações DNAT/SNAT quando aplicáveis, políticas e bloqueios. Separar objetos, controle e caminho real. Comparar Ingress e Gateway, incluir eBPF e MetalLB. |
+| S3 · entregue | Comparar duas das seis interrupções em `#sim/compare`, pela lição `nodefail`. | Tabela e animações distinguem restart, substituição, falha, drain, desligamento gracioso, eviction e o papel do PDB. Mostrar identidade, disponibilidade e tempo. |
+| S4 · entregue | Em `#sim/packet`, enviar uma requisição ao Service, registrar origem, destino, portas e endpoint escolhido. | Mostrar mesmo pod, mesmo node e outro node, alterações DNAT/SNAT quando aplicáveis, políticas e bloqueios. Separar objetos, controle e caminho real. Comparar Ingress e Gateway, incluir eBPF e MetalLB. |
 | S5 | Editar `replicas` de 0 a 10 num exemplo de Deployment. | Explicar e destacar o trecho ativo, permitir cópia, recusar valor inválido sem perder o estado válido e sincronizar YAML, diagrama e consultas. |
 
 ### Fase 4 — Autoscaling

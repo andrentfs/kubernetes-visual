@@ -4,6 +4,12 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Request tracing
+- Added `#sim/packet` to the Service, networking, NetworkPolicy and Cilium lessons. Follow a request and reply through address translation, policy decisions, proxy routing and socket load balancing. Replay individual steps from the connection history.
+
+### Disruption comparison
+- Compare two of six disruptions on one timeline in `#sim/compare`. Track pod identity, advertised targets, serving replicas and time at reduced capacity. Each scenario has an independent PodDisruptionBudget setting.
+
 ### Incident lab
 - 16 bilingual cases in the troubleshooting lesson with isolated terminal sessions, evidence linked to command output, optional hints and recovery checks.
 - Added command completion for `kubectl` and `k` in the lab and lesson terminals. Lab help lists queries for the active case.

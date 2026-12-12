@@ -650,3 +650,64 @@ section.stage{container-type:inline-size}
 #labFacts dd{min-width:0}
 #labFacts button{font-size:12px}
 .lab #labTask select{max-width:100%;white-space:normal}
+
+/* S3 — comparação de interrupções */
+.chip.compare{background:var(--vio);color:inherit;text-decoration:none}
+.chips:has(.compare){flex-wrap:wrap}
+.cmp-presets{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.cmp-presets button{border:1px solid var(--line2);border-radius:12px;background:var(--card);color:inherit;padding:6px 9px;font:inherit;font-size:11px;cursor:pointer}
+.cmp-presets button[aria-pressed=true]{border-color:var(--ink);background:var(--green);font-weight:700}
+.cmp-options{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;font-size:11px}
+.cmp-options select{min-width:0;width:100%;font:inherit;font-size:12px;color:inherit;background:var(--card);border:1px solid var(--line2);border-radius:8px;padding:7px 4px}
+.cmp-options b{font-size:14px}
+.comparing .simc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.comparing .simc [data-a=next]{grid-column:span 2;padding:0 3px;gap:4px;font-size:11px;font-weight:700;background:var(--green)}
+.comparing .simc label{grid-column:span 2;justify-content:flex-end;flex-wrap:wrap;font-size:11px;gap:4px;margin:0}
+.comparing #cap{flex:1 1 500px}
+.comparing #cap div+div{margin-top:6px}
+.comparing #cap b{white-space:nowrap}
+.comparing .tbl table{table-layout:fixed;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.comparing .tbl thead th:first-child{width:34%}
+.comparing .simcfg summary{cursor:pointer;margin-bottom:6px;font-weight:700}
+.comparing #step>a{font-size:13px;color:inherit}
+@media(max-width:560px){.comparing .met{padding:4px 6px}.comparing .met small{font-size:9px}}
+.comparing .tbl td,.comparing .tbl th{overflow-wrap:anywhere;padding:6px 4px}
+.comparing .simc select{padding:4px 2px;font-size:12px}
+.comparing .simc [data-a=next]:disabled{opacity:.5;cursor:default}
+
+/* S4 · Caminho da requisição */
+.packetmode .chips,.chips:has([href="#sim/packet"]){flex-wrap:wrap}
+.pkt-options{display:grid;gap:7px;margin:14px 0}
+.pkt-options label{display:grid;grid-template-columns:40% minmax(0,1fr);align-items:center;font-size:12px;font-weight:700}
+.pkt-options select{font:inherit;font-weight:500;min-width:0;padding:7px 3px;color:inherit;background:var(--card);border:1px solid var(--line2);border-radius:8px}
+.packetmode .simc{display:grid;grid-template-columns:40px 40px minmax(0,1fr);font-size:12px}
+.packetmode .simc [data-a=fwd],.packetmode #simclk{display:none}
+.packetmode .simc [data-a=next]{grid-column:span 2;padding:0 2px}
+.packetmode .simc label{margin:0;justify-content:flex-end;flex-wrap:wrap}
+.packetmode #simplay{background:var(--green);font-weight:800}
+.packetmode .simc [disabled]{opacity:.5;cursor:default}
+.packetmode #cap{flex:1 1 455px}
+.pkt-live{border-radius:10px;padding:9px 11px;border:1px solid var(--line2);background:var(--paper);font-size:12px}
+.pkt-live div{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;padding:3px 0}
+.pkt-config,#pkt-history{font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.pkt-config h3,#pkt-history h3{font-size:13px;margin:12px 0 4px}
+.pkt-config p,#pkt-history p{font-size:12px;line-height:1.6;margin:0 0 8px}
+.packetmode .simcfg summary{font-weight:700;cursor:pointer;margin-bottom:6px}
+#pkt-history{padding:14px 16px}
+#pkt-history h3{margin-top:0}
+#pkt-history button{display:flex;width:100%;flex-wrap:wrap;justify-content:space-between;gap:4px;font:inherit;cursor:pointer;text-align:left;padding:7px;background:transparent;color:inherit;border:0;border-top:1px solid var(--line)}
+#pkt-history button:hover{background:var(--paper)}
+#pkt-history button[aria-current=step]{background:var(--green);border-radius:6px}
+@media(max-width:560px){.packetmode .met{padding:4px 6px}.packetmode .met small{font-size:9px}#pkt-history button{font-size:11px}}
+@media(max-width:860px){
+  .packetmode .main,.packetmode .panel{display:contents}
+  .packetmode .step{order:1}
+  .packetmode #pkt-history{order:2}
+  .packetmode .learn{order:3}
+}
+#pkt-play,.pkt-tuple{display:none}
+@media(max-width:860px){
+  .packetmode .trk .hd{align-items:center}
+  #pkt-play{display:inline-flex;background:var(--green);font-weight:800}
+  .pkt-tuple{display:block;margin-top:6px;font-size:11px;font-weight:700}
+}

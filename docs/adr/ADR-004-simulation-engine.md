@@ -2,7 +2,7 @@
 
 - **Status:** aceito e implementado (27/11/2026). Primeiro uso na interface: o simulador “quando um node cai” (S2, `#sim/nodefail`).
 - **Data:** 27/11/2026
-- **Contexto do plano:** `docs/IMPLEMENTATION_PLAN.md`, Fase 2 (S1) e, depois, S2, S4, S5, T1 e A1
+- **Contexto do plano:** `docs/IMPLEMENTATION_PLAN.md`, Fase 2 (S1) e, depois, S2, S3, S4, S5, T1 e A1
 
 ## Contexto
 
@@ -44,6 +44,12 @@ Um motor só, em `js/sim/engine.js`, exposto como `window.K8SSIM` (script cláss
 - `js/sim/ui.js`: a tela, desenhada com o mesmo `paint()` das lições. Controles: tocar/pausar, velocidade, ±1 s (setas do teclado), pular para o próximo acontecimento, barra de tempo, derrubar/religar cada node e ajustar os tempos.
 - Os três arquivos são baixados só quando alguém abre o simulador (`window.K8S_load` em `js/boot.js`); a primeira carga do site não muda.
 - Testes: `tests/unit/sim-nodefail.test.mjs` (8, com os instantes exatos de cada transição e a garantia de que nenhum pod muda de node) e `tests/e2e/sim.spec.mjs` (fluxo completo pela interface, em PT e EN).
+
+## Segundo uso · comparação de interrupções (S3, 12/12/2026)
+
+Em `#sim/compare`, um único relógio guarda o par de estados independentes. Os eventos de cada cenário atualizam apenas a própria cópia. Assim, pausar, buscar um instante ou voltar um segundo preserva a sincronia mesmo se um cenário já tiver terminado. A troca de cenário ou de PDB cria uma nova linha do tempo.
+
+O modelo em `js/sim/disruptions.js` reutiliza os tempos iniciais de S2. A interface em `js/sim/compare.js` usa os controles de `js/sim/ui.js` e o renderizador das lições. Os dois arquivos adicionais só carregam ao entrar na comparação. O [guia de interrupções](../disruptions.md) registra hipóteses, referências e testes.
 
 ## Alternativas consideradas
 
