@@ -31,6 +31,7 @@ Development is Docker-first ([ADR-001](docs/adr/ADR-001-docker-first.md)). You o
 ```bash
 make up          # site at http://localhost:8082 — serves the folder: edit and reload
 make test        # unit tests + PT/EN parity + end-to-end (Playwright/Chromium)
+make semgrep     # static analysis in Docker before pushing
 make shell       # shell inside the dev container
 make preview     # production-like image at http://localhost:8081
 make lighthouse  # Lighthouse (mobile + desktop) into docs/lighthouse/
@@ -38,6 +39,8 @@ make pages       # regenerate the per-lesson static pages and the sitemap
 make manifests   # validate the lessons' YAML with kubeconform (also runs in CI)
 make down        # stop everything
 ```
+
+The Semgrep job runs the same command on pull requests and pushes to main. It downloads the current `p/default` and `p/github-actions` rules. ERROR, HIGH and CRITICAL findings fail the check. Warnings are grouped in the log. GitHub Pages deploys independently.
 
 **Windows without `make`:**
 

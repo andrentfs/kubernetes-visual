@@ -27,6 +27,7 @@ O desenvolvimento é orientado a Docker ([ADR-001](docs/adr/ADR-001-docker-first
 ```bash
 make up        # site em http://localhost:8082 — lê os arquivos da pasta: edite e recarregue
 make test      # testes unitários + paridade PT/EN + E2E (Playwright/Chromium)
+make semgrep   # análise estática no Docker antes do push
 make shell     # terminal dentro do container de desenvolvimento
 make preview   # imagem fechada, igual ao que vai publicado, em http://localhost:8081
 make down      # para tudo
@@ -39,6 +40,8 @@ docker compose up site                                    # http://localhost:808
 docker compose --profile dev run --rm dev npm test        # testes
 docker compose --profile preview up --build preview       # http://localhost:8081
 ```
+
+O CI executa `make semgrep` em pull requests e pushes na main. O comando baixa as regras atuais de `p/default` e `p/github-actions`. Achados ERROR, HIGH e CRITICAL reprovam a verificação. Os avisos aparecem agrupados no log. A publicação no GitHub Pages é independente.
 
 Também dá para rodar só uma parte: `make test-unit`, `make test-i18n`, `make test-e2e`. `make pages` regera as páginas estáticas por lição e o sitemap. `make manifests` valida os YAMLs das lições com o kubeconform (também roda no CI).
 Se mudar o `package.json`, rode `make clean` para recriar o volume de `node_modules`.

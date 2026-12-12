@@ -2,7 +2,7 @@
 COMPOSE ?= docker compose
 DEV = $(COMPOSE) --profile dev run --rm dev
 
-.PHONY: up down build test test-unit test-i18n test-e2e pages manifests shell serve preview lighthouse clean
+.PHONY: up down build test test-unit test-i18n test-e2e semgrep pages manifests shell serve preview lighthouse clean
 
 up:          ## Site em http://localhost:8082 (arquivos da pasta, sem cache)
 	$(COMPOSE) up site
@@ -24,6 +24,11 @@ test-i18n: build
 
 test-e2e: build
 	$(DEV) npm run test:e2e
+
+semgrep: ## Análise estática local e no GitHub Actions
+	docker run --rm -v "$(CURDIR):/src:ro" -w /src \
+	  semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
+	  python3 scripts/semgrep.py
 
 pages: build ## Gera as páginas estáticas por lição e o sitemap (ADR-005)
 	$(DEV) node scripts/gen-lesson-pages.mjs
