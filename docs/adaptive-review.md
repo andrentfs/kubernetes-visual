@@ -1,0 +1,80 @@
+# Revisão adaptativa
+
+Abra **Revisão** no menu lateral ou acesse `#revisao` (`#review` também funciona). A página mostra até três prioridades. É possível ir direto à lição, repetir um incidente ou responder às perguntas vencidas. Tudo isso funciona localmente sem usar um provedor de IA.
+
+## Como escolher o que estudar
+
+Você pode clicar em **Gerar prompt** no primeiro acesso. Sem temas selecionados, a sessão usa a última lição concluída ou, se ainda não houver nenhuma, **Por que Kubernetes?**. Confira a aula sugerida acima do botão. Para trocar, escolha um tema na lista. A escolha entra na sessão imediatamente e substitui a sugestão inicial. Gerar o prompt não registra uma conclusão nem altera os cartões.
+
+O painel **Onde focar hoje** mostra o tema, o motivo e a dimensão. Se você errou uma questão sobre prontidão duas vezes, ela tem prioridade sobre uma dúvida isolada. Se acertar a questão depois, o erro passa a fazer parte do histórico. O cartão volta no prazo normal da revisão espaçada.
+
+| Sinal mais relevante | Peso inicial |
+|---|---|
+| Último resultado foi erro e há pelo menos dois erros registrados | 90 |
+| Último resultado foi erro isolado | 75 |
+| Último resultado local com ajuda | 65 |
+| Cartão vencido | 55 |
+| Relato externo de erro ou ajuda mais recente que o resultado local | 40 |
+| Acerto após erro | 15 |
+| Lição concluída sem avaliação | 5 |
+| Manutenção | 0 |
+
+Um cartão vencido recebe um ponto adicional. Primeiro vêm os pesos maiores e, em caso de empate, o prazo mais antigo e o identificador. O plano usa os itens com pelo menos 40 pontos, priorizando lições distintas na primeira passagem. A pontuação só ordena sugestões. O aluno pode remover itens e escolher até cinco temas, inclusive uma lição ainda sem evidências.
+
+A aba **Evolução** separa conceitos, prática, diagnóstico e correção. Mostra os resultados das últimas 20 tentativas de cada dimensão e uma lista das 20 ações mais recentes. O histórico detalhado começa nesta versão e guarda até 2.000 resultados. Para cartões já existentes, o plano usa as contagens e caixas salvas. Ele usa o maior total de erros entre o histórico e os cartões para evitar dupla contagem. Um simulado não respondido segue a pontuação do simulado na fila de revisão. Somente as respostas dadas entram no histórico detalhado.
+
+No laboratório, chegar ao diagnóstico com evidências registra prática. Pedir a dica durante a investigação registra prática assistida. Uma hipótese incompatível ou uma correção ineficaz registra erro. O acerto de correção só entra após verificar a recuperação. A ajuda se aplica às próximas etapas da tentativa. O app guarda a dimensão e o número do caso, sem armazenar a transcrição do terminal.
+
+## Praticar com ChatGPT ou Claude
+
+1. Revise os temas e abra **Estudar com IA**. Escolha revisão guiada, troubleshooting, entrevista técnica, treino de certificação, correção de YAML ou tutor particular. Selecione 5, 10, 15, 20 ou 30 minutos.
+2. Clique em **Gerar prompt**. O navegador registra uma sessão pendente com um identificador próprio. A página tenta copiar o texto e mostra a prévia. Se a cópia for bloqueada, copie manualmente. Ao editar, mantenha os IDs e o contrato de retorno. O texto editado não é salvo. Copie ou baixe o TXT antes de trocar de aba.
+3. Clique em **Enviar ao ChatGPT** ou **Enviar ao Claude** e confirme. O texto editado pode ficar no histórico do navegador e ser enviado pelo provedor ao abrir o link. Para evitar isso, use **Copiar** e cole manualmente em uma conversa. Se o endereço ficar longo demais, o app oferece copiar o texto integral e abrir uma conversa vazia. Evite acrescentar informações reais de clusters ou dados pessoais.
+4. Ao final da prática, copie apenas o JSON retornado. Abra **Importar avaliação** no mesmo navegador e endereço do curso. Cole o JSON ou leia um arquivo, clique em **Conferir dados** e revise cada evidência. Só **Salvar avaliação** grava o relato.
+5. Abra **Evolução** para consultar ou excluir uma sessão. Há espaço para 50 sessões pendentes ou concluídas. A avaliação externa pode sugerir treino. Os cartões e as notas dos simulados continuam sob controle da prática local.
+
+## Contrato de retorno
+
+Este exemplo é ilustrativo. O ID precisa pertencer a uma sessão pendente e as trincas de competência, lição e dimensão precisam vir do prompt gerado.
+
+```json
+{
+  "schema": "kubernetes-visual/avaliacao-ia",
+  "versao": 1,
+  "sessao": {
+    "id": "ia-0123456789abcdef01234567",
+    "modalidade": "troubleshooting",
+    "encerrada": true
+  },
+  "exercicios": [
+    {
+      "competencia": "lab:01:diagnostico",
+      "licao": "trouble",
+      "dimensao": "diagnostico",
+      "resultado": "assistido",
+      "evidencia": "Precisou de uma dica para comparar os rótulos."
+    }
+  ],
+  "recomendacoes": ["Comparar o seletor do Service com os rótulos dos pods."]
+}
+```
+
+Todos os campos são obrigatórios. São aceitos de 1 a 20 exercícios, resultados `independente`, `assistido` ou `erro` e até 5 recomendações. Cada evidência ou recomendação deve ocupar uma linha de até 240 caracteres. O JSON da sessão aceita até 24.000 caracteres. O aplicativo rejeita campos desconhecidos, versões incompatíveis e reenvios. A validação confirma a estrutura e os vínculos. A avaliação pedagógica continua sendo um relato externo. Nenhuma evidência ou recomendação em texto livre é incorporada a outra sessão.
+
+## Transferir o progresso
+
+Em **Backup**, baixe o JSON e guarde-o em local privado. Para mudar de navegador ou do ambiente local para o GitHub Pages, abra a mesma tela no destino, selecione o arquivo, confira os totais e confirme a substituição. Antes de substituir, salve também uma cópia do destino. Feche outras abas do curso durante a operação.
+
+O esquema `kubernetes-visual/progresso` versão 1 contém lições concluídas, checklist, melhores notas, caixas e prazos de revisão, histórico local e sessões externas. Preferências, rascunhos e simulados em andamento continuam no navegador original. A leitura valida os vínculos com o curso e rejeita dados alterados entre a prévia e a confirmação. Em caso de falha de gravação o app tenta restaurar os valores anteriores.
+
+## Decisões e validação
+
+- [ADR-014 · Histórico](adr/ADR-014-learning-history.md)
+- [ADR-015 · Competências](adr/ADR-015-competencies.md)
+- [ADR-016 · Prioridades](adr/ADR-016-adaptive-review.md)
+- [ADR-017 · Sessões externas](adr/ADR-017-study-prompts.md)
+- [ADR-018 · Contrato JSON](adr/ADR-018-external-feedback.md)
+- [ADR-019 · Plano diário](adr/ADR-019-daily-plan.md)
+- [ADR-020 · Backup](adr/ADR-020-progress-backup.md)
+
+Os [testes unitários](../tests/unit/study.test.mjs) cobrem pontuação, vínculo dos exercícios e falhas de restauração. Os [testes de navegador](../tests/e2e/study.spec.mjs) usam respostas de exemplo e verificam que não há envio aos provedores.

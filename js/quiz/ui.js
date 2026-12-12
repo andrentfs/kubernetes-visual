@@ -52,7 +52,7 @@
   /** Erros do simulado entram na fila da Revisão (ADR-008); acertos só atualizam o que já estava na fila. */
   function feedReview(a) {
     const Q = DB()[a.id];
-    if (window.RECALLUI && window.RECALLUI.fromQuiz) window.RECALLUI.fromQuiz(a.order.map(qi => ({ id: Q.q[qi].id, ok: a.ans[qi] === Q.q[qi].ok })));
+    if (window.RECALLUI && window.RECALLUI.fromQuiz) window.RECALLUI.fromQuiz(a.order.map(qi => ({ id: Q.q[qi].id, answered: a.ans[qi] != null, ok: a.ans[qi] === Q.q[qi].ok })));
   }
   function finish() {
     if (!A || A.done) return;

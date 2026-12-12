@@ -4,6 +4,10 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Adaptive review
+- The Review page recommends practice using local answers and incident outcomes. Students can inspect their recent progress by skill and revisit a lesson or case.
+- Add optional ChatGPT and Claude prompts with editable previews, validated JSON feedback and a separate external history. Added local progress backup and restore with confirmation.
+
 ### Request tracing
 - Added `#sim/packet` to the Service, networking, NetworkPolicy and Cilium lessons. Follow a request and reply through address translation, policy decisions, proxy routing and socket load balancing. Replay individual steps from the connection history.
 

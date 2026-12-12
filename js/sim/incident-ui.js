@@ -149,6 +149,7 @@
   function action(a){
     const previous=state;
     state=M.update(state,a);
+    window.K8SEvidence.incident(previous,state,a);
     if(state.revision!==previous.revision){
       world=M.cluster(state.id,state.revision);
       selected=[];

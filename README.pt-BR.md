@@ -14,6 +14,7 @@ Curso interativo e visual sobre Kubernetes, em português (Brasil) e inglês. Ca
 - **Cinco lições extras** com 66 passos sobre Istio, Cilium, GitOps, entrega progressiva e DevSecOps. Consulte as [fontes dos extras](docs/extras-references.md).
 - **[Seguir pacote](docs/packet-path.md)** do cliente ao pod e de volta. Veja os endereços e portas, compare iptables com eBPF e teste decisões de NetworkPolicy.
 - **[Comparar interrupções](docs/disruptions.md)** na lição “Quando um node cai”. Selecione dois cenários, ajuste o PodDisruptionBudget de cada um e acompanhe a identidade dos pods e a disponibilidade no mesmo relógio.
+- **[Revisão adaptativa](docs/adaptive-review.md)** com prioridades por dificuldade, histórico e backup local. Gere uma sessão para ChatGPT ou Claude e importe a avaliação em JSON com prévia.
 - **Prática** com terminal simulado em 10 lições, perguntas interativas, revisão de módulo e revisão espaçada.
 - **Simulados KCNA e KCSA** com 200 questões por prova. Cada tentativa tem 60 questões sorteadas e dura até 90 minutos. Os erros entram na revisão.
 

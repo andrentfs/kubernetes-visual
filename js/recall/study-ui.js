@@ -1,0 +1,378 @@
+// Local review workspace. No provider receives any data from the app.
+(function(root) {
+  'use strict';
+  const M=root.K8SStudy;
+  const t=(pt,en)=>LANG==='pt'?pt:en;
+  const names={
+    conceito:['Conceito','Concept'],pratica:['Prática','Practice'],diagnostico:['Diagnóstico','Diagnosis'],correcao:['Correção','Repair'],
+    repeated:['Erro recorrente','Repeated mistake'],miss:['Última resposta incorreta','Last answer incorrect'],
+    due:['Revisão pendente','Review due'],assisted:['Com ajuda','With help'],external:['Sugerido pela IA','AI suggestion'],
+    maintenance:['Manutenção','Maintenance'],completed:['Lição concluída','Completed lesson'],recovered:['Acerto após erro','Correct after mistake'],
+    independente:['Acerto independente','Unaided success'],assistido:['Com ajuda','With help'],erro:['Erro','Mistake'],
+    revisao:['Revisão guiada','Guided review'],troubleshooting:['Troubleshooting','Troubleshooting'],entrevista:['Entrevista técnica','Technical interview'],
+    certificacao:['Treino de certificação','Exam practice'],yaml:['Correção de YAML','YAML repair'],tutor:['Tutor particular','Personal tutor'],
+    session:['Estudar com IA','Study with AI'],import:['Importar avaliação','Import feedback'],
+    progress:['Evolução','Progress'],backup:['Backup','Backup']
+  };
+  const label=key=>t(...names[key]);
+  const errors={
+    invalid:['Dados inválidos ou campos inesperados.','Invalid data or unexpected fields.'],
+    schema:['Confira o formato e a versão do JSON.','Check the JSON format and version.'],
+    syntax:['Cole apenas o JSON, sem texto ou marcação.','Paste JSON alone, without text or markup.'],
+    session:['Sessão pendente não encontrada. Confira o ID, a modalidade e o navegador usado.','Pending session not found. Check the ID, mode and browser.'],
+    duplicate:['Esta avaliação já foi importada.','This session has already been imported.'],
+    topic:['O tema, a lição ou a dimensão não corresponde à sessão ou ao curso.','The topic, lesson or dimension does not match the session or course.'],
+    size:['O arquivo excede o limite de tamanho.','The file exceeds the size limit.'],
+    exercise:['Confira o resultado e a evidência de cada exercício.','Check the result and evidence of each exercise.'],
+    storage:['Não foi possível salvar neste navegador.','Could not save in this browser.'],
+    limit:['Há 50 sessões. Faça um backup e remova uma antes de gerar outra.','You have 50 sessions. Back up and remove one before generating another.'],
+    changed:['O progresso mudou. Atualize a prévia antes de continuar.','Progress changed. Refresh the preview before continuing.']
+  };
+  const message=e=>t(...(errors[e.message]||errors.storage));
+  const date=at=>new Date(at).toLocaleDateString(t('pt-BR','en-US'),{day:'2-digit',month:'short',year:'numeric'});
+  const button=(id,title,primary=false)=>`<button type="button" id="study-${id}" class="pop ${primary?'go':''}">${title}</button>`;
+  const options=(values,title)=>values.map(v=>`<option value="${esc(v)}">${esc(title(v))}</option>`).join('');
+  const download=(name,content,type)=>{
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([content],{type}));
+    link.download=name;
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  const totals=r=>['independente','assistido','erro'].map(v=>label(v)+' × '+r.exercicios.filter(x=>x.resultado===v).length).join(' · ');
+  const checklist=()=>new Set(Object.entries(root.CERTS).flatMap(([id,c])=>
+    c.weights.flatMap(([d])=>c.comp[d].map(([name])=>id+':'+d+':'+name))));
+  const id=()=> 'ia-'+Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
+
+  function mount(host,questions,ensureBank) {
+    let topics=M.catalog(L,questions,root.INCIDENTS.cases,LANG);
+    const el=sel=>host.querySelector(sel);
+    let data,ranked,selected,tab='session';
+    const load=()=>{
+      data=M.read(localStorage);
+      M.validateBackup(M.backup(data),topics,checklist());
+      ranked=M.rank(topics,data,Date.now());
+    };
+    function draw() {
+      try { load(); } catch(e) { host.textContent=message(e); return; }
+      const plan=M.plan(ranked);
+      selected=new Set(plan.map(x=>x.id));
+      const done=data.done.filter(id=>L.some(l=>!l.x && l.id===id)).length, due=ranked.filter(x=>x.due).length;
+      const count=(n,word)=>`<span><strong>${n}</strong> ${word}</span>`;
+      host.innerHTML=`<div class="study-stats">${count(done,t('lições concluídas','completed lessons'))}
+        ${count(due,t('perguntas pendentes','due questions'))}${count(data.external.filter(s=>s.report).length,t('avaliações externas','external reports'))}
+        ${due?`<a href="#review-questions" id="study-jump">${t('Responder agora','Answer now')} ↓</a>`:''}</div>
+        <div class="study-grid"><section class="study-focus">
+        <h2>${t('Onde focar hoje','Where to focus today')}</h2>
+        <p>${plan.length?t('Ajuste as sugestões ou escolha até cinco temas para a sessão.','Adjust the suggestions or choose up to five topics for your session.'):
+          t('Gere um prompt com a aula sugerida ou escolha até cinco temas abaixo. Suas respostas e os incidentes vão orientar as próximas revisões.','Generate a prompt for the suggested lesson or choose up to five topics below. Your answers and incident practice will guide future reviews.')}</p>
+        <div id="study-list"></div>
+        <select id="study-topic" aria-label="${t('Escolher tema','Choose topic')}"></select>
+        <p id="study-note" role="status"></p>
+        <div class="study-links"><a href="#sim/incident/01">${t('Praticar incidentes','Practice incidents')} ↗</a>
+        <a href="#quiz">${t('Simulados','Practice exams')} ↗</a></div>
+        </section><section class="study-tools">
+        <div class="study-tabs">${['session','import','progress','backup'].map(k=>`<button type="button" data-study="${k}">${label(k)}</button>`).join('')}</div>
+        <div id="study-panel"></div><div id="study-status" role="status"></div></section></div>`;
+      if (el('#study-jump')) el('#study-jump').onclick=e=>{
+        e.preventDefault();
+        const q=document.querySelector('.rv .rqc:not(.answered) .rqb');
+        if (q) q.focus();
+      };
+      const additional=ranked.filter(x=>x.kind!=='lesson');
+      el('#study-topic').innerHTML=`<option value=""></option>
+        ${additional.length?`<optgroup label="${t('Seu histórico','Your history')}">${options(additional.map(x=>x.id),key=>topicName(topics.get(key)))}</optgroup>`:''}
+        <optgroup label="${t('Lições','Lessons')}">${options(L.map(l=>'lesson:'+l.id),k=>topics.get(k).title)}</optgroup>`;
+      el('#study-topic').onchange=()=>{
+        const key=el('#study-topic').value;
+        if (!key) return;
+        el('#study-topic').value='';
+        selected.add(key);
+        showList();
+      };
+      host.querySelectorAll('[data-study]').forEach(b=>b.onclick=()=>{tab=b.dataset.study;showTab();});
+      showList();showTab();
+    }
+    function topicName(x) { return x.title+' · '+label(x.dimension)+(x.kind==='question'?' · '+x.detail.slice(0,55):''); }
+    function choices() {
+      return Array.from(selected,key=>ranked.find(x=>x.id===key)||topics.get(key));
+    }
+    function sessionTopics() {
+      if (selected.size) return choices();
+      const lesson=data.done.at(-1) || 'intro';
+      return [topics.get('lesson:'+lesson)];
+    }
+    function showScope() {
+      const scope=el('#study-scope');
+      if (!scope) return;
+      scope.textContent=selected.size
+        ? t(`Temas selecionados · ${selected.size}`,`Selected topics · ${selected.size}`)
+        : t('Aula sugerida · ','Suggested lesson · ')+sessionTopics()[0].title;
+    }
+    function reason(x) {
+      const text=x.reason?label(x.reason):t('Escolha livre','Free choice');
+      return x.misses?text+' · '+t('Erros','Mistakes')+' × '+x.misses:text;
+    }
+    function actionText(x) {
+      if (x.kind!=='lab') return x.detail;
+      const action={
+        pratica:t('Compare duas evidências no terminal antes de pedir uma dica.','Compare two pieces of evidence in the terminal before asking for a hint.'),
+        diagnostico:t('Identifique a causa e cite a saída que confirma sua hipótese.','Identify the cause and cite the output supporting your hypothesis.'),
+        correcao:t('Escolha uma mudança e comprove a recuperação com uma nova consulta.','Choose a change and verify recovery with a fresh query.')
+      };
+      return action[x.dimension];
+    }
+    function showList() {
+      el('#study-list').innerHTML=choices().map((x,i)=>`<article class="study-topic">
+        <div class="study-row"><small data-reason="${x.reason||''}">${esc(reason(x))}</small>
+        <button type="button" data-remove="${i}" aria-label="${t('Remover','Remove')} ${esc(x.title)}">×</button></div>
+        <h3>${esc(x.title)}</h3><p>${esc(actionText(x))}</p>
+        <div class="study-row"><span>${label(x.dimension)}</span>
+        <a href="#${x.link}">${x.kind==='lab'?t('Praticar','Practice'):t('Rever lição','Review lesson')} →</a></div>
+        </article>`).join('');
+      const picker=el('#study-topic');
+      picker.options[0].textContent=selected.size?t('Adicionar outro tema','Add another topic'):t('Escolher tema','Choose a topic');
+      for (const option of picker.options) option.disabled=selected.has(option.value);
+      picker.disabled=selected.size>=5;
+      el('#study-note').textContent=picker.disabled?t('Remova um tema para escolher outro.','Remove a topic to choose another.'):'';
+      showScope();
+      host.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{
+        selected.delete([...selected][+b.dataset.remove]);showList();el('#study-topic').focus();
+      });
+      if (el('#study-output')) el('#study-output').innerHTML='';
+    }
+    const status=msg=>{el('#study-status').textContent=msg;};
+    function bind(key,fn) {
+      el('#study-'+key).onclick=async()=>{
+        status('');
+        try { await fn(); } catch(e) { status(message(e)); }
+      };
+    }
+    function showTab() {
+      host.querySelectorAll('[data-study]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.study===tab)));
+      status('');
+      const panel=el('#study-panel');
+      ({session,import:()=>importBox(false),progress,backup:()=>importBox(true)})[tab](panel);
+    }
+    function session(panel) {
+      panel.innerHTML=`<h2>${t('Preparar sessão','Prepare a session')}</h2>
+        <p>${t('Ao gerar, o prompt será copiado. Confira o texto e escolha onde estudar.','Generating a prompt copies it. Review the text and choose where to study.')}</p>
+        <div class="study-fields"><label>${t('Modalidade','Mode')}<select id="study-mode">${options(M.modes,label)}</select></label>
+        <label>${t('Duração','Duration')}<select id="study-time">${options(M.times,v=>v+' min')}</select></label></div>
+        <p id="study-scope" aria-live="polite"></p>
+        ${button('generate',t('Gerar prompt','Generate prompt'),true)}
+        <div id="study-output"></div>
+        <p class="study-tip">${t('Ao terminar, cole o JSON da IA em “Importar avaliação”. Apenas você decide o que enviar.','When finished, paste the AI’s JSON into “Import feedback”. You decide what to share.')}</p>`;
+      el('#study-time').value='15';
+      showScope();
+      for (const select of panel.querySelectorAll('select')) select.onchange=()=>{el('#study-output').innerHTML='';};
+      bind('generate',()=>{
+        const scope=sessionTopics();
+        const s={id:id(),mode:el('#study-mode').value,minutes:+el('#study-time').value,ids:scope.map(x=>x.id),
+          created:Date.now(),received:null,report:null};
+        const content=M.prompt(s,scope.map(x=>({...x,reasonText:selected.size?reason(x):t('Aula sugerida','Suggested lesson'),detail:actionText(x)})),LANG);
+        const fresh=M.read(localStorage);
+        M.save(localStorage,[...fresh.external,s],topics);
+        data.external=[...fresh.external,s];
+        showPrompt(s,content);
+      });
+    }
+    function showPrompt(s,content) {
+      const output=el('#study-output');
+      const provider=(key,name,icon)=>button(key,
+        `<img src="assets/vendor/lobe-icons/${icon}.svg" alt="" width="21" height="21"><span>${t('Enviar ao','Send to')} ${name}</span>`);
+      output.innerHTML=`<div class="study-preview-head">
+          <label for="study-prompt">${t('Prévia editável','Editable preview')}</label>
+          <div>${button('copy',t('Copiar','Copy'))}${button('download',t('Baixar TXT','Save TXT'))}</div>
+        </div>
+        <textarea id="study-prompt" rows="7" spellcheck="false"></textarea>
+        <p id="study-feedback" role="status"></p>
+        <div class="study-share">
+          ${provider('chatgpt','ChatGPT','openai')}
+          ${provider('claude','Claude','claude')}
+        </div>`;
+      const area=el('#study-prompt'),feedback=el('#study-feedback');
+      area.value=content;
+      let revision=0;
+      function hint(text,base,name) {
+        feedback.textContent=text;
+        if (base) {
+          const link=document.createElement('a');
+          link.href=base;
+          link.target='_blank';
+          link.rel='noopener noreferrer';
+          link.textContent=t('Abrir ','Open ')+name;
+          feedback.append(' ',link);
+        }
+      }
+      async function copy(text,base,name) {
+        const current=++revision;
+        let copied=false;
+        try { await navigator.clipboard.writeText(text); copied=true; } catch { /* Manual copy below. */ }
+        if (!area.isConnected || current!==revision || area.value!==text) return false;
+        if (copied) {
+          hint(base?t('Prompt copiado. Cole na conversa.','Prompt copied. Paste it into the chat.'):
+            t('Prompt copiado. Se a conversa abrir vazia, cole o texto.','Prompt copied. If the chat opens empty, paste it.'),base,name);
+        } else {
+          area.select();
+          area.scrollTop=0;
+          hint(t('Cópia automática bloqueada. Copie o texto selecionado manualmente.','Automatic copy blocked. Copy the selected text manually.'),base,name);
+        }
+        return copied;
+      }
+      function share(name,base) {
+        const text=area.value;
+        if (!text.trim()) return;
+        const url=new URL(base);
+        url.searchParams.set('q',text);
+        // Same local limits as palacio-ingles. Never truncate the JSON contract.
+        const fits=text.length<=7000 && url.href.length<=12000;
+        const warning=fits?t(
+          `Enviar a prévia ao ${name}? O texto vai no endereço, pode ficar no histórico do navegador e pode ser enviado automaticamente pelo site.`,
+          `Send the preview to ${name}? The URL includes the text, which may remain in browser history and may be submitted automatically by the site.`
+        ):t(`O texto é longo demais para o link. Copiar o prompt completo e abrir o ${name} para você colar?`,
+          `This prompt is too long for a link. Copy it in full and open ${name} so you can paste it?`);
+        if (!confirm(warning)) return;
+        const fresh=M.read(localStorage).external.find(item=>item.id===s.id);
+        if (!fresh || fresh.report || fresh.mode!==s.mode || JSON.stringify(fresh.ids)!==JSON.stringify(s.ids))
+          throw new Error('session');
+        if (!fits) {
+          return copy(text,base,name).then(ok=>{ if (ok) window.open(base,'_blank','noopener,noreferrer'); });
+        }
+        // Open in the original click to preserve browser user activation.
+        copy(text,base,name);
+        window.open(url.href,'_blank','noopener,noreferrer');
+      }
+      area.oninput=()=>{
+        revision++;
+        const empty=!area.value.trim();
+        output.querySelectorAll('button').forEach(b=>b.disabled=empty);
+        hint(empty?t('Digite um prompt para continuar.','Enter a prompt to continue.'):
+          t('Você vai compartilhar o texto editado.','You will share the edited text.'));
+      };
+      bind('chatgpt',()=>share('ChatGPT','https://chatgpt.com/'));
+      bind('claude',()=>share('Claude','https://claude.ai/new'));
+      bind('copy',()=>copy(area.value));
+      bind('download',()=>download(s.id+'.txt',area.value,'text/plain'));
+      area.setSelectionRange(0,0);
+      if (!matchMedia('(pointer: coarse)').matches) area.focus();
+      area.scrollTop=0;
+      copy(content);
+    }
+    function reportView(report) {
+      return `<b>${totals(report)}</b>`+report.exercicios.map(e=>
+        `<p><strong>${esc(topics.get(e.competencia).title)} · ${label(e.dimensao)} · ${label(e.resultado)}</strong><br>${esc(e.evidencia)}</p>`).join('')+
+        report.recomendacoes.map(v=>`<p>→ ${esc(v)}</p>`).join('');
+    }
+    function breakdown(logs) {
+      return ['conceito','pratica','diagnostico','correcao'].map(dim=>{
+        const sample=logs.filter(r=>topics.get(r.id).dimension===dim).slice(0,20);
+        if(!sample.length) return '';
+        const right=sample.filter(e=>e.result==='independente').length;
+        const helped=sample.filter(e=>e.result==='assistido').length;
+        return `<div class="study-rate"><strong>${label(dim)}</strong><span>${right}/${sample.length}</span>
+          <meter min="0" max="${sample.length}" value="${right}" aria-label="${label(dim)}"></meter>
+          <small>${label('assistido')} × ${helped} · ${label('erro')} × ${sample.length-right-helped}</small></div>`;
+      }).join('');
+    }
+    function progress(panel) {
+      const logs=[...data.events].reverse();
+      const reports=[...data.external].reverse();
+      panel.innerHTML=`<h2>${t('Resultados locais','Local results')}</h2>
+        ${logs.length?`<p>${t('Acertos sem ajuda nas últimas 20 tentativas de cada dimensão.','Unaided successes in the most recent 20 attempts per dimension.')}</p>${breakdown(logs)}`:''}
+        <p>${t('Últimas 20 respostas e ações. Os registros começam nesta versão.','Latest 20 answers and actions. History starts with this version.')}</p>
+        ${logs.length?`<div class="study-log">${logs.slice(0,20).map(e=>{
+          const x=topics.get(e.id);
+          return `<div><small>${date(e.at)} · ${label(x.dimension)}</small><br><a href="#${x.link}">${esc(x.title)}</a> · ${label(e.result)}</div>`;
+        }).join('')}</div>`:t('Sem registros recentes.','No recent entries.')}
+        <h3>${t('Sessões externas','External sessions')} · ${reports.length}/50</h3>
+        <p>${t('Avaliações da IA não verificadas. Não alteram notas nem prazos.','Unverified AI reports. Scores and due dates stay unchanged.')}</p>
+        ${reports.map(s=>`<details><summary>${date(s.created)} · ${label(s.mode)} · ${s.report?t('Recebida','Imported'):t('Pendente','Pending')}</summary>
+          <small>${s.id}</small><p>${s.ids.map(key=>esc(topics.get(key).title)).join(' · ')}</p>
+          ${s.report?reportView(s.report):''}<button type="button" data-delete="${s.id}">${t('Excluir sessão','Delete session')}</button></details>`).join('')}`;
+      panel.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{
+        if (!confirm(t('Excluir esta sessão e sua avaliação local?','Delete this session and its local report?'))) return;
+        try {
+          const fresh=M.read(localStorage);
+          M.save(localStorage,fresh.external.filter(s=>s.id!==b.dataset.delete),topics);
+          draw();
+        } catch(e) { status(message(e)); }
+      });
+    }
+    function importBox(isBackup) {
+      const panel=el('#study-panel');
+      const help=isBackup?t('Inclui lições, checklist, melhores notas, cartões, histórico e sessões externas. Provas em andamento ficam de fora. Guarde o arquivo em local privado.',
+        'Includes completed lessons, checklists, best scores, cards, history and external sessions. Active exams stay on this device. Keep the file private.'):
+        t('Cole o JSON de uma sessão criada neste navegador. A avaliação externa não altera notas nem datas de revisão.',
+          'Paste JSON from a session created in this browser. External feedback leaves scores and due dates unchanged.');
+      panel.innerHTML=`<h2>${label(tab)}</h2><p>${help}</p>
+        ${isBackup?button('export',t('Baixar backup','Download backup')):''}
+        <label>${t('Ler arquivo JSON','Read JSON file')}<input id="study-file" type="file" accept=".json,application/json"></label>
+        <label>${t('Ou cole o JSON','Or paste JSON')}<textarea id="study-json" rows="5" spellcheck="false"></textarea></label>
+        ${button('preview',t('Conferir dados','Preview data'),true)}
+        <div id="study-preview-body"></div>`;
+      const area=el('#study-json'),preview=el('#study-preview-body');
+      const clear=()=>{preview.innerHTML='';status('');};
+      area.oninput=clear;
+      el('#study-file').onchange=async e=>{
+        const file=e.target.files[0];clear();area.value='';
+        if (!file) return;
+        try {
+          if (file.size>(isBackup?4000000:96000)) throw new Error('size');
+          const raw=await file.text();
+          if(e.target.files[0]===file){clear();area.value=raw;}
+        } catch(err) {status(message(err));}
+      };
+      if (isBackup) bind('export',()=>{
+        const raw=M.backup(M.read(localStorage));
+        M.validateBackup(raw,topics,checklist());
+        download('kubernetes-visual.json',raw,'application/json');
+      });
+      bind('preview',async()=>{
+        clear();
+        const raw=area.value, before=M.read(localStorage);
+        let body;
+        if (isBackup) {
+          if (!root.K8SQUIZ) {
+            const all=await ensureBank();
+            if (!area.isConnected || raw!==area.value) return;
+            topics=M.catalog(L,all,root.INCIDENTS.cases,LANG);
+          }
+          const d=M.validateBackup(raw,topics,checklist());
+          body=`<b>${t('Substituir o progresso deste navegador?','Replace progress on this browser?')}</b>
+            <p>${t('Lições','Lessons')} · ${before.done.length} → ${d.done.length}<br>
+            ${t('Cartões','Cards')} · ${Object.keys(before.cards).length} → ${Object.keys(d.cards).length}<br>
+            ${t('Registros','Events')} · ${before.events.length} → ${d.events.length}<br>
+            ${t('Sessões','Sessions')} · ${before.external.length} → ${d.external.length}</p>`;
+        } else {
+          const report=M.preview(raw,before.external,topics);
+          body=`<h3>${t('Avaliação externa não verificada','Unverified external feedback')}</h3>${reportView(report)}`;
+        }
+        preview.innerHTML=body+button('confirm',isBackup?t('Substituir progresso','Replace progress'):t('Salvar avaliação','Save feedback'),true);
+        bind('confirm',()=>{
+          if(raw!==area.value || JSON.stringify(before)!==JSON.stringify(M.read(localStorage))) {
+            clear();throw new Error('changed');
+          }
+          if (isBackup) {
+            M.restore(raw,localStorage,topics,checklist());
+            location.reload();
+          } else {
+            M.accept(raw,localStorage,topics,Date.now());
+            tab='progress';draw();status(t('Avaliação salva neste navegador.','Feedback saved on this browser.'));
+          }
+        });
+      });
+    }
+    draw();
+    if (root.K8SEvidence.failed && el('#study-note')) el('#study-note').textContent=t('Alguns resultados não puderam ser salvos.','Some results could not be saved.');
+    return ()=>{
+      const current=el('#study-panel');
+      if (!current || !host.isConnected) return;
+      // Keep an in-progress draft intact while answering due cards.
+      if (el('#study-prompt') || el('#study-json')?.value) {
+        el('#study-note').textContent=t('Reabra a revisão para atualizar as sugestões após terminar o rascunho.','Reopen Review after finishing your draft to refresh suggestions.');
+      } else draw();
+    };
+  }
+  root.K8SStudyUI={mount};
+})(window);

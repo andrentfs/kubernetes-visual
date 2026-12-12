@@ -108,11 +108,13 @@ A lição `escala` já tem 11 passos. A1 acrescenta controles de CPU, requisiç�
 
 ### Fase 5 — Plataforma educacional
 
+**Revisão adaptativa entregue localmente em 12/12/2026.** As ADRs 014 a 020 cobrem histórico de resultados, competências, prioridades, sessões com IA, avaliação JSON, painel diário e backup. O [guia da revisão](adaptive-review.md) descreve o fluxo e os limites. A validação pedagógica dos pesos com estudantes segue pendente.
+
 | ID | Entregue | Próximo resultado verificável |
 |---|---|---|
 | E1 | Páginas, dicas e checklist CKA, CKAD e CKS. | Organizar Fundamentos, CKA, CKAD, Redes, Troubleshooting e Operações avançadas com pré-requisitos, objetivos e navegação por trilha. Preservar CKS e os vínculos com KCNA/KCSA. |
 | E2 | Perguntas por lição, revisão de módulo, simulados e revisão espaçada de erros. | Filtrar revisão por certificação, começando pelos vínculos KCNA/KCSA existentes. Preservar prazos e itens dos outros filtros. |
-| E3 | Progresso, checklist e revisão salvos localmente. | Retomar o passo após reabrir, guardar favoritos e histórico, exportar, importar e zerar progresso. Testar restauração e rejeição de JSON inválido sem perder dados. |
+| E3 | Progresso, checklist, revisão, histórico de respostas, backup e restauração com prévia. | Retomar o passo após reabrir, guardar favoritos e oferecer opção explícita de zerar progresso. |
 | E4 | Busca de lições. | Integrar glossário com definição, lição e fonte oficial nos dois idiomas. |
 
 A [ADR-008](adr/ADR-008-retrieval-and-spaced-review.md) tem as etapas implementadas. O conteúdo A–E da [ADR-009](adr/ADR-009-community-suggestions-mesh-delivery.md) está no código. A [ADR-010](adr/ADR-010-burmese-locale.md) continua proposta e prevê revisão linguística por módulo.
