@@ -37,3 +37,24 @@ test('lição sem terminal esconde o terminal', async ({ page }) => {
   await open(page, 'intro-1');
   await expect(page.locator('#term')).toBeHidden();
 });
+
+for (const reducedMotion of ['reduce', 'no-preference']) {
+  test(`terminal mantém texto literal e cores de status (${reducedMotion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    const errors = await open(page, 'trouble-4');
+    const output = page.locator('#term .tout');
+    const line = 'kubectl get pods | grep "<em>Running Pending Error</em> &"';
+    const input = page.locator('#term input');
+    for (const command of [line, 'history']) {
+      await input.fill(command);
+      await input.press('Enter');
+    }
+    await expect(output.locator('.cm').first()).toHaveText('$ ' + line);
+    const echo = output.locator('div:not(.cm)').filter({hasText: line}).first();
+    await expect(echo.locator('.tg')).toHaveText('Running');
+    await expect(echo.locator('.ty')).toHaveText('Pending');
+    await expect(echo.locator('.tr')).toHaveText('Error');
+    await expect(output.locator('em')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}

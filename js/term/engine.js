@@ -803,7 +803,7 @@ function pipeCount(args){
  return /^\d+$/.test(count)?Number(count):0;
 }
 function pipe(r,parts){if(!r||r.clear)return r;let txt=r.txt||'',rows=txt.split('\n').map((_,i)=>i);
- for(const p of parts.slice(1)){const a=tok(p);if(a[0]==='grep'){let A=0,B=0,pat=null;const fl=new Set();for(let i=1;i<a.length;i++){const x=a[i];let m=/^-([ABC])(\d*)$/.exec(x);if(m){const n=+(m[2]||a[++i]||0);if(m[1]!=='B')A=n;if(m[1]!=='A')B=n;continue}if(/^-[a-zA-Z]+$/.test(x)){[...x.slice(1)].forEach(c=>fl.add(c));continue}if(pat==null)pat=x}pat=pat||'';const inv=fl.has('v'),ic=fl.has('i');const re=new RegExp(pat.replace(/[.*+?^${}()[\]\\]/g,'\\$&'),ic?'i':'');const ls=txt.split('\n');const keep=new Set();ls.forEach((l,i)=>{if(re.test(l)!==inv)for(let j=Math.max(0,i-B);j<=Math.min(ls.length-1,i+A);j++)keep.add(j)});rows=rows.filter((_,i)=>keep.has(i));txt=ls.filter((_,i)=>keep.has(i)).join('\n')}else if(a[0]==='base64'&&(a.includes('-d')||a.includes('--decode'))){rows=[];try{txt=atob(txt.trim())}catch(e){txt='base64: invalid input'}}else if(a[0]==='tail'){const n=pipeCount(a);rows=n?rows.slice(-n):[];txt=n?txt.split('\n').slice(-n).join('\n'):''}else if(a[0]==='head'){const n=pipeCount(a);rows=rows.slice(0,n);txt=txt.split('\n').slice(0,n).join('\n')}else if(a[0]==='wc'&&a.includes('-l')){rows=[];txt=String(txt.split('\n').filter(Boolean).length)}else rows=[]}
+ for(const p of parts.slice(1)){const a=tok(p);if(a[0]==='grep'){let A=0,B=0,pat=null;const fl=new Set();for(let i=1;i<a.length;i++){const x=a[i];let m=/^-([ABC])(\d*)$/.exec(x);if(m){const n=+(m[2]||a[++i]||0);if(m[1]!=='B')A=n;if(m[1]!=='A')B=n;continue}if(/^-[a-zA-Z]+$/.test(x)){[...x.slice(1)].forEach(c=>fl.add(c));continue}if(pat==null)pat=x}pat=pat||'';const inv=fl.has('v'),ic=fl.has('i');const needle=ic?pat.toLowerCase():pat;const ls=txt.split('\n');const keep=new Set();ls.forEach((l,i)=>{if((ic?l.toLowerCase():l).includes(needle)!==inv)for(let j=Math.max(0,i-B);j<=Math.min(ls.length-1,i+A);j++)keep.add(j)});rows=rows.filter((_,i)=>keep.has(i));txt=ls.filter((_,i)=>keep.has(i)).join('\n')}else if(a[0]==='base64'&&(a.includes('-d')||a.includes('--decode'))){rows=[];try{txt=atob(txt.trim())}catch(e){txt='base64: invalid input'}}else if(a[0]==='tail'){const n=pipeCount(a);rows=n?rows.slice(-n):[];txt=n?txt.split('\n').slice(-n).join('\n'):''}else if(a[0]==='head'){const n=pipeCount(a);rows=rows.slice(0,n);txt=txt.split('\n').slice(0,n).join('\n')}else if(a[0]==='wc'&&a.includes('-l')){rows=[];txt=String(txt.split('\n').filter(Boolean).length)}else rows=[]}
  if(read)r.observations=(r.observations||[]).filter(o=>rows.includes(o.row)).map(o=>({...o,row:rows.indexOf(o.row)}));
  return{...r,txt}}
 function dispatch(s,verb,f,argv){const one=f.rest[2];
@@ -817,7 +817,7 @@ function dispatch(s,verb,f,argv){const one=f.rest[2];
   else if(R==='leases')r=f.ns!=='kube-node-lease'?{txt:`No resources found in ${f.ns||'default'} namespace.\n# ${LANG==='pt'?'Dica: os leases dos nodes ficam no namespace kube-node-lease (-n kube-node-lease)':'Tip: node leases live in the kube-node-lease namespace (-n kube-node-lease)'}`}:{txt:table(s.nodes.map(n=>[n.name,n.name,n.ready?'30d':'30d']),['NAME','HOLDER','AGE'])+`\n# ${LANG==='pt'?'Cada kubelet renova o seu lease a cada 10 s. Veja: kubectl get lease node-1 -n kube-node-lease -o yaml':'Each kubelet renews its lease every 10 s. See: kubectl get lease node-1 -n kube-node-lease -o yaml'}`,hiE:s.nodes.map(n=>n.eid).filter(Boolean)};
   else if(R==='namespaces'){let L=[['default','Active','30d','kubernetes.io/metadata.name=default'],['kube-node-lease','Active','30d','kubernetes.io/metadata.name=kube-node-lease'],['kube-public','Active','30d','kubernetes.io/metadata.name=kube-public'],['kube-system','Active','30d','kubernetes.io/metadata.name=kube-system'],...(s.so.nsList||[]).map(x=>[x[0],'Active','2d',x[1]||'kubernetes.io/metadata.name='+x[0]])];if(n)L=L.filter(x=>x[0]===n);if(!L.length)r=err404('namespaces',n);else r={txt:table(L.map(x=>f.labels?x:x.slice(0,3)),['NAME','STATUS','AGE',...(f.labels?['LABELS']:[])])}}
   else if(R==='pv')r=getPV(s,f,n);else if(R==='storageclasses')r=getSC(s);else if(R==='configmaps')r=getCM(s,f,n);else if(R==='secrets')r=getSecret(s,f,n);else if(R==='networkpolicies')r=getNetpol(s,f,n);else if(/^(gateways|gatewayclasses|httproutes)$/.test(R))r=getGW(s,R);
-  if(R==='deployments'&&f.o==='yaml'&&!r.err){const t=fileOf(s.lesson,'deployment.yaml');if(t&&(!n||new RegExp('name: '+n+'\\n').test(t)))r={txt:t+`\nstatus:\n  replicas: ${(s.deps[n]||Object.values(s.deps)[0]||{replicas:3}).replicas}\n  readyReplicas: ${(s.deps[n]||Object.values(s.deps)[0]||{ready:3}).ready}`}}
+  if(R==='deployments'&&f.o==='yaml'&&!r.err){const t=fileOf(s.lesson,'deployment.yaml');if(t&&(!n||t.split(/\r?\n/).some(line=>line.trim()==='name: '+n)))r={txt:t+`\nstatus:\n  replicas: ${(s.deps[n]||Object.values(s.deps)[0]||{replicas:3}).replicas}\n  readyReplicas: ${(s.deps[n]||Object.values(s.deps)[0]||{ready:3}).ready}`}}
   if(r&&f.o==='yaml'&&!/^(pods|configmaps|secrets|deployments)$/.test(R)&&!r.err)r={...r,txt:`# (${LANG==='pt'?'simulado: YAML completo só para pods':'simulated: full YAML only for pods'})\n`+r.txt};
   return r}
  if(verb==='describe'){let k=f.rest[1]||'',n=f.rest[2];if(k.includes('/')){[k,n]=k.split('/')}const R=RT[k];if(!R)return{txt:`error: the server doesn't have a resource type "${k}"`,err:1};
@@ -906,15 +906,53 @@ function suggest(s,cmd){const o=[];const add=c=>{if(c&&!o.includes(c))o.push(c)}
 /* ---------- UI ---------- */
 let root,out,inp,chipsEl,hiFn,lastKey='',busy=false,QUEUE=[],timer;
 function cancelOutput(){clearTimeout(timer);QUEUE=[];busy=false}
-function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}
-function color(l){return esc(l).replace(/\b(Running|Ready|Completed|Bound|Active|True|created|configured|exposed|scaled|patched|deleted|successfully rolled out)\b/g,'<i class="tg">$1</i>').replace(/\b(CrashLoopBackOff|ImagePullBackOff|ErrImagePull|OOMKilled|Error|NotReady|Failed|FailedScheduling|Unhealthy|BackOff|Warning|Unknown|refused|NotFound|FATAL|ERROR|Exited|Insufficient cpu)\b/g,'<i class="tr">$1</i>').replace(/\b(Pending|ContainerCreating|Terminating|Init:0\/1|WARN|Waiting|activating)\b/g,'<i class="ty">$1</i>')}
-function print(lines,cls,done){const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;const arr=lines.split('\n');
- if(reduce||arr.length>60){out.insertAdjacentHTML('beforeend',arr.map(l=>`<div class="${cls||''}">${cls==='cm'?esc(l):cls==='nt'?esc(l):color(l)||'&nbsp;'}</div>`).join(''));out.scrollTop=out.scrollHeight;done&&done();return}
- let i=0;const dt=Math.max(6,Math.min(28,500/arr.length));const tick=()=>{if(i>=arr.length){done&&done();return}const l=arr[i++];out.insertAdjacentHTML('beforeend',`<div class="${cls||''}">${cls==='nt'?esc(l):color(l)||'&nbsp;'}</div>`);out.scrollTop=out.scrollHeight;timer=setTimeout(tick,dt)};tick()}
+const statusPattern=/\b(?:(Running|Ready|Completed|Bound|Active|True|created|configured|exposed|scaled|patched|deleted|successfully rolled out)|(CrashLoopBackOff|ImagePullBackOff|ErrImagePull|OOMKilled|Error|NotReady|Failed|FailedScheduling|Unhealthy|BackOff|Warning|Unknown|refused|NotFound|FATAL|ERROR|Exited|Insufficient cpu)|(Pending|ContainerCreating|Terminating|Init:0\/1|WARN|Waiting|activating))\b/g;
+function outputRow(text,cls=''){
+ const row=document.createElement('div');
+ row.className=cls;
+ if(cls==='cm'){
+  const prompt=document.createElement('b');
+  prompt.textContent='$';
+  row.append(prompt,' ',text);
+ }else if(cls==='nt'||cls==='sep'||!text){
+  row.textContent=text||'\u00a0';
+ }else{
+  let start=0;
+  for(const match of text.matchAll(statusPattern)){
+   const token=document.createElement('i');
+   token.className=match[1]?'tg':match[2]?'tr':'ty';
+   token.textContent=match[0];
+   row.append(text.slice(start,match.index),token);
+   start=match.index+match[0].length;
+  }
+  row.append(text.slice(start));
+ }
+ return row;
+}
+function print(lines,cls,done){
+ const arr=lines.split('\n');
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||arr.length>60){
+  const batch=document.createDocumentFragment();
+  for(const line of arr)batch.append(outputRow(line,cls));
+  out.append(batch);
+  out.scrollTop=out.scrollHeight;
+  done?.();
+  return;
+ }
+ let i=0;
+ const dt=Math.max(6,Math.min(28,500/arr.length));
+ function tick(){
+  if(i>=arr.length){done?.();return}
+  out.append(outputRow(arr[i++],cls));
+  out.scrollTop=out.scrollHeight;
+  timer=setTimeout(tick,dt);
+ }
+ tick();
+}
 function run(line){if(busy){QUEUE.push(line);return}line=line.trim();if(!line)return;HIST.push(line);HI=HIST.length;
- out.insertAdjacentHTML('beforeend',`<div class="cm"><b>$</b> ${esc(line)}</div>`);out.scrollTop=out.scrollHeight;
+ out.append(outputRow(line,'cm'));out.scrollTop=out.scrollHeight;
  let r;try{r=exec(line)}catch(e){r={txt:'error: '+e.message,err:1};console.error(e)}
- if(r&&r.clear){out.innerHTML='';return}
+ if(r&&r.clear){out.replaceChildren();return}
  busy=true;const fin=()=>{busy=false;if(r.hi||r.hiE)hiFn([...(r.hi||[]).flatMap(p=>p.eid||[]),...(r.hiE||[])]);if(QUEUE.length)run(QUEUE.shift())};
  const after=()=>{if(r.note)print(r.note,'nt',fin);else fin()};
  const w=()=>{if(r.watch&&r.watch.length){let k=0;const nx=()=>{if(k>=r.watch.length){after();return}const l=r.watch[k++];timer=setTimeout(()=>print(l,/^#/.test(l)?'nt':'',nx),900)};nx()}else after()};
@@ -923,8 +961,8 @@ function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;
  root.innerHTML=`<div class="thd"><span class="tdots"><i></i><i></i><i></i></span><b class="ttl"></b><em class="tsim"></em><button type="button" class="tclr"></button></div><p class="tdisc"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span></span></p><div class="tchips"><span class="ttry"></span><span class="tcl"></span></div><div class="tout" role="log" aria-live="polite"></div><label class="tin"><b>$</b><input type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="kubectl"></label>`;
  out=root.querySelector('.tout');inp=root.querySelector('input');chipsEl=root.querySelector('.tcl');
  window.K8SCOMPLETE?.bind(inp,()=>ST);
- inp.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=inp.value;inp.value='';run(v)}else if(e.key==='ArrowUp'){if(HI>0){HI--;inp.value=HIST[HI];e.preventDefault()}}else if(e.key==='ArrowDown'){if(HI<HIST.length-1){HI++;inp.value=HIST[HI]}else{HI=HIST.length;inp.value=''}e.preventDefault()}else if(e.key==='l'&&e.ctrlKey){out.innerHTML='';e.preventDefault()}e.stopPropagation()});
- root.querySelector('.tclr').addEventListener('click',()=>{out.innerHTML='';inp.focus()});
+ inp.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=inp.value;inp.value='';run(v)}else if(e.key==='ArrowUp'){if(HI>0){HI--;inp.value=HIST[HI];e.preventDefault()}}else if(e.key==='ArrowDown'){if(HI<HIST.length-1){HI++;inp.value=HIST[HI]}else{HI=HIST.length;inp.value=''}e.preventDefault()}else if(e.key==='l'&&e.ctrlKey){out.replaceChildren();e.preventDefault()}e.stopPropagation()});
+ root.querySelector('.tclr').addEventListener('click',()=>{out.replaceChildren();inp.focus()});
  chipsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;inp.value='';run(b.dataset.c);inp.focus({preventScroll:true})});
  out.addEventListener('click',()=>{if(!getSelection().toString())inp.focus({preventScroll:true})})}
 function ui(){const t=T[LANG];root.querySelector('.ttl').textContent=t.title;root.querySelector('.tsim').textContent=t.sim;root.querySelector('.tsim').title=t.disc;root.querySelector('.tdisc span').textContent=t.disc;root.querySelector('.tclr').textContent=t.clear;root.querySelector('.ttry').textContent=t.try;inp.placeholder=t.ph}
@@ -932,8 +970,15 @@ function step(c){if(!root)return;LANG=c.lang;const on=LESSONS.includes(c.lesson)
  const key=c.lesson+'-'+c.step+'-'+LANG;if(key===lastKey)return;
  const newLesson=!lastKey.startsWith(c.lesson+'-');lastKey=key;CTX=c;
  ST=derive(c);
- if(newLesson)out.innerHTML='';else if(out.children.length)out.insertAdjacentHTML('beforeend',`<div class="sep">── ${esc(T[LANG].step)} ${c.step+1} · ${esc(c.title)} ──</div>`);
- const sg=suggest(ST,c.cmd);chipsEl.innerHTML=sg.map(x=>`<button type="button" data-c="${esc(x)}">${esc(x)}</button>`).join('');
+ if(newLesson)out.replaceChildren();
+ else if(out.children.length)out.append(outputRow(`── ${T[LANG].step} ${c.step+1} · ${c.title} ──`,'sep'));
+ chipsEl.replaceChildren(...suggest(ST,c.cmd).map(cmd=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.dataset.c=cmd;
+  button.textContent=cmd;
+  return button;
+ }));
  inp.value=c.cmd||'';out.scrollTop=out.scrollHeight}
 function runNow(cmd){if(!root||root.hidden)return;root.scrollIntoView({behavior:'smooth',block:'nearest'});inp.value='';run(cmd);inp.focus({preventScroll:true})}
 if(read)return {

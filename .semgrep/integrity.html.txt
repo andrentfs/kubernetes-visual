@@ -1,0 +1,20 @@
+<!-- ruleid: external-resource-integrity -->
+<script defer src="https://cdn.example.org/app.js"></script>
+<!-- ruleid: external-resource-integrity -->
+<link href="https://cdn.example.org/style.css" rel="stylesheet">
+<!-- ruleid: external-resource-integrity -->
+<link rel="alternate stylesheet" href="//cdn.example.org/theme.css">
+<!-- ruleid: external-resource-integrity -->
+<link rel="modulepreload" href="https://cdn.example.org/module.js">
+<!-- ok: external-resource-integrity -->
+<link rel="canonical" href="https://example.org/">
+<!-- ok: external-resource-integrity -->
+<link rel="alternate" hreflang="pt-BR" href="https://example.org/pt/">
+<!-- ok: external-resource-integrity -->
+<link rel="icon" href="https://example.org/icon.svg">
+<!-- ok: external-resource-integrity -->
+<script src="./app.js"></script>
+<!-- ok: external-resource-integrity -->
+<script src="https://cdn.example.org/app.js" integrity="sha384-abc"></script>
+<!-- ok: external-resource-integrity -->
+<link rel="stylesheet" href="https://cdn.example.org/app.css" integrity="sha384-abc">

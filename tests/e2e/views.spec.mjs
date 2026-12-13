@@ -190,7 +190,7 @@ test('menu recolhido fica na frente do conteúdo (dicas visíveis)', async ({ pa
 });
 
 // Revisão de layout 2 (relato de 28/11/2026, Mac): "Lição X de 27" passava por baixo do botão de idioma.
-// Medido com a JetBrains Mono real (servida localmente pelo helper), não com a fonte de reserva.
+// Medido com a JetBrains Mono real (servida pelo site), não com a fonte de reserva.
 const barHits = page => page.evaluate(() => {
   const kids = [...document.querySelector('.bar').children].filter(e => e.offsetParent && getComputedStyle(e).display !== 'none');
   const out = [], n = e => e.id || e.className;
@@ -294,4 +294,23 @@ test('barra de passos: mesmo modo em todas as lições, todos os nomes visíveis
       expect(r.hits, `${w}px ${hash}: nomes encostando`).toBe(0);
     }
   }
+});
+
+test('carrega os quatro pesos de JetBrains Mono em uma única requisição local', async ({ page }) => {
+  const fonts = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'font') fonts.push(request.url());
+  });
+  const errors = await open(page);
+  const loaded = await page.evaluate(async () => {
+    const weights = [400, 500, 700, 800];
+    return Promise.all(weights.map(async weight => {
+      const faces = await document.fonts.load(`${weight} 16px "JetBrains Mono"`, 'Revisão');
+      return faces.length === 1 && faces[0].status === 'loaded';
+    }));
+  });
+  expect(loaded).toEqual([true, true, true, true]);
+  expect(fonts).toHaveLength(1);
+  expect(new URL(fonts[0]).origin).toBe(new URL(page.url()).origin);
+  expect(errors).toEqual([]);
 });

@@ -2,9 +2,9 @@
 
 [🇧🇷 Português](README.pt-BR.md) · 🇺🇸 English
 
-A free, visual and interactive Kubernetes course in **English and Brazilian Portuguese**. Each concept is an animated isometric diagram you step through, with a simulated `kubectl` terminal and study tracks for the **CKA**, **CKAD** and **CKS** exams.
+Learn Kubernetes in your browser without setting up a cluster. Step through animated diagrams, run simulated `kubectl` commands and watch resources change as you investigate a problem. The course is free in English and Brazilian Portuguese.
 
-**Live:** https://andrentfs.github.io/kubernetes-visual/
+**[Start the course](https://andrentfs.github.io/kubernetes-visual/?lang=en)** · [Investigate an incident](https://andrentfs.github.io/kubernetes-visual/?lang=en#sim/incident/01) · [Review weak topics](https://andrentfs.github.io/kubernetes-visual/?lang=en#revisao)
 
 ![“When a node goes down” lesson served by the preview container](docs/img/preview-docker.png)
 
@@ -40,8 +40,6 @@ make manifests   # validate the lessons' YAML with kubeconform (also runs in CI)
 make down        # stop everything
 ```
 
-The Semgrep job runs the same command on pull requests and pushes to main. It downloads the current `p/default` and `p/github-actions` rules. ERROR, HIGH and CRITICAL findings fail the check. Warnings are grouped in the log. GitHub Pages deploys independently.
-
 **Windows without `make`:**
 
 ```powershell
@@ -51,6 +49,21 @@ docker compose --profile preview up --build preview       # http://localhost:808
 ```
 
 The site also opens straight from disk (`index.html`), no server needed.
+
+## Security and testing
+
+Run **`make semgrep`** before pushing. The [GitHub Actions workflow](.github/workflows/test.yml) runs the same Docker command on pull requests and pushes to `main`. It fetches the current `p/default` and `p/github-actions` rules. Any finding or scan error fails the check.
+
+The [integrity rule](.semgrep/integrity.yml) checks external scripts and stylesheets. Its [test cases](.semgrep/integrity.html.txt) distinguish these resources from language links, canonical URLs and icons. See [ADR-021](docs/adr/ADR-021-semgrep.md) for the rationale. GitHub Pages deploys independently of CI.
+
+| Check | Run locally | Coverage |
+|---|---|---|
+| Semgrep | `make semgrep` | Application code, workflows and external resources |
+| Unit tests | `make test-unit` | Terminal, simulations, lesson data and generated pages |
+| Language parity | `make test-i18n` | Matching lessons, steps and labels in both languages |
+| Browser tests | `make test-e2e` | Desktop and mobile layouts, interactions and navigation |
+| Kubernetes manifests | `make manifests` | Lesson YAML against the reference Kubernetes schema |
+| Documentation links | GitHub Actions | Markdown links checked by lychee |
 
 ## Project layout
 

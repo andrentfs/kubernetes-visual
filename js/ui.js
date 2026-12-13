@@ -74,7 +74,7 @@ let CHK=new Set();try{CHK=new Set(JSON.parse(localStorage.getItem('k8s-chk')||'[
 const lidx=id=>L.findIndex(l=>l.id===id);
 function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd4ad','#d1e9c2','#e2d6f4','#fde3a7','#f6c9cf'];
  const all=C.weights.flatMap(([d])=>C.comp[d].map(c=>k+':'+d+':'+c[0])),done=all.filter(x=>CHK.has(x)).length;
- const cov=C.weights.reduce((a,[d,w])=>{const cs=C.comp[d];return a+w*cs.reduce((s,c)=>s+(c[2]==='full'?1:c[2]==='partial'?.5:0),0)/cs.length},0);
+ const cov=C.weights.reduce((a,[d,w])=>{const cs=C.comp[d];return a+w*cs.reduce((s,c)=>s+(c[2]==='full'?1:c[2]==='partial' ? 0.5 : 0),0)/cs.length},0);
  const plans=[...C.weights].sort((p,q)=>q[1]-p[1]).map(([d,w])=>X.dom[d]+' · '+w+'%');
  const R2=(v,c)=>{const r=44,L2=2*Math.PI*r;return`<svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="52" cy="52" r="${r}" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(L2*v/100).toFixed(1)} ${L2.toFixed(1)}" transform="rotate(-90 52 52)"/><text x="52" y="58" text-anchor="middle" style="font:800 18px 'JetBrains Mono',monospace;fill:var(--ink)">${Math.round(v)}%</text></svg>`};
  return `<section class="card chero"><div><div class="crumb">${esc(T.tabs[k])}</div><h1>${esc(X.t)}</h1><p>${esc(X.lede)}</p></div>

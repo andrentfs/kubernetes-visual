@@ -1,0 +1,19 @@
+# Metadata links do not load executable resources. Keep mixed rel values
+# (e.g. "alternate stylesheet") covered by matching only exact exceptions.
+rules:
+  - id: external-resource-integrity
+    languages: [html]
+    severity: ERROR
+    message: Pin external resources with a valid integrity hash or serve them locally.
+    patterns:
+      - pattern-either:
+          - pattern: <script ... src="$URL" ...>...</script>
+          - pattern: <link ... href="$URL" ...>
+      - metavariable-regex:
+          metavariable: $URL
+          regex: '(?i)^\s*(?:https?:)?//'
+      - pattern-not: <link ... rel="canonical" ...>
+      - pattern-not: <link ... rel="alternate" ... hreflang="..." ...>
+      - pattern-not: <link ... rel="icon" ...>
+      - pattern-not: <link ... integrity="..." ...>
+      - pattern-not: <script ... integrity="..." ...>...</script>

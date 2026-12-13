@@ -2,9 +2,9 @@
 
 🇧🇷 Português · [🇺🇸 English](README.md)
 
-Curso interativo e visual sobre Kubernetes, em português (Brasil) e inglês. Cada conceito é um diagrama isométrico animado que você avança passo a passo, com terminal `kubectl` simulado, um simulador de falha de node (derrube nodes, volte no tempo, mude os tempos), simulados de KCNA e KCSA e trilhas para as provas CKA, CKAD e CKS.
+Aprenda Kubernetes no navegador, sem configurar um cluster. Avance pelos diagramas, execute comandos no terminal simulado e veja como o estado dos recursos muda a cada passo. O curso é gratuito e está disponível em português e inglês.
 
-**No ar:** https://andrentfs.github.io/kubernetes-visual/
+**[Começar o curso](https://andrentfs.github.io/kubernetes-visual/?lang=pt)** · [Investigar um incidente](https://andrentfs.github.io/kubernetes-visual/?lang=pt#sim/incident/01) · [Revisar pontos fracos](https://andrentfs.github.io/kubernetes-visual/?lang=pt#revisao)
 
 ![Lição “Quando um node cai” servida pelo container de preview](docs/img/preview-docker.png)
 
@@ -41,8 +41,6 @@ docker compose --profile dev run --rm dev npm test        # testes
 docker compose --profile preview up --build preview       # http://localhost:8081
 ```
 
-O CI executa `make semgrep` em pull requests e pushes na main. O comando baixa as regras atuais de `p/default` e `p/github-actions`. Achados ERROR, HIGH e CRITICAL reprovam a verificação. Os avisos aparecem agrupados no log. A publicação no GitHub Pages é independente.
-
 Também dá para rodar só uma parte: `make test-unit`, `make test-i18n`, `make test-e2e`. `make pages` regera as páginas estáticas por lição e o sitemap. `make manifests` valida os YAMLs das lições com o kubeconform (também roda no CI).
 Se mudar o `package.json`, rode `make clean` para recriar o volume de `node_modules`.
 
@@ -52,10 +50,15 @@ Se mudar o `package.json`, rode `make clean` para recriar o volume de `node_modu
 | `dev` | `docker/Dockerfile.dev` (base `mcr.microsoft.com/playwright:v1.63.0-noble`) | Testes e ferramentas |
 | `preview` | `Dockerfile` (nginx + arquivos do site) | Conferir antes de publicar |
 
-### Testes
+### Segurança e testes
+
+Antes de enviar alterações, rode **`make semgrep`**. O [workflow do GitHub Actions](.github/workflows/test.yml) usa o mesmo comando no Docker em cada pull request e push na `main`. A análise baixa as regras atuais de `p/default` e `p/github-actions`. Qualquer achado ou erro de análise reprova a verificação.
+
+A [regra de integridade](.semgrep/integrity.yml) verifica scripts e folhas de estilo externos. Os [testes da regra](.semgrep/integrity.html.txt) distinguem esses recursos de links de idioma, URLs canônicas e ícones. A [ADR-021](docs/adr/ADR-021-semgrep.md) explica a decisão. O GitHub Pages publica independentemente do resultado do CI.
 
 | Suíte | Onde | O que verifica |
 |---|---|---|
+| Semgrep | `scripts/semgrep.py` | Código, workflows e referências a recursos externos |
 | Unitários | `tests/unit/` (`node:test`) | Motor do terminal simulado; motor de simulação e modelo de falha de node; dados de certificação; SEO; cenas × textos; páginas por lição atualizadas; checagem rápida dos YAMLs |
 | Manifestos (CI) | `tests/tools/extract-manifests.mjs` + kubeconform | Os 28 YAMLs de exemplo contra o schema da versão de referência ([ADR-006](docs/adr/ADR-006-kubeconform.md)) |
 | Links (CI) | lychee | Links dos documentos `.md` |

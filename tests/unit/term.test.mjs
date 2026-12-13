@@ -132,3 +132,12 @@ test('trouble-5: Service respeita namespace, seletor completo e ausência de des
   state.pods[0].ns='default';
   assert.match(run(cmd).txt,/200 OK/);
 });
+
+test('grep trata caracteres especiais como texto e preserva contexto e caixa', () => {
+  load([pod('a0', 'api', 'n0')]);
+  const pods = run('kubectl get pods').txt;
+  assert.equal(run('kubectl get pods | grep -i -B1 running').txt, pods);
+  assert.equal(run('kubectl get pods | grep running').txt, '');
+  assert.equal(run('kubectl get pods | grep .*').txt, '');
+  assert.equal(run('kubectl get pods | grep -v [').txt, pods);
+});
