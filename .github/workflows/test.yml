@@ -15,7 +15,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: make semgrep
+          fetch-depth: 0
+      - name: Gitleaks · Git history
+        run: make gitleaks
+      - name: Trivy · Filesystem
+        run: make trivy-fs
+      - name: Semgrep
+        run: make semgrep
 
   test:
     runs-on: ubuntu-latest

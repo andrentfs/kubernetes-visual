@@ -2,7 +2,7 @@
 COMPOSE ?= docker compose
 DEV = $(COMPOSE) --profile dev run --rm dev
 
-.PHONY: up down build test test-unit test-i18n test-e2e semgrep pages manifests shell serve preview lighthouse clean
+.PHONY: up down build test test-unit test-i18n test-e2e security security-fast gitleaks gitleaks-staged trivy-fs semgrep pages manifests shell serve preview lighthouse clean
 
 up:          ## Site em http://localhost:8082 (arquivos da pasta, sem cache)
 	$(COMPOSE) up site
@@ -24,6 +24,32 @@ test-i18n: build
 
 test-e2e: build
 	$(DEV) npm run test:e2e
+
+GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+TRIVY_IMAGE := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+GITLEAKS := docker run --rm --network none -v "$(CURDIR):/src:ro" -w /src \
+  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src $(GITLEAKS_IMAGE)
+
+gitleaks: ## Histórico completo disponível no clone
+	$(GITLEAKS) git --redact=100 --log-opts="--all HEAD" .
+
+gitleaks-staged: ## Apenas o que já está no índice
+	$(GITLEAKS) git --pre-commit --staged --redact=100 .
+
+trivy-fs: ## Dependências e configuração do projeto
+	docker run --rm -v "$(CURDIR):/src:ro" -w /src -v k8s-visual-trivy:/cache \
+	  $(TRIVY_IMAGE) fs --cache-dir /cache --scanners vuln,misconfig --include-dev-deps \
+	  --severity HIGH,CRITICAL --exit-code 1 --no-progress \
+	  --skip-dirs .git --skip-dirs node_modules --skip-dirs test-results --skip-dirs playwright-report .
+
+security-fast: ## Checagem rápida após git add
+	$(MAKE) gitleaks-staged
+	$(MAKE) trivy-fs
+
+security: ## Mesma sequência do CI antes do push
+	$(MAKE) gitleaks
+	$(MAKE) trivy-fs
+	$(MAKE) semgrep
 
 semgrep: ## Análise estática local e no GitHub Actions
 	docker run --rm -v "$(CURDIR):/src:ro" -w /src \

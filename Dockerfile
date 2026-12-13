@@ -10,5 +10,9 @@ COPY data /usr/share/nginx/html/data
 COPY i18n /usr/share/nginx/html/i18n
 COPY licao /usr/share/nginx/html/licao
 COPY en /usr/share/nginx/html/en
-EXPOSE 80
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1
+RUN sed -i '/^user[[:space:]]/d; s|^pid[[:space:]].*;|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf \
+    && sed -i 's/listen 80;/listen 8080;/' /etc/nginx/conf.d/default.conf \
+    && chown -R nginx:nginx /var/cache/nginx
+USER nginx
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1
