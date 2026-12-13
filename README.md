@@ -17,6 +17,7 @@ Learn Kubernetes in your browser without setting up a cluster. Step through anim
 - **KCNA and KCSA mock exams:** a bank of 200 original questions per exam, weighted by the official curriculum. Each attempt draws 60 by weight in 90 minutes, like the real exam, with review, docs links and “review step X” back to the lesson. Wrong answers join the spaced Review.
 - **[My performance](docs/adr/ADR-022-performance.md)** combines local results and AI feedback by topic, module and skill. Filter the last 7, 30 or 90 days and prepare targeted practice.
 - **[Adaptive review](docs/adaptive-review.md)** prioritizes weak topics and tracks local practice. Prepare a ChatGPT or Claude session, review the returned JSON and back up your progress.
+- **[Study consistency and readiness](docs/adaptive-review.md)** include a year of activity, goals and skills by certification domain.
 - **Daily training** with 15 to 60 minute plans, a mistake notebook, private notes, automatic difficulty and optional tutor memory.
 - **Questions inside the lessons:** predict before the diagram moves, point at the right block, and “check what stuck”, all feeding a spaced Review (ADR-008).
 - **[Trace a request](docs/packet-path.md)** from client to pod and back. Inspect IPs and ports, compare iptables with eBPF and test NetworkPolicy decisions.

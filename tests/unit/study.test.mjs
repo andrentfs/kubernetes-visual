@@ -154,9 +154,9 @@ test('treino respeita orçamento, prazos, prioridades e variações',()=>{
   }
 });
 
-test('backup v2 valida notas, confiança e plano e lê a versão anterior',()=>{
+test('backup atual valida notas, confiança e plano e lê a versão anterior',()=>{
   const d=empty(),store=mem();
-  const old=JSON.parse(M.backup(d));old.versao=1;delete old.data.training;
+  const old=JSON.parse(M.backup(d));old.versao=1;delete old.data.training;delete old.data.activity;
   d.events.push({...row('erro'),confidence:'sure'});
   d.training={notes:{'service-p1':'minha nota'},plan:M.trainingPlan(topics,d,15,2)};
   M.restore(M.backup(d),store,topics,checks);
@@ -177,4 +177,17 @@ test('ajuste automático exige retenção e variedade e não acumula mudanças',
   assert.equal(suggest(),'medium');
   d.events.push(row('independente',9*day,'service-p2'));
   assert.equal(suggest(),'hard');
+});
+
+test('backup v3 restaura atividade, valida metas e migra v2',()=>{
+  const d=empty(),store=mem();
+  d.activity={since:123,weekly:4,daily:5,days:{'20000':[1,2,3,90000]}};
+  M.restore(M.backup(d),store,topics,checks);
+  assert.equal(M.backup(M.read(store)),M.backup(d));
+  const old=JSON.parse(M.backup(d));
+  delete old.data.activity;old.versao=2;
+  d.activity.weekly=8;
+  assert.throws(()=>M.restore(M.backup(d),store,topics,checks));
+  M.restore(JSON.stringify(old),store,topics,checks);
+  assert.equal(JSON.stringify(M.read(store).activity),'{}');
 });

@@ -895,3 +895,35 @@ html[data-k8s=dark] .study-share img{filter:invert(1)}
 #challenge-report{padding-left:20px;overflow-wrap:anywhere}
 #challenge-report li{padding:4px 0}
 #challenge-clock{font-variant-numeric:tabular-nums}
+
+/* ADR-023 · Study activity and certification evidence */
+.insights .pf-filter,#activity-goals{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.insights .pf-filter{width:fit-content;max-width:100%}
+.insights .pop{font-size:13px;min-height:38px}
+.insights .pf-stats b{font-size:21px}
+#activity-goals{gap:16px;margin:18px 0}
+#activity-goals input{font:inherit;width:74px;background:var(--card);border:1px solid var(--line2);border-radius:6px;padding:6px;color:inherit}
+.year-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);grid-auto-columns:minmax(0,1fr);gap:3px;margin:16px 0 8px}
+.year-grid button{cursor:pointer;aspect-ratio:1;min-width:0;border:0;border-radius:3px;background:var(--line);padding:0}
+.year-grid button:first-child{grid-row:var(--offset)}
+.year-grid .heat-unknown{background:transparent;border:1px solid var(--line2)}
+.year-grid .heat-1{background:#b8d69c}
+.year-grid .heat-2{background:#79b075}
+.year-grid .heat-3{background:#48864b}
+.year-grid .heat-4{background:#215832}
+.year-grid button:is(:hover,:focus-visible){outline:2px solid var(--ink);outline-offset:1px}
+.insights table{border-collapse:collapse;width:100%;text-align:right;font-size:13px;table-layout:fixed}
+.insights td,.insights th{padding:9px 3px;border-bottom:1px solid var(--line2)}
+.insights tbody th{text-align:left}
+.exam-domain{border-block-start:1px solid var(--line2);margin-top:18px}
+.exam-domain h3{font-size:17px}
+.exam-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0;font-size:13px}
+.exam-metrics b{display:block;font-size:16px}
+.exam-domain li{margin:10px 0}
+@media(max-width:650px){
+ .exam-metrics{grid-template-columns:repeat(2,1fr)}
+ .year-grid{overflow-x:auto;grid-auto-columns:15px;padding:4px}
+ .insights .pf-filter button{padding-inline:7px}
+ .insights .pf-stats b{font-size:16px}
+ .insights table{font-size:12px}
+}

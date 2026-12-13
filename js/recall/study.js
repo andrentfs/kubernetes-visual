@@ -164,5 +164,5 @@
     return {level,delta,misses,entries,memory};
   }
 
-  root.K8SStudy={catalog,rank,plan,history,trainingPlan,duration,advise};
+  root.K8SStudy={catalog,rank,plan,retention,history,trainingPlan,duration,advise};
 })(window);

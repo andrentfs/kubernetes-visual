@@ -65,7 +65,7 @@ Todos os campos são obrigatórios. São aceitos de 1 a 20 exercícios, resultad
 
 Em **Backup**, baixe o JSON e guarde-o em local privado. Para mudar de navegador ou do ambiente local para o GitHub Pages, abra a mesma tela no destino, selecione o arquivo, confira os totais e confirme a substituição. Antes de substituir, salve também uma cópia do destino. Feche outras abas do curso durante a operação.
 
-O esquema `kubernetes-visual/progresso` versão 2 inclui o plano, as notas pessoais e a confiança opcional, além de lições concluídas, checklist, melhores notas, caixas e prazos de revisão, histórico local e sessões externas. Arquivos da versão 1 continuam aceitos. Restaurar substitui todo o progresso, inclusive notas e plano ausentes no arquivo antigo. Preferências, rascunhos e simulados em andamento continuam no navegador original. A leitura valida os vínculos com o curso e rejeita dados alterados entre a prévia e a confirmação. Em caso de falha de gravação o app tenta restaurar os valores anteriores.
+O esquema `kubernetes-visual/progresso` versão 3 inclui as metas, os totais diários de atividade, o plano, as notas pessoais e a confiança opcional, além de lições concluídas, checklist, melhores notas, caixas e prazos de revisão, histórico local e sessões externas. Arquivos das versões 1 e 2 continuam aceitos. Restaurar substitui todo o progresso, inclusive notas e plano ausentes no arquivo antigo. Preferências, rascunhos e simulados em andamento continuam no navegador original. A leitura valida os vínculos com o curso e rejeita dados alterados entre a prévia e a confirmação. Em caso de falha de gravação o app tenta restaurar os valores anteriores.
 
 ## Decisões e validação
 
@@ -121,3 +121,21 @@ Os totais de cada ramo usam o catálogo completo, mesmo quando há um filtro. Ca
 Em **Revisão**, escolha **Incidente surpresa** (`#sim/incident/surprise`) para jogar sem prazo ou **Desafio de 15 min** (`#sim/incident/timed`). O relógio conta o tempo corrido, inclusive quando a aba está em segundo plano. Se o prazo acabar, continue a investigação. Reiniciar mantém o caso e zera o relógio.
 
 O sorteio usa o catálogo de 16 casos e evita repetir o último sorteio na mesma aba. Ao final, verifique o resultado no simulador para revelar o número, a lição e a sequência da investigação. O relatório distingue evidências novas, consultas repetidas, dicas, hipóteses e intervenções. **Outro caso semelhante** escolhe um incidente diferente do mesmo grupo de sintomas. O relatório detalhado só existe enquanto o caso está aberto. O histórico local recebe os resultados por competência, sem comandos livres.
+
+## Consistência de estudos
+
+Em **Revisão** ou **Meu desempenho**, abra **Consistência** (`#consistencia`). As metas iniciais são cinco tentativas por dia e quatro dias por semana. Ajuste os dois valores e clique em **Salvar metas**. A semana começa na segunda-feira. Basta uma tentativa para contar um dia de prática, mesmo que a meta diária ainda esteja incompleta. A sequência inclui ontem se você ainda não praticou hoje. O recorde considera todo o histórico disponível.
+
+O calendário mostra 365 dias no fuso local. Toque em uma célula para consultar o dia. Com o teclado, use Tab para entrar no calendário e as setas para mudar de dia ou semana. Os filtros Todos, Local e IA se aplicam ao calendário, às sequências e aos comparativos. Uma avaliação externa entra na data de importação e sai ao excluir a sessão. O curso guarda apenas os totais diários dos resultados locais que saem do histórico detalhado. As conquistas refletem a retenção local vigente nos marcos de 1, 5, 10, 25, 50 e 100 competências.
+
+O tempo é uma estimativa de atividade no curso. A contagem começa com uma interação e pausa após 60 segundos sem interação, ao trocar de janela, ocultar a aba ou abrir o backup. **Pausar contagem** vale para a aba atual até retomar ou recarregar. As tentativas continuam sendo registradas. O tempo na conversa externa com IA não é medido.
+
+Os relatórios comparam as duas últimas semanas completas e os dois últimos meses completos. Um asterisco indica período com histórico parcial. Não há estimativa de tempo para datas anteriores à instrumentação. A retenção histórica depende de registros detalhados suficientes para reconstruir a situação no fim de cada período.
+
+## Prontidão para certificações
+
+Abra **Prontidão** (`#prontidao`) e escolha KCNA, KCSA, CKAD, CKA ou CKS. Expanda um domínio para consultar cada competência, abrir sua lição ou praticar. Os pesos e as versões são os das matrizes incorporadas ao curso. Confira a fonte indicada em cada tela.
+
+Para KCNA e KCSA, os selos das questões de aula e o [mapeamento dos simulados](../data/recall/readiness.js) agrupam a prática por subtema. Cada subtema conta uma vez, mesmo quando várias perguntas o avaliam. Para CKAD, CKA e CKS, o painel usa as tentativas de correção no simulador. Um acerto exige que a recuperação tenha sido verificada. O rótulo **Falta laboratório** indica uma lacuna na oferta de prática do curso, mesmo que exista uma aula teórica.
+
+A janela considera hoje e os 89 dias anteriores. Leitura, caixas marcadas e relatos da IA não aumentam o indicador. A [ADR-023](adr/ADR-023-personalized-learning.md#método-proposto-para-prontidão) define a amostra mínima, a confiança e o cálculo ponderado. Se faltar uma atividade ou amostra em algum domínio, o painel exibe os indicadores parciais sem calcular o índice geral. O resultado acompanha seu estudo e não prevê a aprovação na prova.

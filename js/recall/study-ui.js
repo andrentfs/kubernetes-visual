@@ -74,6 +74,8 @@
         ${count(due,t('perguntas pendentes','due questions'))}${count(data.external.filter(s=>s.report).length,t('avaliações externas','external reports'))}
         ${due?`<a href="#review-questions" id="study-jump">${t('Responder agora','Answer now')} ↓</a>`:''}</div>
         <nav class="study-links"><a href="#mapa">${t('Mapa de conhecimento','Knowledge map')}</a>
+        <a href="#consistencia">${t('Consistência','Consistency')}</a>
+        <a href="#prontidao">${t('Prontidão','Readiness')}</a>
         <a href="#sim/incident/surprise">${t('Incidente surpresa','Surprise incident')}</a>
         <a href="#sim/incident/timed">${t('Desafio de 15 min','15 min challenge')}</a></nav>
         <section id="training"></section>
@@ -394,9 +396,10 @@
       });
     }
     function importBox(isBackup) {
+      if (isBackup) root.K8SActivity?.pause(root.K8SActivity.paused());
       const panel=el('#study-panel');
-      const help=isBackup?t('Inclui lições, checklist, melhores notas, cartões, histórico, sessões externas, treino e notas pessoais. Provas em andamento ficam de fora. Guarde o arquivo em local privado.',
-        'Includes completed lessons, checklists, best scores, cards, history, external sessions, training and personal notes. Active exams stay on this device. Keep the file private.'):
+      const help=isBackup?t('Inclui lições, checklist, melhores notas, cartões, histórico, sessões externas, treino, notas pessoais, metas e atividade diária. Provas em andamento ficam de fora. Guarde o arquivo em local privado.',
+        'Includes completed lessons, checklists, best scores, cards, history, external sessions, training, notes, goals and daily activity. Active exams stay on this device. Keep the file private.'):
         t('Cole o JSON de uma sessão criada neste navegador. A avaliação externa não altera notas nem datas de revisão.',
           'Paste JSON from a session created in this browser. External feedback leaves scores and due dates unchanged.');
       panel.innerHTML=`<h2>${label(tab)}</h2><p>${help}</p>

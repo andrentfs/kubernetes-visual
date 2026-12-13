@@ -1,12 +1,12 @@
 # ADR-023 — Treino diário personalizado
 
-**Primeira e segunda etapas implementadas em 13/12/2026. Terceira etapa proposta.** · [Plano diário atual](ADR-019-daily-plan.md) · [Meu desempenho](ADR-022-performance.md) · [Roadmap](../../ROADMAP.md)
+**Três etapas implementadas em 13/12/2026.** · [Plano diário atual](ADR-019-daily-plan.md) · [Meu desempenho](ADR-022-performance.md) · [Roadmap](../../ROADMAP.md)
 
 ## Contexto
 
 Hoje, Meu desempenho mostra como o aluno evolui e Revisão sugere até três prioridades. Quem dispõe de 30 minutos ainda precisa decidir quanto tempo dedicar a cada dificuldade, escolher uma atividade e lembrar onde parou. Uma resposta correta logo depois de uma dica pode esconder uma lacuna que reaparece dias depois.
 
-## Decisão proposta
+## Decisão
 
 Adicionar **Começar meu treino de hoje** à Revisão. A ação monta uma sequência de atividades a partir do tempo disponível, das dificuldades registradas e dos prazos de revisão. Meu desempenho continua sendo o lugar para acompanhar resultados e investigar as evidências de cada recomendação.
 
@@ -78,6 +78,10 @@ O [mapa](../adaptive-review.md#mapa-de-conhecimento) usa uma árvore de listas e
    No encerramento, revelar o caso, reconstruir a sequência de ações, indicar dicas usadas por etapa e oferecer um novo caso com sintoma semelhante. Registrar apenas identificadores de ações e evidências do simulador. Não salvar comandos livres nem presumir o raciocínio do aluno a partir da velocidade ou do número de comandos.
 
 ### Terceira etapa · Medir progresso de longo prazo
+
+A tela de [consistência](../adaptive-review.md#consistência-de-estudos) agrega os eventos locais e os totais arquivados após o limite de 2.000 eventos. As sessões de IA permanecem como fonte única dos totais externos, o que permite recalcular o histórico após exclusões. A versão 3 do backup aceita as versões 1 e 2.
+
+A tela de [prontidão](../adaptive-review.md#prontidão-para-certificações) cobre as cinco matrizes disponíveis no projeto. As 400 questões de simulado têm um subtema por questão. Os casos operacionais representam recortes das habilidades. As lacunas de prática impedem a publicação de um índice geral para CKA, CKAD e CKS. Os testes verificam a fórmula, os vínculos de domínio e os limites de amostra. A validade preditiva não foi avaliada.
 
 6. **Consistência de estudos.** Permitir meta semanal, calendário anual, sequência de dias ativos e conquistas por retenção. Contar cada dia de prática uma vez no fuso local. Medir tempo ativo somente após instrumentar pausas, inatividade e abas ocultas. Não inferir duração a partir de registros antigos ou do tempo planejado.
 

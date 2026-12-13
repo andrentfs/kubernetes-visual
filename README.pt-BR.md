@@ -16,6 +16,7 @@ Aprenda Kubernetes no navegador, sem configurar um cluster. Avance pelos diagram
 - **[Comparar interrupções](docs/disruptions.md)** na lição “Quando um node cai”. Selecione dois cenários, ajuste o PodDisruptionBudget de cada um e acompanhe a identidade dos pods e a disponibilidade no mesmo relógio.
 - **[Meu desempenho](docs/adaptive-review.md#meu-desempenho)** reúne resultados locais e avaliações de IA por assunto, módulo e competência. Filtre os últimos 7, 30 ou 90 dias e prepare um treino de reforço.
 - **[Revisão adaptativa](docs/adaptive-review.md)** com prioridades por dificuldade, histórico e backup local. Gere uma sessão para ChatGPT ou Claude e importe a avaliação em JSON com prévia.
+- **[Consistência e prontidão](docs/adaptive-review.md#consistência-de-estudos)** com calendário anual, metas e competências por domínio de certificação.
 - **Treino diário** de 15 a 60 minutos com caderno de erros, notas pessoais, nível automático e memória opcional para o tutor.
 - **Prática** com terminal simulado em 10 lições, perguntas interativas, revisão de módulo e revisão espaçada.
 - **Simulados KCNA e KCSA** com 200 questões por prova. Cada tentativa tem 60 questões sorteadas e dura até 90 minutos. Os erros entram na revisão.

@@ -9,6 +9,7 @@
       const at = Date.now();
       history.push(...rows.map(([id,result,confidence])=>({id,result,at,...(confidence?{confidence}:{})})));
       localStorage.setItem(key,JSON.stringify(history.slice(-limit)));
+      if (history.length>limit) root.K8SActivity?.archive(history.slice(0,-limit));
     } catch { api.failed = true; }
   }
   function incident(before,after,action) {

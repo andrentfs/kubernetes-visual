@@ -5,7 +5,7 @@
   const modes=['revisao','troubleshooting','entrevista','certificacao','yaml','tutor','diagnostica','reforco','validar','inteligente','desafio'];
   const times=[5,10,15,20,30], results=['independente','assistido','erro'];
   const aiKey='k8s-ai-sessions', keys={done:'k8s-done',checks:'k8s-chk',cards:'k8s-srs',
-    best:'k8s-quiz-best',events:root.K8SEvidence.key,external:aiKey,training:'k8s-training'};
+    best:'k8s-quiz-best',events:root.K8SEvidence.key,external:aiKey,training:'k8s-training',activity:'k8s-activity'};
   const arrays=new Set(['done','checks','events','external']);
   function check(ok,code='invalid') { if(!ok) throw new Error(code); }
   const obj=x=>x!==null && typeof x==='object' && !Array.isArray(x);
@@ -137,16 +137,32 @@
     validateTraining(state,topics);
     storage.setItem(keys.training,JSON.stringify(state));
   }
-  function backup(data) { return JSON.stringify({schema:'kubernetes-visual/progresso',versao:2,data},null,2); }
+  function backup(data) { return JSON.stringify({schema:'kubernetes-visual/progresso',versao:3,data},null,2); }
   function validateBackup(raw,topics,checks) {
     const b=parse(raw,4000000);
-    check(exact(b,['schema','versao','data']) && b.schema==='kubernetes-visual/progresso' && [1,2].includes(b.versao),'schema');
+    check(exact(b,['schema','versao','data']) && b.schema==='kubernetes-visual/progresso' && [1,2,3].includes(b.versao),'schema');
     const d=b.data;
     if (b.versao===1) {
-      check(exact(d,Object.keys(keys).filter(k=>k!=='training')));
+      check(exact(d,Object.keys(keys).filter(k=>k!=='training' && k!=='activity')));
       d.training={};
     }
+    if (b.versao<3) {
+      check(exact(d,Object.keys(keys).filter(k=>k!=='activity')));
+      d.activity={};
+    }
     check(exact(d,Object.keys(keys)));
+    const a=d.activity;
+    check(obj(a) && Object.keys(a).every(k=>['since','days','weekly','daily','trimmed'].includes(k)));
+    for (const k of ['since','trimmed']) if (Object.hasOwn(a,k)) check(int(a[k]) && a[k]<=8640000000000000);
+    if (Object.hasOwn(a,'weekly')) check(int(a.weekly) && a.weekly>=1 && a.weekly<=7);
+    if (Object.hasOwn(a,'daily')) check(int(a.daily) && a.daily>=1 && a.daily<=500);
+    if (Object.hasOwn(a,'days')) {
+      check(obj(a.days));
+      for (const [key,values] of Object.entries(a.days)) {
+        check(/^(0|[1-9][0-9]{0,7})$/.test(key) && list(values,4) && values.length===4 &&
+          values.every(n=>int(n)&&n<=100000000));
+      }
+    }
     validateTraining(d.training,topics);
     check(list(d.done,topics.size) && unique(d.done) && d.done.every(id=>typeof id==='string' && topics.has('lesson:'+id)));
     check(list(d.checks,checks.size) && unique(d.checks) && d.checks.every(id=>checks.has(id)));

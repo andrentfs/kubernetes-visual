@@ -360,6 +360,8 @@
   }
   const performanceTitle=()=>lang()==='pt'?'Meu desempenho':'My performance';
   function openReview(route='revisao') {
+    const exam=['prontidao','readiness'].includes(route);
+    const insights=exam||['consistencia','consistency'].includes(route);
     const map=['mapa','map'].includes(route);
     const dashboard=['desempenho','performance'].includes(route);
     const current=location.hash;
@@ -367,18 +369,20 @@
     const c = document.getElementById('cert'); c.hidden = false; document.body.classList.add('vcert');
     document.title = `${dashboard?performanceTitle():t().rvTitle} · Kubernetes Visual`;
     S().reload();
-    let needsQuiz=map||route.includes(QZ)||S().ids().some(id=>id.startsWith(QZ));
+    let needsQuiz=exam||map||route.includes(QZ)||S().ids().some(id=>id.startsWith(QZ));
     try {
       needsQuiz ||= [window.K8SEvidence.key,'k8s-ai-sessions','k8s-training'].some(k=>localStorage.getItem(k)?.includes(QZ));
     } catch { /* Review remains available without persistent storage. */ }
     const files = [...(needsQuiz?QZFILES:[]), 'js/sim/incidents.js','js/sim/catalog.js',
       'js/recall/study.js','js/recall/exchange.js','js/recall/training-ui.js','js/recall/study-ui.js'];
+    if (insights) files.push('data/recall/readiness.js','js/recall/insights.js');
     if (map) files.push('js/recall/map.js');
     if (dashboard) files.push('js/recall/performance.js');
     c.innerHTML = '';
     window.K8S_load(files, () => {
       if (VIEW !== 'review' || current!==location.hash) return;
-      if (map) window.K8SMap(c,Q());
+      if (insights) window.K8SInsights.open(c,Q(),exam);
+      else if (map) window.K8SMap(c,Q());
       else if (dashboard) window.K8SPerformance(c,Q());
       else renderReview(c,route);
       badge(); applyUI();

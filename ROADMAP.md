@@ -6,7 +6,7 @@ The [investigation flow](docs/adr/ADR-011-guided-incidents.md) and [isolated ter
 
 ## Personalized learning
 
-[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. The knowledge map and surprise incidents are available in Review. Study consistency and certification readiness remain planned.
+[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. The knowledge map and surprise incidents are available in Review. Review also includes study streaks, weekly and monthly comparisons, and readiness by certification domain. More practical labs are needed for full coverage of CKA, CKAD and CKS.
 
 ## Progress by phase
 
