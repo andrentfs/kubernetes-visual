@@ -1,0 +1,70 @@
+import {test,expect} from '@playwright/test';
+import {open,go} from './helpers.mjs';
+
+test('mapa navega entre dependências e exibe evidência sem duplicação',async({page})=>{
+  const errors=await open(page,'intro-1','pt');
+  await page.evaluate(()=>K8SEvidence.record([['service-p1','erro']]));
+  await page.click('#side [data-nav=mapa]');
+  await expect(page.locator('#km-tree [id^="km-"]')).toHaveCount(34);
+  await page.click('[data-state="2"]');
+  await page.locator('#km-service > summary').click();
+  await expect(page.locator('#km-service details')).toHaveCount(1);
+  await page.locator('#km-service details summary').click();
+  await expect(page.locator('#km-service details')).toContainText('Local · Erro');
+  await page.click('#km-service [data-lesson=pods]');
+  await expect(page.locator('#km-pods > summary')).toBeFocused();
+  await page.setViewportSize({width:360,height:800});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  expect(errors).toEqual([]);
+});
+
+test('surpresa cronometrada aceita tempo extra e só confirma após verificação',async({page})=>{
+  await page.addInitScript(()=>{Math.random=()=>0;});
+  await page.clock.install();
+  const errors=await open(page,'sim/incident/timed','pt');
+  await expect(page.locator('#challenge-clock')).toBeVisible();
+  await expect(page.locator('#labCase')).toHaveCount(0);
+  await page.clock.fastForward(901000);
+  await expect(page.locator('#challenge-clock')).toContainText('Tempo esgotado');
+  const query=i=>page.click('[data-query="'+i+'"]');
+  await query(1);await query(1);await query(0);
+  await page.selectOption('[name=cause]','selector');
+  await page.selectOption('[name=proof]','labels');
+  await page.click('#diagnose button');
+  await page.click('[data-fix=selector]');
+  await page.click('[data-act=retry]');
+  await expect(page.locator('#challenge-report')).toHaveCount(0);
+  await query(2);
+  await page.click('[data-act=retry]');
+  await expect(page.locator('#challenge-report')).toContainText('Consulta repetida');
+  await expect(page.locator('#challenge-report')).toContainText('Recuperação confirmada');
+  await page.click('[data-act=similar]');
+  expect(await page.evaluate(()=>sessionStorage.getItem('k8s-last-incident'))).not.toBe('01');
+  await go(page,'sim/incident/surprise');
+  await expect(page.locator('#challenge-clock')).toContainText('Tempo ');
+  await page.click('.lab header a');
+  await expect(page.locator('#training')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('English map and assisted surprise report on a narrow screen',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(()=>{Math.random=()=>0.14;});
+  const errors=await open(page,'map','en');
+  await expect(page.locator('.km h1')).toHaveText('Knowledge map');
+  await page.click('.km a[href="#revisao"]');
+  await page.click('a[href="#sim/incident/surprise"]');
+  await page.click('[data-act=hint]');
+  const queries=page.locator('.labQueries button');
+  for (const q of await queries.all()) await q.click();
+  await page.selectOption('[name=cause]','repair');
+  await page.selectOption('[name=proof]','pair');
+  await page.click('#diagnose button');
+  await page.click('[data-fix=repair]');
+  for (const q of await queries.all()) await q.click();
+  await page.click('[data-act=retry]');
+  await expect(page.locator('#challenge-report')).toContainText('Hint requested');
+  await expect(page.locator('#challenge-report')).toContainText('Recovery verified');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(errors).toEqual([]);
+});

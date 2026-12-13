@@ -1,6 +1,6 @@
 # ADR-023 — Treino diário personalizado
 
-**Primeira etapa implementada em 13/12/2026. Segunda e terceira etapas propostas.** · [Plano diário atual](ADR-019-daily-plan.md) · [Meu desempenho](ADR-022-performance.md) · [Roadmap](../../ROADMAP.md)
+**Primeira e segunda etapas implementadas em 13/12/2026. Terceira etapa proposta.** · [Plano diário atual](ADR-019-daily-plan.md) · [Meu desempenho](ADR-022-performance.md) · [Roadmap](../../ROADMAP.md)
 
 ## Contexto
 
@@ -49,6 +49,8 @@ Oferecer **Automático** como opção adicional a Soft, Médio e Hard. No modo m
 Em sessões com vários temas, indicar a recomendação de cada um no prompt. O nível geral permanece como referência. Exibir o motivo da sugestão, por exemplo “Você precisou de ajuda em duas das últimas três tentativas”. Os limites são hipóteses iniciais do produto, sujeitos a revisão com dados de uso.
 
 ### Segunda etapa · Aplicar o conhecimento
+
+O [mapa](../adaptive-review.md#mapa-de-conhecimento) usa uma árvore de listas expansíveis com controles nativos. Os [incidentes surpresa](../adaptive-review.md#incidentes-surpresa) reutilizam o simulador, as regras de evidência e os mesmos identificadores do laboratório guiado. O detalhamento das ações fica apenas na memória da sessão. O identificador do último sorteio fica na aba para evitar repetição.
 
 4. **Mapa de conhecimento.** Apresentar uma árvore expansível de módulos, lições e competências. Ao selecionar um item, exibir os pré-requisitos, os assuntos que dependem dele, as evidências recentes e atalhos para estudar ou testar. Relações entre ramos devem apontar para a mesma competência, sem duplicar contagens. Validar referências e rejeitar ciclos. Permitir estudar fora da ordem sugerida.
 

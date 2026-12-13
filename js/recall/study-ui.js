@@ -73,6 +73,9 @@
       host.innerHTML=`<div class="study-stats">${count(done,t('lições concluídas','completed lessons'))}
         ${count(due,t('perguntas pendentes','due questions'))}${count(data.external.filter(s=>s.report).length,t('avaliações externas','external reports'))}
         ${due?`<a href="#review-questions" id="study-jump">${t('Responder agora','Answer now')} ↓</a>`:''}</div>
+        <nav class="study-links"><a href="#mapa">${t('Mapa de conhecimento','Knowledge map')}</a>
+        <a href="#sim/incident/surprise">${t('Incidente surpresa','Surprise incident')}</a>
+        <a href="#sim/incident/timed">${t('Desafio de 15 min','15 min challenge')}</a></nav>
         <section id="training"></section>
         <div class="study-grid"><section class="study-focus">
         <h2>${t('Onde focar hoje','Where to focus today')}</h2>

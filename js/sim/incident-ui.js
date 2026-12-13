@@ -6,6 +6,64 @@
   let commands,closeMenu;
   const basic=['k get po --show-labels','k describe svc web','k get endpointslices','k describe pod web-1','k get events'];
   let state, session, world, records, root, home, selected, draft;
+  let challenge,clock,lastCase;
+  const groups=[['01','02','12','13','14'],['03','04','05','07'],['06','08','11','16'],['09','10','15']];
+  function drawCase(mode,similar=false){
+    let previous=lastCase;
+    try { previous=sessionStorage.getItem('k8s-last-incident')||previous; } catch {}
+    const pool=similar?groups.find(g=>g.includes(state.id)):Object.keys(M.cases).sort();
+    const options=pool.filter(id=>id!==(similar?state.id:previous));
+    lastCase=options[Math.floor(Math.random()*options.length)];
+    try { sessionStorage.setItem('k8s-last-incident',lastCase); } catch {}
+    challenge={mode,start:Date.now(),actions:[]};
+    reset(lastCase);
+  }
+  function tick(){
+    const output=$('#challenge-clock');
+    if (!challenge||!output) return;
+    const elapsed=Math.floor(((challenge.end??Date.now())-challenge.start)/1000);
+    const timed=challenge.mode==='timed'&&!challenge.end;
+    const seconds=timed?900-elapsed:elapsed;
+    output.textContent=seconds<=0&&timed?t('Tempo esgotado. Continue investigando.','Time is up. Keep investigating.'):
+      (timed?t('Restam ','Remaining '):t('Tempo ','Elapsed '))+
+      [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+  }
+  function recordAction(previous,a){
+    if (!challenge||previous.phase==='done') return;
+    const fields=a.type==='observe'?Object.keys(state.facts).filter(k=>state.facts[k].source===a.source):[];
+    const fresh=fields.filter(k=>!previous.facts[k]);
+    challenge.actions.push({phase:previous.phase,type:a.type,fields,fresh,
+      result:state.message||state.phase,cause:a.cause,proof:a.proof,choice:a.choice});
+    if (state.phase==='done') {
+      challenge.end=Date.now();
+      clearInterval(clock);tick();
+    }
+  }
+  function report(){
+    const spec=M.cases[state.id];
+    const stages={investigate:t('Investigação','Investigation'),diagnose:t('Diagnóstico','Diagnosis'),fix:t('Correção','Repair'),verify:t('Verificação','Verification')};
+    const fact=k=>spec.rows?spec.rows[Number(k.slice(3))][0][0]:k;
+    const lines=challenge.actions.map(a=>{
+      let detail;
+      if (a.type==='observe') {
+        detail=a.fresh.length?t('Nova evidência','New evidence'):a.fields.length?t('Consulta repetida','Repeated query'):t('Sem nova evidência','No new evidence');
+        if (a.fields.length) detail+=' · '+a.fields.map(fact).join(', ');
+      } else if (a.type==='hint') detail=t('Dica solicitada','Hint requested');
+      else if (a.type==='diagnose'){
+        const cause=spec.rows?local(spec.choices[a.cause==='repair'?0:1]):a.cause;
+        const proof=spec.rows?spec.rows.slice(0,2).map(row=>row[a.proof==='pair'?1:2]).join(' + '):a.proof;
+        detail=cause+' · '+proof+' · '+(a.result==='fix'?t('Confirmado','Confirmed'):t('Rever hipótese','Revisit hypothesis'));
+      } else if (a.type==='fix'){
+        const fix=spec.rows?local(spec.fixes[a.choice==='repair'?0:1]):a.choice;
+        detail=fix+' · '+(a.result==='verify'?t('Aplicada','Applied'):t('Sem efeito','Ineffective'));
+      } else detail=a.result==='done'?t('Recuperação confirmada','Recovery verified'):t('Recuperação pendente','Recovery pending');
+      return '<li><b>'+stages[a.phase]+'</b> · '+esc(detail)+'</li>';
+    });
+    return `<h3>${t('Caso','Case')} ${state.id} · ${esc(L.find(l=>l.id===spec.lesson.split('-')[0]).title)}</h3>
+      <ol id="challenge-report">${lines.join('')}</ol>
+      <button data-act="similar">${t('Outro caso semelhante','Another similar case')}</button>`;
+  }
+
   function reset(id){
     state=M.start(id);
     world=M.cluster(id,0);
@@ -97,6 +155,7 @@
     }
   }
   function nextLink(){
+    if (challenge) return '<button data-act="another">'+t('Novo sorteio','New random case')+'</button>';
     const id=String(Number(state.id)%16+1).padStart(2,'0');
     return '<a href="#sim/incident/'+id+'">'+t('Próximo caso →','Next case →')+'</a>';
   }
@@ -139,7 +198,7 @@
     }
     $('#labFacts').innerHTML=compare();
     $('#labTitle').textContent=titles[state.phase];
-    $('#labTask').innerHTML=task();
+    $('#labTask').innerHTML=task()+(challenge && state.phase==='done'?report():'');
     $('#labMessage').textContent=messages[state.message]||'';
     $('#labStatus').textContent=state.phase==='done'?(spec.rows?'OK':'HTTP 200'):state.revision?t('A verificar','Pending verification'):t('Falha','Failure');
     $('#labStatus').className=state.phase==='done'?'ok':'';
@@ -149,6 +208,7 @@
   function action(a){
     const previous=state;
     state=M.update(state,a);
+    recordAction(previous,a);
     window.K8SEvidence.incident(previous,state,a);
     if(state.revision!==previous.revision){
       world=M.cluster(state.id,state.revision);
@@ -189,19 +249,29 @@
     $('#labInput').value='';
   }
 
-  function open(id){
-    if(!state||state.id!==id)reset(id);
+  function open(route){
+    clearInterval(clock);
+    if (route==='surprise'||route==='timed') {
+      if (challenge?.mode!==route) drawCase(route);
+    } else {
+      if (challenge||!state||state.id!==route) reset(route);
+      challenge=null;
+    }
+    const id=state.id;
     const spec=world.scenario;
     commands=spec.rows?[...new Set(spec.rows.map(([qs])=>/^(crictl|curl|journalctl|systemctl) /.test(qs[0])?qs[0]:'k '+qs[0]))]:basic;
     const viewer=$('#svw');
     if(!home)home={parent:viewer.parentNode,next:viewer.nextSibling,label:$('#sv').getAttribute('aria-label')};
     root=$('#cert');
-    document.title=t('Laboratório','Incident lab')+' · '+id+' · Kubernetes Visual';
+    const picker=challenge?'<b id="challenge-clock"></b>':
+      `<select id="labCase" aria-label="${t('Caso','Case')}">${Object.keys(M.cases).sort().map(k=>
+        `<option value="${k}" ${k===id?'selected':''}>${t('Caso ','Case ')}${k} / 16</option>`).join('')}</select>`;
+    document.title=t('Laboratório','Incident lab')+' · '+(challenge?t('Surpresa','Surprise'):id)+' · Kubernetes Visual';
     root.innerHTML=`<section class="lab">
-      <header class="card"><div><div class="crumb">${t('LABORATÓRIO','INCIDENT LAB')} / ${id} · default</div>
+      <header class="card"><div><div class="crumb">${t('LABORATÓRIO','INCIDENT LAB')} / ${challenge?t("SURPRESA","SURPRISE"):id} · default</div>
       <h1>${spec.rows?local(spec.title):t('O cliente não acessa o Service web','The client cannot reach the web Service')}</h1>
       <p>${spec.rows?local(spec.goal):t('Os pods estão em execução. Descubra a causa e restabeleça o acesso.','The pods are running. Find the cause and restore access.')}</p></div>
-      <nav><select id="labCase" aria-label="${t('Caso','Case')}">${Object.keys(M.cases).sort().map(k=>'<option value="'+k+'" '+(k===id?'selected':'')+'>'+t('Caso ','Case ')+k+' / 16</option>').join('')}</select><button data-act="reset">↺ ${t('Reiniciar','Restart')}</button> <a href="#${window._lastLesson?.startsWith('trouble-')?window._lastLesson:'trouble-1'}">${t('Sair','Exit')} ↗</a></nav></header>
+      <nav>${picker}<button data-act="reset">↺ ${t('Reiniciar','Restart')}</button> <a href="#${challenge?'revisao':window._lastLesson?.startsWith('trouble-')?window._lastLesson:'trouble-1'}">${t('Sair','Exit')} ↗</a></nav></header>
       <div class="labwork"><div class="card"><div id="labDiagram"></div>
       <div class="labBar"><b id="labStatus" role="status"></b><button data-act="retry">↻ ${spec.rows?t('Validar','Validate'):'GET /'}</button><button data-act="pause">${U_(paused?'resume':'pause')}</button></div></div>
       <section class="card labTerm"><b>kubectl · ${t('simulado','simulated')}</b> · Tab ↹ · <button type="button" data-act="help">help</button>
@@ -215,7 +285,10 @@
     records.forEach((r,i)=>{if(!r.hidden)print(r,i)});
     const lab=root.querySelector('.lab');
     closeMenu=window.K8SCOMPLETE.bind($('#labInput'),()=>world);
-    $('#labCase').onchange=e=>{location.hash='sim/incident/'+e.target.value};
+    if(challenge) {
+      tick();
+      if(!challenge.end) clock=setInterval(tick,1000);
+    } else $('#labCase').onchange=e=>{location.hash='sim/incident/'+e.target.value};
     let index=records.length;
     $('#labInput').onkeydown=e=>{
       if(!['ArrowUp','ArrowDown'].includes(e.key))return;
@@ -244,7 +317,14 @@
       }
       if(d.fix)action({type:'fix',choice:d.fix});
       if(d.act==='help'){execute('help');index=records.length;return}
-      if(d.act==='reset'){reset(id);open(id)}
+      if(d.act==='another'||d.act==='similar'){
+        drawCase(route,d.act==='similar');open(route);return;
+      }
+      if(d.act==='reset'){
+        reset(id);
+        if(challenge) challenge={mode:route,start:Date.now(),actions:[]};
+        open(route);
+      }
       else if(d.act==='pause'){$('#pause').click();b.textContent=U_(paused?'resume':'pause')}
       else if(d.act)action({type:d.act});
     };
@@ -252,6 +332,7 @@
   }
 
   function close(){
+    clearInterval(clock);challenge=null;
     if(!home)return;
     home.parent.insertBefore($('#svw'),home.next);
     $('#sv').setAttribute('aria-label',home.label);

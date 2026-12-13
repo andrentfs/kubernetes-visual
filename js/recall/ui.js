@@ -360,23 +360,26 @@
   }
   const performanceTitle=()=>lang()==='pt'?'Meu desempenho':'My performance';
   function openReview(route='revisao') {
+    const map=['mapa','map'].includes(route);
     const dashboard=['desempenho','performance'].includes(route);
     const current=location.hash;
     if (typeof setView === 'function') setView('review');
     const c = document.getElementById('cert'); c.hidden = false; document.body.classList.add('vcert');
     document.title = `${dashboard?performanceTitle():t().rvTitle} · Kubernetes Visual`;
     S().reload();
-    let needsQuiz=route.includes(QZ)||S().ids().some(id=>id.startsWith(QZ));
+    let needsQuiz=map||route.includes(QZ)||S().ids().some(id=>id.startsWith(QZ));
     try {
       needsQuiz ||= [window.K8SEvidence.key,'k8s-ai-sessions','k8s-training'].some(k=>localStorage.getItem(k)?.includes(QZ));
     } catch { /* Review remains available without persistent storage. */ }
     const files = [...(needsQuiz?QZFILES:[]), 'js/sim/incidents.js','js/sim/catalog.js',
       'js/recall/study.js','js/recall/exchange.js','js/recall/training-ui.js','js/recall/study-ui.js'];
+    if (map) files.push('js/recall/map.js');
     if (dashboard) files.push('js/recall/performance.js');
     c.innerHTML = '';
     window.K8S_load(files, () => {
       if (VIEW !== 'review' || current!==location.hash) return;
-      if (dashboard) window.K8SPerformance(c,Q());
+      if (map) window.K8SMap(c,Q());
+      else if (dashboard) window.K8SPerformance(c,Q());
       else renderReview(c,route);
       badge(); applyUI();
     });
@@ -396,6 +399,7 @@
       if (!review) continue;
       const compact=parent===rail;
       for (const [path,title,icon] of [
+        ['mapa',lang()==='pt'?'Mapa de conhecimento':'Knowledge map','◇'],
         ['desempenho',performanceTitle(),'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17h15M5 13V9m5 4V3m5 10V6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'],
         ['estudar',lang()==='pt'?'Estudar com IA':'Study with AI','✦']
       ]) {
@@ -405,7 +409,7 @@
         a.href='#'+path;
         a.title=title;
         a.setAttribute('aria-label',title);
-        a.innerHTML=icon+(compact?'<small>'+(path==='estudar'?(lang()==='pt'?'IA':'AI'):(lang()==='pt'?'Dados':'Stats'))+'</small>':'<span>'+title+'</span>');
+        a.innerHTML=icon+(compact?'<small>'+(path==='mapa'?(lang()==='pt'?'Mapa':'Map'):path==='estudar'?(lang()==='pt'?'IA':'AI'):(lang()==='pt'?'Dados':'Stats'))+'</small>':'<span>'+title+'</span>');
         if (path==='estudar') review.after(a); else review.before(a);
       }
     }

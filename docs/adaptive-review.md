@@ -109,3 +109,15 @@ Abra **Caderno de erros** para consultar as tentativas por tema. As notas pessoa
 A memória é opcional. Ao marcar **Incluir memória do tutor**, confira e edite o resumo antes de gerar o prompt. O curso usa contagens por origem, data da última tentativa, conclusão da lição, retenção e sugestão de nível. Notas pessoais e texto de avaliações externas não são incluídos. Desmarcar a opção remove a prévia do prompt. Gere outro para obter uma cópia sem o resumo.
 
 **Automático** usa o último nível manual como referência, inicialmente Médio. Dois erros ou usos de ajuda nas últimas três tentativas locais reduzem a dificuldade em um nível. Aumentar exige retenção vigente, três acertos independentes recentes na competência e variedade de atividades na mesma lição e dimensão. O identificador da atividade distingue as variações. Reabrir a página não acumula ajustes. Para desfazer, selecione um nível manual.
+
+## Mapa de conhecimento
+
+Abra **Mapa de conhecimento** na lateral, em Revisão ou em Meu desempenho. A rota `#mapa` inclui as 34 lições. Expanda um módulo e selecione uma lição para consultar pré-requisitos sugeridos e lições que dependem dela. Também é possível usar Tab e Enter. Selecionar uma relação que o filtro esconde volta a mostrar todos os estados.
+
+Os totais de cada ramo usam o catálogo completo, mesmo quando há um filtro. Cada pergunta de lição ou simulado e cada dimensão de laboratório tem um identificador. A barra mostra a distribuição desses itens pelos cinco estados. Uma avaliação externa da lição inteira aparece separadamente. Abra uma competência para conferir até cinco tentativas recentes ou praticar. O mapa mede a cobertura dos exercícios disponíveis, sem atribuir uma nota à lição inteira.
+
+## Incidentes surpresa
+
+Em **Revisão**, escolha **Incidente surpresa** (`#sim/incident/surprise`) para jogar sem prazo ou **Desafio de 15 min** (`#sim/incident/timed`). O relógio conta o tempo corrido, inclusive quando a aba está em segundo plano. Se o prazo acabar, continue a investigação. Reiniciar mantém o caso e zera o relógio.
+
+O sorteio usa o catálogo de 16 casos e evita repetir o último sorteio na mesma aba. Ao final, verifique o resultado no simulador para revelar o número, a lição e a sequência da investigação. O relatório distingue evidências novas, consultas repetidas, dicas, hipóteses e intervenções. **Outro caso semelhante** escolhe um incidente diferente do mesmo grupo de sintomas. O relatório detalhado só existe enquanto o caso está aberto. O histórico local recebe os resultados por competência, sem comandos livres.

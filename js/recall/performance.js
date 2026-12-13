@@ -79,7 +79,7 @@
     const names=t(['Sem ajuda','Com ajuda','Erros'],['Unaided','With help','Mistakes']);
     const buttons=(key,entries)=>`<div class="pf-filter">${entries.map(([id,name])=>`<button type="button" data-${key}="${id}">${name}</button>`).join('')}</div>`;
     host.innerHTML=`<section class="pf"><div class="pf-head"><h1>${t('Meu desempenho','My performance')}</h1>
-      <a href="#revisao">${t('Revisão do dia','Daily review')} →</a></div>
+      <a href="#mapa">${t("Mapa de conhecimento","Knowledge map")}</a><a href="#revisao">${t('Revisão do dia','Daily review')} →</a></div>
       <div class="pf-head">${buttons('source',[['all',t('Todos','All')],['local','Local'],['ai',ai]])}
       ${buttons('days',[7,30,90].map(n=>[n,n+t(' dias',' days')]))}</div>
       <div id="pf-content"></div></section>`;

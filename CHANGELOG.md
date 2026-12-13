@@ -5,6 +5,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Adaptive review
+- Explore lesson dependencies and recent practice in the knowledge map. Try a random lab incident with an optional 15 minute timer and review the investigation after verifying recovery.
 - Build a 15, 30, 45 or 60 minute practice plan, resume unfinished blocks and keep private notes in the mistake notebook. Version 2 backups include the plan and notes. Version 1 imports remain supported.
 - Choose automatic difficulty or a manual level. Preview optional tutor memory before including it in a prompt. Personal notes and feedback text stay out of generated summaries.
 - The Review page recommends practice using local answers and incident outcomes. Students can inspect their recent progress by skill and revisit a lesson or case.

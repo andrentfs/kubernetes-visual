@@ -95,19 +95,19 @@ function openSim(id){
   window.K8S_load(files,()=>location.hash==='#sim/'+id&&window.SIMUI&&SIMUI.open(id));
 }
 function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)RECALLUI.close();
- const lab=/^sim\/incident\/(0[1-9]|1[0-6])$/.exec(hv);
+ const lab=/^sim\/incident\/(0[1-9]|1[0-6]|surprise|timed)$/.exec(hv);
  if(lab){
   if(window.SIMUI?.active)SIMUI.close();
   window.K8STERM.cancelOutput();
   cur=null;setView('incident');applyUI();
   window.K8S_load(['js/sim/incidents.js','js/sim/catalog.js','js/sim/incident-ui.js'],()=>{
-   const active=/^#sim\/incident\/(0[1-9]|1[0-6])$/.exec(location.hash);
+   const active=/^#sim\/incident\/(0[1-9]|1[0-6]|surprise|timed)$/.exec(location.hash);
    if(active)window.INCIDENTUI?.open(active[1]);
   });
   return;
  }
  window.INCIDENTUI?.close();
- if(/^(revisao|review|desempenho|performance|estudar|reteste)(\/|$)/.test(hv)){if(window.SIMUI&&SIMUI.active){SIMUI.close()}cur=null;RECALLUI.openReview(hv);return}if(hv==='quiz'||hv.startsWith('quiz/')){if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}openQuiz(hv.slice(5));return}if(hv.startsWith('sim/')){openSim(hv.slice(4));return}if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}if(hv==='cka'||hv==='ckad'||hv==='cks'){setView(hv);return}if(VIEW!=='learn')cur=null;setView('learn');$('#svw')._u=0;if(/^[a-z]+-\d+$/.test(hv))window._lastLesson=hv;const[li,si]=parse(),les=L[li],st=les.steps[si],fresh=!cur||cur[0]!==li;cur=[li,si];
+ if(/^(revisao|review|mapa|map|desempenho|performance|estudar|reteste)(\/|$)/.test(hv)){if(window.SIMUI&&SIMUI.active){SIMUI.close()}cur=null;RECALLUI.openReview(hv);return}if(hv==='quiz'||hv.startsWith('quiz/')){if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}openQuiz(hv.slice(5));return}if(hv.startsWith('sim/')){openSim(hv.slice(4));return}if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}if(hv==='cka'||hv==='ckad'||hv==='cks'){setView(hv);return}if(VIEW!=='learn')cur=null;setView('learn');$('#svw')._u=0;if(/^[a-z]+-\d+$/.test(hv))window._lastLesson=hv;const[li,si]=parse(),les=L[li],st=les.steps[si],fresh=!cur||cur[0]!==li;cur=[li,si];
  if(si===les.steps.length-1&&!DONE.has(les.id)){DONE.add(les.id);try{localStorage.setItem('k8s-done',JSON.stringify([...DONE]))}catch(e){}}buildSide();
  {const grp=L.filter(l=>l.x===les.x);$('#prog').textContent=`${U_(les.x?'extra':'lesson')} ${grp.indexOf(les)+1} ${U_('of')} ${grp.length}`;}
  const inMod=L.filter(l=>l.mod===les.mod),pos=inMod.indexOf(les)+1;
