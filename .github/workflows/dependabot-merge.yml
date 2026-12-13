@@ -1,0 +1,71 @@
+name: Dependabot · Auto-merge
+on:
+  workflow_run:
+    workflows: ["CI/CD · Kubernetes Visual"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
+      actions: write
+    steps:
+      # Never check out PR code in this privileged workflow.
+      - name: Verify signed dependency update and merge tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          pr=$(gh api -X GET "$repo/pulls" -f state=open -f base=main \
+            -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" \
+            --jq 'if length == 1 then .[0].number else empty end')
+          [[ -n "$pr" ]] || exit 0
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          gh api "$repo/pulls/$pr" | jq -e --arg sha "$SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .user.login == "dependabot[bot]" and .head.repo.full_name == $repo and
+            .head.sha == $sha and .commits == 1 and .draft == false and
+            .mergeable_state == "clean"' || exit 0
+          gh api "$repo/commits/$SHA" | python3 -c '
+          import json, os, re, sys
+          data = json.load(sys.stdin)
+          commit = data["commit"]
+          if data["author"]["login"] != "dependabot[bot]" or not commit["verification"]["verified"]:
+              sys.exit("Unsigned or non-Dependabot commit")
+          title = commit["message"].splitlines()[0]
+          match = re.fullmatch(r"build\(deps(?:-dev)?\): bump \S+ from v?(\d+)\.(\d+)(?:\.(\d+))?(-alpine)? to v?(\d+)\.(\d+)(?:\.(\d+))?(-alpine)?(?: in /\S*)?", title)
+          if match:
+              a, b, c, tag, x, y, z, new_tag = match.groups()
+              if a == x and tag == new_tag and (c is None) == (z is None) and (int(y), int(z or 0)) > (int(b), int(c or 0)):
+                  print("eligible=true", file=open(os.environ["GITHUB_OUTPUT"], "a"))
+          '
+        id: verify
+      - name: Merge and start Pages CI on main
+        if: steps.verify.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          PR: ${{ steps.verify.outputs.pr }}
+        run: |
+          set -euo pipefail
+          gh pr checks "$PR" --repo "$GITHUB_REPOSITORY" --json name,state |
+            jq -e '(["🛡️ Security Checks", "🧪 Automated Tests", "☸️ Kubernetes Validation",
+              "🔗 Link Validation", "📦 Package Website"] - map(.name) == []) and all(.[]; .state == "SUCCESS" or
+              (.name == "🚀 Deploy to GitHub Pages" and .state == "SKIPPED"))'
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --match-head-commit "$SHA" --squash
+          # A merge with GITHUB_TOKEN does not trigger push workflows.
+          gh workflow run ci-cd.yml --repo "$GITHUB_REPOSITORY" --ref main
