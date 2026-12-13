@@ -23,7 +23,7 @@ O plano prevê testes unitários, E2E, acessibilidade, regressão visual, valida
    | `make serve` | Site servido pelo container de dev em http://localhost:4173 | `dev` |
    | `make preview` | Imagem fechada, igual ao que vai publicado, em http://localhost:8081 | `preview` |
 
-2. **A imagem de desenvolvimento** (`docker/Dockerfile.dev`) parte da imagem oficial `mcr.microsoft.com/playwright:v1.63.0-noble`, que já tem Node.js, Chromium e as dependências de sistema. A versão é fixa e precisa ser igual à do `@playwright/test` no `package.json`. As dependências entram com `npm ci`, a partir do `package-lock.json`.
+2. **A imagem de desenvolvimento** (`docker/Dockerfile.dev`) parte da imagem oficial `mcr.microsoft.com/playwright:v1.65.2-noble`, que já tem Node.js, Chromium e as dependências de sistema. A versão é fixa e precisa ser igual à do `@playwright/test` no `package.json`. As dependências entram com `npm ci`, a partir do `package-lock.json`.
 3. **Produção continua estática e sem build.** O GitHub Pages segue servindo a raiz da `main`. As ferramentas de desenvolvimento (`package.json`, `tests/`, `docker/`, `Makefile`) não são carregadas pelo site.
 4. **O CI usa a mesma imagem** (`.github/workflows/ci-cd.yml` roda `docker compose ... run dev npm test`), então o resultado local é o mesmo do CI.
 5. **Os testes são herméticos:** requisições externas (ex.: Google Fonts) recebem resposta vazia, e o resultado não depende de rede.
