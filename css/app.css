@@ -863,3 +863,6 @@ html[data-k8s=dark] .study-share img{filter:invert(1)}
 #study #training button:not(:disabled):active{transform:scale(.98)}
 .rv .rqc select{background:var(--card);color:inherit;border:1px solid var(--line2);border-radius:7px;padding:7px;margin-bottom:8px;font:inherit;font-size:12px}
 @media(max-width:560px){.training-head{align-items:stretch;flex-direction:column}.training-block>div{width:100%}}
+.training-feedback{margin:14px 0;padding:12px 14px;background:var(--paper2);border-left:3px solid var(--line2);font-size:13px}
+.training-feedback .rqf{display:block}
+.training-feedback:focus{outline:none}

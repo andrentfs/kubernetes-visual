@@ -62,3 +62,27 @@ test('notas privadas, treino selecionado, memória editável e nível automátic
   await expect(book.locator('textarea')).toHaveValue('');
   expect(errors).toEqual([]);
 });
+
+test('treino de 45 minutos avança após erro e acerto, retoma e encerra sem repetir',async({page})=>{
+  const errors=await open(page,'revisao','pt');
+  await page.selectOption('#training-time','45');
+  await page.click('#training-start');
+  const ids=await page.evaluate(()=>JSON.parse(localStorage.getItem('k8s-training')).plan.blocks.map(b=>b.id));
+  expect(ids).toHaveLength(9);
+  await page.locator('[data-block="0"] a').click();
+  for (const [i,id] of ids.entries()) {
+    await expect(page.locator('.rqc')).toHaveAttribute('data-q',id);
+    if (i===1) {
+      await expect(page.locator('.training-feedback')).toContainText('Resposta anterior');
+      await page.reload();
+      await expect(page.locator('.rqc')).toHaveAttribute('data-q',id);
+    }
+    const answer=await page.evaluate(id=>RECALL.find(q=>q.id===id).ans??0,id);
+    await page.locator('.rqb[data-i="'+(i===0?(answer===0?1:0):answer)+'"]').click();
+  }
+  await expect(page.locator('.rqsum')).toContainText('Treino encerrado · 9/9');
+  await page.locator('.rqsum a').click();
+  await expect(page.locator('#training-list')).toContainText('9/9 concluídos');
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('k8s-evidence')).length)).toBe(9);
+  expect(errors).toEqual([]);
+});

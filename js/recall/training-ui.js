@@ -8,6 +8,25 @@
   const unique=xs=>[...new Set(xs)];
   const target=x=>x.kind==='question'?'reteste/'+x.id:x.link;
 
+  const blockRoute=(x,p)=>target(x)+(x.kind==='question'?'/treino/'+p.created:'');
+
+  function current(id,stamp,questions,finish=false){
+    const data=M.read(localStorage);
+    const topics=M.catalog(L,questions,root.INCIDENTS.cases,LANG);
+    const p=data.training.plan;
+    if (!p || String(p.created)!==stamp) return null;
+    const block=p.blocks.find(b=>b.id===id && b.state==='todo');
+    if (!block) return null;
+    if (finish) {
+      block.state='done';
+      M.saveTraining(localStorage,data.training,topics);
+    }
+    const next=p.blocks.find(b=>b.state==='todo');
+    return {number:p.blocks.indexOf(block)+1,total:p.blocks.length,
+      done:p.blocks.filter(b=>b.state==='done').length,
+      next:next && topics.get(next.id),route:next && blockRoute(topics.get(next.id),p)};
+  }
+
   function mount(host,topics,data,ranked,practice){
     const get=s=>host.querySelector(s);
     let state=data.training;
@@ -42,14 +61,14 @@
       get('#daily').innerHTML=`<div class="training-head"><label>${t('Tempo disponível','Time available')}
         <select id="training-time">${[15,30,45,60].map(n=>`<option value="${n}" ${n===(p?.minutes||30)?'selected':''}>${n} min</option>`).join('')}</select></label>
         <button class="pop go" id="training-start">${p?t('Novo treino','New plan'):t('Começar meu treino de hoje','Start today’s training')}</button>
-        ${next?`<a href="#${target(topics.get(next.id))}">${t('Continuar','Continue')} →</a>`:''}</div>
+        ${next?`<a href="#${blockRoute(topics.get(next.id),p)}">${t('Continuar','Continue')} →</a>`:''}</div>
         ${p?`<details id="training-list" open><summary>${date(p.created)} · ${complete}/${p.blocks.length} ${t('concluídos','completed')} · ${active.reduce((sum,b)=>sum+M.duration(topics.get(b.id)),0)} min ${t('restantes','left')}</summary>
-          <p>${t('Após estudar, marque o bloco como concluído. Só as respostas contam no desempenho.','Mark blocks complete after studying. Only answers count towards performance.')}</p>
+          <p>${t('Ao responder, você avança para a próxima questão. Marque lições e incidentes como concluídos ao terminar.','Answer to advance to the next question. Mark lessons and incidents complete when finished.')}</p>
           ${p.blocks.map((b,i)=>{
             const x=topics.get(b.id);
             return `<div class="training-block" data-block="${i}"><div>
               <small>${i+1} · ${M.duration(x)} min · ${label(b.reason)}</small>
-              <a href="#${target(x)}">${esc(x.title)} · ${label(x.dimension)}</a></div>
+              <a href="#${b.state==='todo'?blockRoute(x,p):target(x)}">${esc(x.title)} · ${label(x.dimension)}</a></div>
               <div class="study-links">${b.state==='todo'?`<button data-act="done">${t('Concluir','Complete')}</button>
                 <button data-act="swap">${t('Trocar','Swap')}</button><button data-act="skip">${t('Pular','Skip')}</button>`:
                 `${b.state==='skip'?t('Pulado','Skipped'):t('Concluído','Completed')} <button data-act="todo">${t('Desfazer','Undo')}</button>`}</div></div>`;
@@ -153,5 +172,5 @@
       return {...a,reason,summary};
     });
   }
-  root.K8STraining={mount,advice};
+  root.K8STraining={mount,advice,current};
 })(window);

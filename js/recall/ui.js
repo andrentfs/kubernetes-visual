@@ -294,12 +294,50 @@
       ${list.length ? `<p class="rvn">${t().due(list.length)}</p>` + list.map(q => `<div class="rqc" data-q="${q.id}"><div class="rqtop"><a class="rvl" href="#${q.les}-${q.step || (L.find(l => l.id === q.les) || { steps: [1] }).steps.length}">${E(t().rvStep(title(q.les), q.step || (L.find(l => l.id === q.les) || { steps: [1] }).steps.length))}</a>${seal(q)}</div><p class="rqq">${E(tx(q.q))}</p>${q.opts ? opts(q, shuffled(q.opts.length)) : `<div class="rqo"><button type="button" class="rqb" data-i="0"><kbd>✓</kbd><span>${lang() === 'pt' ? 'Lembrei' : 'I remembered'}</span><i></i></button><button type="button" class="rqb" data-i="1"><kbd>✗</kbd><span>${lang() === 'pt' ? 'Não lembrei' : 'I didn’t remember'}</span><i></i></button></div>`}${feedback}</div>`).join('') + '<p class="rqsum" aria-live="polite"></p>'
         : `<p class="rvempty">${nx ? t().rvEmpty + ' ' + t().rvNext(when(nx - Date.now())) : t().rvNone}</p>`}</section>`;
     const ensureBank=()=>new Promise(resolve=>window.K8S_load(QZFILES,()=>resolve(Q())));
-    const updatePlan=window.K8SStudyUI?.mount(root.querySelector('#study'),Q(),ensureBank,page==='estudar'?{mode,ids}:null);
+    const training=retry && ids[0]==="treino";
+    const updatePlan=retry?null:window.K8SStudyUI?.mount(root.querySelector('#study'),Q(),ensureBank,page==='estudar'?{mode,ids}:null);
     if (retry) {
       root.querySelector('h1').insertAdjacentHTML('afterend',lang()==='pt'?'<a href="#revisao">← Voltar ao treino</a> · ':'<a href="#revisao">← Back to training</a> · ');
       root.querySelector('#study').hidden=true;
       root.querySelector('.lede').hidden=true;
       root.querySelector('#review-questions').textContent=lang()==='pt'?'Testar novamente':'Retest';
+    }
+    const pt=lang()==='pt';
+    const stale=pt?'O treino mudou. Volte à revisão para continuar.':'Training changed. Return to review to continue.';
+    if (training) {
+      let step;
+      try { step=window.K8STraining.current(mode,ids[1],Q()); } catch { /* unavailable storage */ }
+      root.querySelector('#review-questions').textContent=pt?'Treino do dia':'Daily training';
+      root.querySelector('.rvn').textContent=step?
+        (pt?'Bloco ':'Block ')+step.number+'/'+step.total+' · '+step.done+(pt?' concluídos':' completed'):stale;
+      if (!step) { root.querySelector('.rqc').remove(); return; }
+    }
+    function advance(box){
+      const summary=root.querySelector('.rqsum');
+      let step;
+      try { step=window.K8STraining.current(mode,ids[1],Q(),true); }
+      catch {
+        summary.textContent=pt?'Não foi possível salvar o avanço do treino.':'Could not save training progress.';
+        return;
+      }
+      if (!step) { summary.textContent=stale; return; }
+      if (step.next?.kind==='question') {
+        const feedback=box.querySelector('.rqf');
+        history.replaceState(null,'','#'+step.route);
+        renderReview(root,step.route);
+        const previous=document.createElement('div');
+        previous.className='training-feedback';
+        previous.tabIndex=-1;
+        previous.append(pt?'Resposta anterior':'Previous answer',feedback);
+        root.querySelector('.rqc').before(previous);
+        previous.focus({preventScroll:true});
+        window.scrollTo(0,0);
+        return;
+      }
+      summary.innerHTML=step.next?
+        `<a class="pop go" href="#${E(step.route)}">${pt?'Continuar':'Continue'} · ${E(step.next.title)} →</a>`:
+        `<strong>${pt?'Treino encerrado':'Training finished'} · ${step.done}/${step.total}</strong> <a href="#revisao">${pt?'Ver treino':'View plan'} →</a>`;
+      history.replaceState(null,'','#reteste/'+mode);
     }
     let n = 0, okN = 0;
     root.querySelectorAll('.rqc').forEach(box => {
@@ -315,6 +353,7 @@
         box.querySelector('.rqf').innerHTML = `<b class="${ok ? 'ok' : 'bad'}">${ok ? '✓ ' + t().right : '✗ ' + t().wrong}</b> ${E(tx(q.why))} <small>${t().next}: ${when(answer(q.id, ok,confidence.value).due - Date.now())}</small>`;
         confidence.disabled=true;
         box.classList.add('answered'); n++; if (ok) okN++; badge(); updatePlan?.();
+        if (training) advance(box);
         if (!retry && n === list.length) { const s = root.querySelector('.rqsum'); s.innerHTML = `<span class="rvdone">✓ ${t().rvDone}</span> <b>${t().score(okN, n)}</b>`; }
       });
     });

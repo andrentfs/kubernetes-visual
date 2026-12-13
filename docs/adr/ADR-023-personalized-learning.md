@@ -14,7 +14,7 @@ Manter o curso estático, com dados no navegador e prática local disponível se
 
 ## Escopo da primeira entrega
 
-O [guia de uso](../adaptive-review.md#treino-diário-e-caderno-de-erros) descreve o fluxo implementado. A conclusão dos blocos é manual e independente da avaliação. A indicação de confiança está disponível nas perguntas da revisão e nos retestes. Para verificar variedade de cenários, a primeira versão usa atividades distintas da mesma lição e dimensão. A preferência manual serve de base para um único ajuste automático por tema.
+O [guia de uso](../adaptive-review.md#treino-diário-e-caderno-de-erros) descreve o fluxo implementado. Responder uma questão do treino conclui o bloco, independentemente do acerto. Lições e incidentes mantêm a conclusão manual. A indicação de confiança está disponível nas perguntas da revisão e nos retestes. Para verificar variedade de cenários, a primeira versão usa atividades distintas da mesma lição e dimensão. A preferência manual serve de base para um único ajuste automático por tema.
 
 ## Ordem de entrega e critérios de aceite
 

@@ -98,7 +98,7 @@ Consulte os critérios de cálculo na [ADR-022](adr/ADR-022-performance.md).
 
 ## Treino diário e caderno de erros
 
-Em **Revisão**, escolha 15, 30, 45 ou 60 minutos e clique em **Começar meu treino de hoje**. As questões e lições recebem 5 minutos e os incidentes 10. O plano dá prioridade às dificuldades e revisões. Se ainda não há histórico, oferece prática nova. **Continuar** abre o primeiro bloco pendente. Ao voltar, marque o bloco como concluído ou pule para o seguinte. É possível desfazer, trocar atividades e retomar o treino em outro dia. Marcar ou pular um bloco não produz acertos.
+Em **Revisão**, escolha 15, 30, 45 ou 60 minutos e clique em **Começar meu treino de hoje**. As questões e lições recebem 5 minutos e os incidentes 10. O plano dá prioridade às dificuldades e revisões. Se ainda não há histórico, oferece prática nova. **Continuar** abre o primeiro bloco pendente. Ao responder uma pergunta do treino, o bloco é concluído e a próxima questão aparece com a explicação da anterior. Lições e incidentes têm conclusão manual. É possível desfazer, trocar atividades e retomar o treino em outro dia. Marcar ou pular um bloco não produz acertos.
 
 Em perguntas da revisão e nos retestes, indique opcionalmente se respondeu com certeza, dúvida ou por chute. Um acerto por chute pode gerar uma variação no próximo plano. A indicação não muda a nota.
 
