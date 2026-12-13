@@ -144,3 +144,30 @@ test('retorno externo sugere prática até uma nova evidência, sem criar cartã
   await expect(page.locator('[data-reason="external"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('desempenho permite treinar uma dificuldade isolada',async({page})=>{
+  await open(page,'service-1','pt');
+  await page.evaluate(()=>RECALLUI._srs().answer('service-p1',false));
+  await go(page,'revisao');
+  await tab(page,'progress');
+  await page.locator('[data-practice="service-p1"]').click();
+  await page.locator('#study-generate').click();
+  await expect(page.locator('#study-prompt')).toHaveValue(/service-p1/);
+});
+
+test('nível persiste na revisão e acompanha a sessão',async({page})=>{
+  await open(page,'revisao','pt');
+  const level=page.locator('#study-level');
+  await expect(level).toHaveValue('medium');
+  await level.selectOption('hard');
+  await page.reload();
+  await expect(level).toHaveValue('hard');
+  await page.locator('#study-generate').click();
+  await expect(page.locator('#study-prompt')).toHaveValue(/Nível Hard/);
+  await level.selectOption('soft');
+  await expect(page.locator('#study-prompt')).toHaveCount(0);
+  await page.locator('#study-generate').click();
+  await expect(page.locator('#study-prompt')).toHaveValue(/Nível Soft/);
+  await tab(page,'progress');
+  await expect(page.locator('#study-panel')).toContainText('Hard');
+});

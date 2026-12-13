@@ -117,3 +117,23 @@ test('falha de escrita no meio da restauração desfaz alterações parciais',()
   assert.deepEqual(M.read(store),initial);
   assert.equal(store.db.size,1);
 });
+
+test('retenção exige espaçamento, consistência e nova prática após dificuldade',()=>{
+  const day=86400000, d=empty();
+  const add=(n,r='independente')=>d.events.push(row(r,n*day));
+  const current=n=>M.rank(topics,d,n*day)[0];
+  add(1); add(1.1); add(1.2);
+  assert.equal(current(2).memory.spaced,1);
+  assert.equal(current(2).reason,'retest');
+  add(2); add(3);
+  assert.equal(current(8).memory.strong,false);
+  add(8);
+  assert.equal(current(8).memory.strong,true);
+  assert.equal(current(38).reason,'retest');
+  add(39,'assistido'); add(40,'erro'); add(41); add(42); add(48);
+  assert.equal(current(48).memory.strong,false);
+  add(49);
+  assert.equal(current(49).memory.strong,true);
+  add(50,'assistido');
+  assert.equal(current(50).memory.spaced,0);
+});

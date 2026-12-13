@@ -28,6 +28,24 @@
     return topics;
   }
 
+  // Count spaced successes since the last setback. Rapid retries never advance the streak.
+  function retention(log,now) {
+    const day=86400000;
+    const sample=log.slice(-10);
+    const setbacks=sample.filter(e=>e.result!=='independente').length;
+    const required=setbacks>=2?4:3;
+    let first, last, spaced=0;
+    for (const e of log) {
+      if (e.result!=='independente') { spaced=0; continue; }
+      if (!spaced) first=e.at;
+      if (!spaced || e.at-last>=day) { spaced++; last=e.at; }
+    }
+    const stable=spaced>=required && last-first>=7*day;
+    const next=spaced ? (stable ? last+30*day :
+      Math.max(last+day,spaced>=required-1?first+7*day:0)) : null;
+    return {spaced,required,next,strong:stable && now<next};
+  }
+
   function rank(topics,{cards,events,external,done},now) {
     const groups=new Map(), reports=new Map();
     for (const e of events) {
@@ -55,15 +73,17 @@
       const misses=Math.max(card?card.seen-card.right:0,log.filter(e=>e.result==='erro').length);
       const due=!!card && card.due<=now;
       const externalFocus=report && report.at>Math.max(latest?.at||0,card?.last||0) && report.result!=='independente';
+      const memory=retention(log,now);
       let reason='maintenance', score=0;
       if (recent==='erro') {
         reason=misses>1?'repeated':'miss'; score=misses>1?90:75;
       } else if (recent==='assistido') { reason='assisted'; score=65; }
       else if (due) { reason='due'; score=55; }
       else if (externalFocus) { reason='external'; score=40; }
+      else if (!card && memory.next!==null && now>=memory.next) { reason='retest'; score=45; }
       else if (recent && misses) { reason='recovered'; score=15; }
       else if (!recent && !report) { reason='completed'; score=5; }
-      ranked.push({...topic,reason,score:score+Number(due),due,deadline:card?.due??Infinity,
+      ranked.push({...topic,memory,reason,score:score+Number(due),due,deadline:card?.due??Infinity,
         misses,latest:recent,report});
     }
     return ranked.sort((a,b)=>b.score-a.score || a.deadline-b.deadline || a.id.localeCompare(b.id));

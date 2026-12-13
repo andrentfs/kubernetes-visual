@@ -1,7 +1,8 @@
 // ADR-017/018/020. Only the reviewed JSON contract crosses the boundary.
 (function(root) {
   'use strict';
-  const modes=['revisao','troubleshooting','entrevista','certificacao','yaml','tutor'];
+  const levels=['soft','medium','hard'];
+  const modes=['revisao','troubleshooting','entrevista','certificacao','yaml','tutor','diagnostica','reforco','validar','inteligente','desafio'];
   const times=[5,10,15,20,30], results=['independente','assistido','erro'];
   const aiKey='k8s-ai-sessions', keys={done:'k8s-done',checks:'k8s-chk',cards:'k8s-srs',
     best:'k8s-quiz-best',events:root.K8SEvidence.key,external:aiKey};
@@ -24,7 +25,8 @@
     }));
   }
   function validateSession(s,topics) {
-    check(exact(s,['id','mode','minutes','ids','created','received','report']));
+    const fields=['id','mode','minutes','ids','created','received','report'];
+    check(exact(s,fields) || (exact(s,[...fields,'level']) && levels.includes(s.level)));
     check(typeof s.id==='string' && /^ia-[a-f0-9]{24}$/.test(s.id) && int(s.created));
     check(modes.includes(s.mode) && times.includes(s.minutes) && list(s.ids,5) && s.ids.length && unique(s.ids));
     check(s.ids.every(id=>topics.has(id)),'topic');
@@ -73,6 +75,19 @@
     const tasks=pt?
       ['Faça perguntas de recuperação ativa e retome os erros com exemplos diferentes.','Simule um incidente. Aguarde comandos kubectl, mostre saídas simuladas e peça diagnóstico, correção e verificação.','Conduza uma entrevista técnica com perguntas de aprofundamento.','Crie questões originais de certificação. Peça justificativas e explique os distratores.','Apresente um manifesto Kubernetes com um erro e peça correção e validação.','Ensine por perguntas curtas, analogias e exemplos progressivos.']:
       ['Use active recall and revisit mistakes with new examples.','Simulate an incident. Wait for kubectl commands, simulate output and ask for diagnosis, repair and verification.','Run a technical interview with follow-up questions.','Write original certification questions. Ask for reasoning and explain distractors.','Present a flawed Kubernetes manifest and ask for a correction and verification.','Teach with short questions, analogies and progressive examples.'];
+    tasks.push(...(pt?[
+      'Faça um diagnóstico inicial sem pressupor estudo prévio. Identifique lacunas antes de ensinar.',
+      'Explore os pontos fracos selecionados. Após cada erro, proponha uma variação para confirmar a correção.',
+      'Teste transferência para um cenário inédito sem pistas. Peça justificativa e um contraexemplo.',
+      'Intercale temas pendentes e erros recentes. Volte à primeira dificuldade ao final.',
+      'Comece no nível escolhido e aumente a complexidade a cada acerto independente. Reduza após erro.'
+    ]:[
+      'Assess prior knowledge before teaching. Assume no previous study.',
+      'Target selected weaknesses. After each mistake, test the correction with a variation.',
+      'Test transfer to a novel scenario without hints. Ask for reasoning and a counterexample.',
+      'Alternate due topics and recent mistakes. Revisit the first difficulty at the end.',
+      'Start at the selected level. Increase complexity after independent successes and lower it after errors.'
+    ]));
     const scope=selected.map(t=>({competencia:t.id,licao:t.les,dimensao:t.dimension,tema:t.title,
       contexto:t.detail?.slice(0,400),motivo:t.reasonText,erros_locais:t.misses}));
     const first=scope[0];
@@ -82,8 +97,15 @@
     return [
       pt?`Conduza uma sessão de Kubernetes em português de ${s.minutes} minutos.`:`Run a ${s.minutes}-minute Kubernetes session in English.`,
       tasks[modes.indexOf(s.mode)],
+      ({
+        soft:pt?'Nível Soft. Use linguagem simples e um conceito por vez.':'Soft level. Use plain language and one concept at a time.',
+        medium:pt?'Nível Médio. Use situações práticas e peça justificativas.':'Medium level. Use practical scenarios and ask for reasoning.',
+        hard:pt?'Nível Hard. Combine restrições, falhas e decisões com consequências. Exija validação.':'Hard level. Combine constraints, failures and trade-offs. Require verification.'
+      })[s.level||'medium'],
       pt?'Uma pergunta por vez. Espere minha tentativa antes de explicar. Use somente estes tópicos. Priorize dificuldades. Não solicite dados reais de clusters.':
         'One question at a time. Wait for my attempt before explaining. Focus on the listed topics and weaknesses. Never request real cluster data.',
+      pt?'Comece sem dicas. Após um acerto, respeite o nível escolhido e proponha um cenário novo e peça justificativa. Após erro ou ajuda, retome o tema mais tarde com outra questão. Um acerto isolado não comprova domínio.':
+        'Start without hints. After a success, stay within the chosen level and use a new scenario and ask for reasoning. After mistakes or hints, revisit the topic later with a different question. One success does not establish mastery.',
       JSON.stringify(scope,null,2),
       pt?'Ao final, após pelo menos uma tentativa, devolva apenas JSON válido sem Markdown. Preserve o esquema, versão e sessão do exemplo. Registre 1 a 20 exercícios reais usando as trincas exatas de competência, lição e dimensão acima. Use resultado independente, assistido ou erro. Evidências e recomendações em uma linha de até 240 caracteres, no máximo 5 recomendações. Não acrescente campos. Exemplo de formato':
         'At the end, after at least one attempt, return only valid JSON without Markdown. Keep the schema, version and session from this example. Record 1 to 20 actual exercises using the exact competency, lesson and dimension triples above. Use independente for unaided success, assistido for assisted success or erro for mistakes. Use single-line evidence and recommendations of up to 240 characters each, at most 5 recommendations. No extra fields. Example format',
@@ -130,5 +152,5 @@
       throw new Error('storage');
     }
   }
-  Object.assign(root.K8SStudy,{modes,times,read,save,accept,preview,prompt,backup,validateBackup,restore});
+  Object.assign(root.K8SStudy,{levels,modes,times,read,save,accept,preview,prompt,backup,validateBackup,restore});
 })(window);

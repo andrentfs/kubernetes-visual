@@ -285,14 +285,21 @@
     if (ban) { const show = n > 0 && !sessionStorage.getItem('k8s-rv-later'); ban.hidden = !show; if (show) ban.querySelector('b').textContent = t().due(n); }
   }
   function localStorageHas() { try { return !!localStorage.getItem(window.K8SSRS.KEY); } catch (e) { return false; } }
-  function renderReview(root) {
-    const list = dueList(), title = id => (L.find(l => l.id === id) || {}).title || id;
+  function renderReview(root,route) {
+    const [page,mode,...ids]=route.split("/");
+    const retry=page==="reteste" && byId(mode);
+    const list = retry?[retry]:dueList(), title = id => (L.find(l => l.id === id) || {}).title || id;
     const nx = S().next(known());
-    root.innerHTML = `<section class="card rv"><h1>${t().rvTitle}</h1><div id="study"></div><h2 id="review-questions">${lang()==='pt'?'Revisão espaçada':'Spaced review'}</h2><p class="lede">${t().rvLede}</p>
+    root.innerHTML = `<section class="card rv"><h1>${t().rvTitle}</h1><a href="#desempenho">${performanceTitle()}</a><div id="study"></div><h2 id="review-questions">${lang()==='pt'?'Revisão espaçada':'Spaced review'}</h2><p class="lede">${t().rvLede}</p>
       ${list.length ? `<p class="rvn">${t().due(list.length)}</p>` + list.map(q => `<div class="rqc" data-q="${q.id}"><div class="rqtop"><a class="rvl" href="#${q.les}-${q.step || (L.find(l => l.id === q.les) || { steps: [1] }).steps.length}">${E(t().rvStep(title(q.les), q.step || (L.find(l => l.id === q.les) || { steps: [1] }).steps.length))}</a>${seal(q)}</div><p class="rqq">${E(tx(q.q))}</p>${q.opts ? opts(q, shuffled(q.opts.length)) : `<div class="rqo"><button type="button" class="rqb" data-i="0"><kbd>✓</kbd><span>${lang() === 'pt' ? 'Lembrei' : 'I remembered'}</span><i></i></button><button type="button" class="rqb" data-i="1"><kbd>✗</kbd><span>${lang() === 'pt' ? 'Não lembrei' : 'I didn’t remember'}</span><i></i></button></div>`}${feedback}</div>`).join('') + '<p class="rqsum" aria-live="polite"></p>'
         : `<p class="rvempty">${nx ? t().rvEmpty + ' ' + t().rvNext(when(nx - Date.now())) : t().rvNone}</p>`}</section>`;
     const ensureBank=()=>new Promise(resolve=>window.K8S_load(QZFILES,()=>resolve(Q())));
-    const updatePlan=window.K8SStudyUI?.mount(root.querySelector('#study'),Q(),ensureBank);
+    const updatePlan=window.K8SStudyUI?.mount(root.querySelector('#study'),Q(),ensureBank,page==='estudar'?{mode,ids}:null);
+    if (retry) {
+      root.querySelector('#study').hidden=true;
+      root.querySelector('.lede').hidden=true;
+      root.querySelector('#review-questions').textContent=lang()==='pt'?'Testar novamente':'Retest';
+    }
     let n = 0, okN = 0;
     root.querySelectorAll('.rqc').forEach(box => {
       const q = byId(box.dataset.q);
@@ -301,24 +308,31 @@
         box.querySelectorAll('.rqb').forEach(x => { const k = +x.dataset.i; x.disabled = true; if (q.opts && k === q.ans) x.classList.add('ok'); if (k === i && !ok) x.classList.add('bad'); if (k === i) x.classList.add('pick'); });
         box.querySelector('.rqf').innerHTML = `<b class="${ok ? 'ok' : 'bad'}">${ok ? '✓ ' + t().right : '✗ ' + t().wrong}</b> ${E(tx(q.why))} <small>${t().next}: ${when(answer(q.id, ok).due - Date.now())}</small>`;
         box.classList.add('answered'); n++; if (ok) okN++; badge(); updatePlan?.();
-        if (n === list.length) { const s = root.querySelector('.rqsum'); s.innerHTML = `<span class="rvdone">✓ ${t().rvDone}</span> <b>${t().score(okN, n)}</b>`; }
+        if (!retry && n === list.length) { const s = root.querySelector('.rqsum'); s.innerHTML = `<span class="rvdone">✓ ${t().rvDone}</span> <b>${t().score(okN, n)}</b>`; }
       });
     });
   }
-  function openReview() {
+  const performanceTitle=()=>lang()==='pt'?'Meu desempenho':'My performance';
+  function openReview(route='revisao') {
+    const dashboard=['desempenho','performance'].includes(route);
+    const current=location.hash;
     if (typeof setView === 'function') setView('review');
     const c = document.getElementById('cert'); c.hidden = false; document.body.classList.add('vcert');
-    document.title = `${t().rvTitle} · Kubernetes Visual`;
+    document.title = `${dashboard?performanceTitle():t().rvTitle} · Kubernetes Visual`;
     S().reload();
-    let needsQuiz=S().ids().some(id=>id.startsWith(QZ));
+    let needsQuiz=route.includes(QZ)||S().ids().some(id=>id.startsWith(QZ));
     try {
       needsQuiz ||= [window.K8SEvidence.key,'k8s-ai-sessions'].some(k=>localStorage.getItem(k)?.includes(QZ));
     } catch { /* Review remains available without persistent storage. */ }
     const files = [...(needsQuiz?QZFILES:[]), 'js/sim/incidents.js','js/sim/catalog.js',
       'js/recall/study.js','js/recall/exchange.js','js/recall/study-ui.js'];
+    if (dashboard) files.push('js/recall/performance.js');
     c.innerHTML = '';
     window.K8S_load(files, () => {
-      if (VIEW === 'review') { renderReview(c); badge(); applyUI(); }
+      if (VIEW !== 'review' || current!==location.hash) return;
+      if (dashboard) window.K8SPerformance(c,Q());
+      else renderReview(c,route);
+      badge(); applyUI();
     });
     badge(); window.scrollTo(0, 0);
   }
@@ -331,6 +345,24 @@
     const side = document.getElementById('side'), rail = document.getElementById('rail'), main = document.querySelector('.main');
     if (side && !side.querySelector('[data-rv]')) { const a = document.createElement('a'); a.className = 'rvlink'; a.href = '#revisao'; a.dataset.rv = '1'; a.innerHTML = `${ICON.check}<span>${t().review}</span><i>0</i>`; const pc = side.querySelector('.progc'); pc ? side.insertBefore(a, pc) : side.append(a); }
     if (rail && !rail.querySelector('[data-rv]')) { const a = document.createElement('a'); a.className = 'rb rvrb'; a.href = '#revisao'; a.dataset.rv = '1'; a.innerHTML = `${ICON.check}<small>${t().review}</small><i>0</i>`; const ring = rail.querySelector('.ring'), hr = ring && ring.previousElementSibling; rail.insertBefore(a, hr && hr.tagName === 'HR' ? hr : ring); }
+    for (const parent of [side,rail]) {
+      const review=parent?.querySelector('[data-rv]');
+      if (!review) continue;
+      const compact=parent===rail;
+      for (const [path,title,icon] of [
+        ['desempenho',performanceTitle(),'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17h15M5 13V9m5 4V3m5 10V6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'],
+        ['estudar',lang()==='pt'?'Estudar com IA':'Study with AI','✦']
+      ]) {
+        const a=parent.querySelector('[data-nav="'+path+'"]')||document.createElement('a');
+        a.className=review.className.replace(' has','');
+        a.dataset.nav=path;
+        a.href='#'+path;
+        a.title=title;
+        a.setAttribute('aria-label',title);
+        a.innerHTML=icon+(compact?'<small>'+(path==='estudar'?(lang()==='pt'?'IA':'AI'):(lang()==='pt'?'Dados':'Stats'))+'</small>':'<span>'+title+'</span>');
+        if (path==='estudar') review.after(a); else review.before(a);
+      }
+    }
     if (main && !document.getElementById('rvban')) { const b = document.createElement('div'); b.id = 'rvban'; b.className = 'rvban'; b.hidden = true;
       b.innerHTML = `${ICON.check}<b></b><a class="pop go" href="#revisao"><span>${t().reviewNow}</span><b>→</b></a><button type="button" class="rvlater">${t().later}</button>`;
       b.querySelector('.rvlater').onclick = () => { try { sessionStorage.setItem('k8s-rv-later', '1'); } catch (e) {} b.hidden = true; };

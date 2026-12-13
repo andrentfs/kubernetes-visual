@@ -4,11 +4,14 @@
   const M=root.K8SStudy;
   const t=(pt,en)=>LANG==='pt'?pt:en;
   const names={
+    soft:['Soft','Soft'],medium:['Médio','Medium'],hard:['Hard','Hard'],
     conceito:['Conceito','Concept'],pratica:['Prática','Practice'],diagnostico:['Diagnóstico','Diagnosis'],correcao:['Correção','Repair'],
     repeated:['Erro recorrente','Repeated mistake'],miss:['Última resposta incorreta','Last answer incorrect'],
     due:['Revisão pendente','Review due'],assisted:['Com ajuda','With help'],external:['Sugerido pela IA','AI suggestion'],
-    maintenance:['Manutenção','Maintenance'],completed:['Lição concluída','Completed lesson'],recovered:['Acerto após erro','Correct after mistake'],
+    retest:['Testar retenção','Check retention'],maintenance:['Manutenção','Maintenance'],completed:['Lição concluída','Completed lesson'],recovered:['Acerto após erro','Correct after mistake'],
     independente:['Acerto independente','Unaided success'],assistido:['Com ajuda','With help'],erro:['Erro','Mistake'],
+    diagnostica:['Avaliação diagnóstica','Diagnostic assessment'],reforco:['Reforçar pontos fracos','Target weaknesses'],
+    validar:['Validar conhecimento','Validate knowledge'],inteligente:['Revisão inteligente','Smart review'],desafio:['Desafio progressivo','Progressive challenge'],
     revisao:['Revisão guiada','Guided review'],troubleshooting:['Troubleshooting','Troubleshooting'],entrevista:['Entrevista técnica','Technical interview'],
     certificacao:['Treino de certificação','Exam practice'],yaml:['Correção de YAML','YAML repair'],tutor:['Tutor particular','Personal tutor'],
     session:['Estudar com IA','Study with AI'],import:['Importar avaliação','Import feedback'],
@@ -44,7 +47,7 @@
     c.weights.flatMap(([d])=>c.comp[d].map(([name])=>id+':'+d+':'+name))));
   const id=()=> 'ia-'+Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
 
-  function mount(host,questions,ensureBank) {
+  function mount(host,questions,ensureBank,preset) {
     let topics=M.catalog(L,questions,root.INCIDENTS.cases,LANG);
     const el=sel=>host.querySelector(sel);
     let data,ranked,selected,tab='session';
@@ -57,6 +60,10 @@
       try { load(); } catch(e) { host.textContent=message(e); return; }
       const plan=M.plan(ranked);
       selected=new Set(plan.map(x=>x.id));
+      if (preset?.ids.length) {
+        const ids=preset.ids.filter(id=>topics.has(id)).slice(0,5);
+        if (ids.length) selected=new Set(ids);
+      }
       const done=data.done.filter(id=>L.some(l=>!l.x && l.id===id)).length, due=ranked.filter(x=>x.due).length;
       const count=(n,word)=>`<span><strong>${n}</strong> ${word}</span>`;
       host.innerHTML=`<div class="study-stats">${count(done,t('lições concluídas','completed lessons'))}
@@ -159,16 +166,26 @@
         <p>${t('Ao gerar, o prompt será copiado. Confira o texto e escolha onde estudar.','Generating a prompt copies it. Review the text and choose where to study.')}</p>
         <div class="study-fields"><label>${t('Modalidade','Mode')}<select id="study-mode">${options(M.modes,label)}</select></label>
         <label>${t('Duração','Duration')}<select id="study-time">${options(M.times,v=>v+' min')}</select></label></div>
+        <label>${t('Nível de estudo','Study level')}<select id="study-level">${options(M.levels,label)}</select></label>
         <p id="study-scope" aria-live="polite"></p>
         ${button('generate',t('Gerar prompt','Generate prompt'),true)}
         <div id="study-output"></div>
         <p class="study-tip">${t('Ao terminar, cole o JSON da IA em “Importar avaliação”. Apenas você decide o que enviar.','When finished, paste the AI’s JSON into “Import feedback”. You decide what to share.')}</p>`;
+      if (M.modes.includes(preset?.mode)) el('#study-mode').value=preset.mode;
+      preset=null;
       el('#study-time').value='15';
+      const level=el('#study-level');
+      const saved=localStorage.getItem('k8s-study-level');
+      level.value=M.levels.includes(saved)?saved:'medium';
+      level.addEventListener('change',()=>{
+        try { localStorage.setItem('k8s-study-level',level.value); }
+        catch { status(message(new Error('storage'))); }
+      });
       showScope();
       for (const select of panel.querySelectorAll('select')) select.onchange=()=>{el('#study-output').innerHTML='';};
       bind('generate',()=>{
         const scope=sessionTopics();
-        const s={id:id(),mode:el('#study-mode').value,minutes:+el('#study-time').value,ids:scope.map(x=>x.id),
+        const s={id:id(),level:level.value,mode:el('#study-mode').value,minutes:+el('#study-time').value,ids:scope.map(x=>x.id),
           created:Date.now(),received:null,report:null};
         const content=M.prompt(s,scope.map(x=>({...x,reasonText:selected.size?reason(x):t('Aula sugerida','Suggested lesson'),detail:actionText(x)})),LANG);
         const fresh=M.read(localStorage);
@@ -275,10 +292,37 @@
           <small>${label('assistido')} × ${helped} · ${label('erro')} × ${sample.length-right-helped}</small></div>`;
       }).join('');
     }
+    function performanceSummary() {
+      const groups=[
+        [t('Revisar agora','Review now'),x=>x.score>=40],
+        [t('Pontos fortes','Strengths'),x=>x.memory.strong],
+        [t('Em consolidação','Building consistency'),x=>x.latest],
+        [t('Só avaliação externa','External feedback only'),x=>x.report]
+      ];
+      const buckets=groups.map(()=>[]);
+      for (const x of ranked) {
+        const index=groups.findIndex(([,matches])=>matches(x));
+        if (index>=0) buckets[index].push(x);
+      }
+      if (!buckets.some(list=>list.length)) return '';
+      return `<h2>${t('Meu desempenho','My performance')}</h2>
+        <p>${t('Um ponto forte exige 3 acertos locais seguidos sem ajuda, separados por pelo menos 24 h, ao longo de 7 dias ou mais. Após 2 erros ou ajudas nas últimas 10 tentativas, são 4 acertos.','A strength takes 3 consecutive unaided local successes at least 24 hours apart over at least 7 days. After 2 mistakes or hints in the last 10 attempts, it takes 4.')}</p>
+        ${buckets.map((list,i)=>list.length?`<details ${i===0?'open':''}><summary>${groups[i][0]} · ${list.length}</summary>
+          <div class="study-log">${list.map(x=>{
+            const m=x.memory;
+            const next=data.cards[x.id]?.due??m.next;
+            return `<div><a href="#${x.link}">${esc(topicName(x))}</a><br>
+              ${i===0?esc(reason(x))+'<br>':''}
+              ${x.latest?`<small>${t('Acertos espaçados','Spaced successes')} · ${m.spaced}/${m.required}
+              ${next && i!==0?' · '+t('Rever em ','Review on ')+date(next):''}</small>`:''}
+              ${x.report?`<small> · ${t('IA','AI')} · ${label(x.report.result)}</small>`:''}
+              <button type="button" data-practice="${esc(x.id)}">${t('Praticar com IA','Practice with AI')}</button></div>`;
+          }).join('')}</div></details>`:'').join('')}`;
+    }
     function progress(panel) {
       const logs=[...data.events].reverse();
       const reports=[...data.external].reverse();
-      panel.innerHTML=`<h2>${t('Resultados locais','Local results')}</h2>
+      panel.innerHTML=`${performanceSummary()}<h2>${t('Resultados locais','Local results')}</h2>
         ${logs.length?`<p>${t('Acertos sem ajuda nas últimas 20 tentativas de cada dimensão.','Unaided successes in the most recent 20 attempts per dimension.')}</p>${breakdown(logs)}`:''}
         <p>${t('Últimas 20 respostas e ações. Os registros começam nesta versão.','Latest 20 answers and actions. History starts with this version.')}</p>
         ${logs.length?`<div class="study-log">${logs.slice(0,20).map(e=>{
@@ -287,9 +331,15 @@
         }).join('')}</div>`:t('Sem registros recentes.','No recent entries.')}
         <h3>${t('Sessões externas','External sessions')} · ${reports.length}/50</h3>
         <p>${t('Avaliações da IA não verificadas. Não alteram notas nem prazos.','Unverified AI reports. Scores and due dates stay unchanged.')}</p>
-        ${reports.map(s=>`<details><summary>${date(s.created)} · ${label(s.mode)} · ${s.report?t('Recebida','Imported'):t('Pendente','Pending')}</summary>
+        ${reports.map(s=>`<details><summary>${date(s.created)} · ${label(s.mode)}${s.level?' · '+label(s.level):''} · ${s.report?t('Recebida','Imported'):t('Pendente','Pending')}</summary>
           <small>${s.id}</small><p>${s.ids.map(key=>esc(topics.get(key).title)).join(' · ')}</p>
           ${s.report?reportView(s.report):''}<button type="button" data-delete="${s.id}">${t('Excluir sessão','Delete session')}</button></details>`).join('')}`;
+      panel.querySelectorAll('[data-practice]').forEach(b=>b.onclick=()=>{
+        selected=new Set([b.dataset.practice]);
+        tab='session';
+        showList();showTab();
+        el('#study-generate').focus();
+      });
       panel.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{
         if (!confirm(t('Excluir esta sessão e sua avaliação local?','Delete this session and its local report?'))) return;
         try {
@@ -374,5 +424,5 @@
       } else draw();
     };
   }
-  root.K8SStudyUI={mount};
+  root.K8SStudyUI={mount,checklist,label};
 })(window);

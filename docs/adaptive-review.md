@@ -78,3 +78,19 @@ O esquema `kubernetes-visual/progresso` versão 1 contém lições concluídas, 
 - [ADR-020 · Backup](adr/ADR-020-progress-backup.md)
 
 Os [testes unitários](../tests/unit/study.test.mjs) cobrem pontuação, vínculo dos exercícios e falhas de restauração. Os [testes de navegador](../tests/e2e/study.spec.mjs) usam respostas de exemplo e verificam que não há envio aos provedores.
+
+## Nível e retenção
+
+Em **Estudar com IA**, escolha **Soft** para um conceito por vez, **Médio** para cenários práticos com justificativa ou **Hard** para combinar restrições e validar decisões. O padrão é Médio. O navegador lembra a escolha e cada nova sessão registra o nível solicitado. Sessões anteriores continuam válidas. O nível orienta o prompt e não dá pontos extras.
+
+Em **Evolução → Meu desempenho**, os temas são agrupados por competência. Um ponto forte requer três acertos locais sem ajuda, com intervalo mínimo de 24 horas entre os acertos contabilizados e sete dias entre o primeiro e o último. Havendo dois ou mais erros ou usos de ajuda nas últimas dez tentativas, o mínimo sobe para quatro. Erro ou ajuda reinicia a sequência. Um acerto rápido não avança a contagem. O destaque expira após 30 dias sem novo acerto espaçado. São critérios de acompanhamento, não uma certificação de domínio.
+
+Os prazos dos cartões continuam valendo. Para competências com histórico local sem cartão, o plano sugere testar a retenção (peso 45) após um dia, aguardando o sétimo dia quando faltar apenas a confirmação final. Após consolidar, sugere nova prática em 30 dias. As prioridades de revisão aparecem antes dos pontos fortes. Relatos da IA podem motivar treino, mas não comprovam retenção local.
+
+## Meu desempenho
+
+Abra **Meu desempenho** pelo menu lateral ou acesse `#desempenho`. O painel abre nos últimos 30 dias. Alterne entre 7, 30 e 90 dias e escolha Todos, Local ou IA. Confira o volume diário, a proporção de respostas com e sem ajuda, os dias de prática, o radar e os módulos. Um traço indica que não há amostra. Os detalhes de cada assunto identificam a origem de cada tentativa.
+
+**Praticar meus pontos fracos** prepara uma sessão de reforço com até cinco competências. O painel também oferece avaliação diagnóstica, validação, revisão inteligente e desafio progressivo. Confira o prompt antes de compartilhar. **Testar novamente** abre uma pergunta local, um incidente ou, se a lição não tiver pergunta, a preparação de uma validação por IA. Responder a uma pergunta atualiza o prazo do cartão.
+
+Consulte os critérios de cálculo na [ADR-022](adr/ADR-022-performance.md).
