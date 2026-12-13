@@ -99,5 +99,70 @@
     }
     return selected;
   }
-  root.K8SStudy={catalog,rank,plan};
+  const duration=x=>x.kind==='lab'?10:5;
+  function history(data,id) {
+    const local=data.events.filter(e=>e.id===id);
+    const external=data.external.flatMap(s=>(s.report?.exercicios||[])
+      .filter(e=>e.competencia===id).map(e=>({at:s.received,result:e.resultado,ai:true})));
+    return [...local,...external].sort((a,b)=>a.at-b.at);
+  }
+
+  function trainingPlan(topics,data,minutes,now) {
+    const ranked=rank(topics,data,now);
+    const blocks=[],used=new Set();
+    let left=minutes;
+    function add(x,reason) {
+      if (!x || used.has(x.id) || duration(x)>left) return;
+      used.add(x.id);
+      blocks.push({id:x.id,state:'todo',reason});
+      left-=duration(x);
+    }
+    const seen=new Set(ranked.map(x=>x.id));
+    const fresh=[...topics.values()].filter(x=>x.kind==='question' && !seen.has(x.id));
+    const variations=[];
+    for (const x of ranked) {
+      if (x.score>=40) add(x,x.reason);
+      const log=data.events.filter(e=>e.id===x.id);
+      const recent=log.at(-1);
+      if (recent?.result==='independente' && (recent.confidence==='guess'||log.at(-2)?.result==='assistido')) {
+        variations.push([x,recent.confidence==='guess'?'uncertain':'variation']);
+      }
+    }
+    for (const [x,reason] of variations) {
+      add(fresh.find(q=>q.les===x.les && !used.has(q.id))||topics.get('lesson:'+x.les),reason);
+    }
+    const familiar=new Set([...data.done,...ranked.map(x=>x.les)]);
+    const order=[...fresh.filter(x=>familiar.has(x.les)),...fresh];
+    const lessons=new Set(blocks.map(b=>topics.get(b.id).les));
+    for (const x of order) {
+      if (lessons.has(x.les)) continue;
+      add(x,'newTopic'); lessons.add(x.les);
+      if (!left) break;
+    }
+    for (const x of order) { if (!left) break; add(x,'newTopic'); }
+    if (!blocks.length) add(topics.get('lesson:'+(data.done.at(-1)||'intro')),'free');
+    return {created:now,minutes,blocks};
+  }
+
+  // Always derive one adjustment from the manual baseline, never from a previous suggestion.
+  function advise(topic,topics,data,baseline,now) {
+    const levels=['soft','medium','hard'];
+    const entries=history(data,topic.id);
+    const local=entries.filter(e=>!e.ai);
+    const recent=local.slice(-3);
+    const misses=recent.filter(e=>e.result!=='independente').length;
+    const memory=retention(local,now);
+    const related=data.events.filter(e=>{
+      const other=topics.get(e.id);
+      return other?.les===topic.les && other.dimension===topic.dimension;
+    }).slice(-3);
+    const varied=related.length===3 && related.every(e=>e.result==='independente') &&
+      new Set(related.map(e=>e.id)).size>=2;
+    const delta=misses>=2?-1:memory.strong && varied?1:0;
+    const index=Math.max(0,levels.indexOf(baseline));
+    const level=levels[Math.max(0,Math.min(2,index+delta))];
+    return {level,delta,misses,entries,memory};
+  }
+
+  root.K8SStudy={catalog,rank,plan,history,trainingPlan,duration,advise};
 })(window);

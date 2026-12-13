@@ -65,7 +65,7 @@ Todos os campos são obrigatórios. São aceitos de 1 a 20 exercícios, resultad
 
 Em **Backup**, baixe o JSON e guarde-o em local privado. Para mudar de navegador ou do ambiente local para o GitHub Pages, abra a mesma tela no destino, selecione o arquivo, confira os totais e confirme a substituição. Antes de substituir, salve também uma cópia do destino. Feche outras abas do curso durante a operação.
 
-O esquema `kubernetes-visual/progresso` versão 1 contém lições concluídas, checklist, melhores notas, caixas e prazos de revisão, histórico local e sessões externas. Preferências, rascunhos e simulados em andamento continuam no navegador original. A leitura valida os vínculos com o curso e rejeita dados alterados entre a prévia e a confirmação. Em caso de falha de gravação o app tenta restaurar os valores anteriores.
+O esquema `kubernetes-visual/progresso` versão 2 inclui o plano, as notas pessoais e a confiança opcional, além de lições concluídas, checklist, melhores notas, caixas e prazos de revisão, histórico local e sessões externas. Arquivos da versão 1 continuam aceitos. Restaurar substitui todo o progresso, inclusive notas e plano ausentes no arquivo antigo. Preferências, rascunhos e simulados em andamento continuam no navegador original. A leitura valida os vínculos com o curso e rejeita dados alterados entre a prévia e a confirmação. Em caso de falha de gravação o app tenta restaurar os valores anteriores.
 
 ## Decisões e validação
 
@@ -94,3 +94,18 @@ Abra **Meu desempenho** pelo menu lateral ou acesse `#desempenho`. O painel abre
 **Praticar meus pontos fracos** prepara uma sessão de reforço com até cinco competências. O painel também oferece avaliação diagnóstica, validação, revisão inteligente e desafio progressivo. Confira o prompt antes de compartilhar. **Testar novamente** abre uma pergunta local, um incidente ou, se a lição não tiver pergunta, a preparação de uma validação por IA. Responder a uma pergunta atualiza o prazo do cartão.
 
 Consulte os critérios de cálculo na [ADR-022](adr/ADR-022-performance.md).
+
+
+## Treino diário e caderno de erros
+
+Em **Revisão**, escolha 15, 30, 45 ou 60 minutos e clique em **Começar meu treino de hoje**. As questões e lições recebem 5 minutos e os incidentes 10. O plano dá prioridade às dificuldades e revisões. Se ainda não há histórico, oferece prática nova. **Continuar** abre o primeiro bloco pendente. Ao voltar, marque o bloco como concluído ou pule para o seguinte. É possível desfazer, trocar atividades e retomar o treino em outro dia. Marcar ou pular um bloco não produz acertos.
+
+Em perguntas da revisão e nos retestes, indique opcionalmente se respondeu com certeza, dúvida ou por chute. Um acerto por chute pode gerar uma variação no próximo plano. A indicação não muda a nota.
+
+Abra **Caderno de erros** para consultar as tentativas por tema. As notas pessoais aceitam até 600 caracteres. Salve a nota antes de navegar. Selecione até cinco temas para montar um treino local ou preparar uma sessão externa.
+
+## Tutor com memória
+
+A memória é opcional. Ao marcar **Incluir memória do tutor**, confira e edite o resumo antes de gerar o prompt. O curso usa contagens por origem, data da última tentativa, conclusão da lição, retenção e sugestão de nível. Notas pessoais e texto de avaliações externas não são incluídos. Desmarcar a opção remove a prévia do prompt. Gere outro para obter uma cópia sem o resumo.
+
+**Automático** usa o último nível manual como referência, inicialmente Médio. Dois erros ou usos de ajuda nas últimas três tentativas locais reduzem a dificuldade em um nível. Aumentar exige retenção vigente, três acertos independentes recentes na competência e variedade de atividades na mesma lição e dimensão. O identificador da atividade distingue as variações. Reabrir a página não acumula ajustes. Para desfazer, selecione um nível manual.

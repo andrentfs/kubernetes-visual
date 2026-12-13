@@ -845,3 +845,21 @@ html[data-k8s=dark] .study-share img{filter:invert(1)}
 .pf-priorities ul{padding-left:18px}
 .pf-priorities h3{margin:0}
 @media(prefers-reduced-motion:reduce){.pf-filter button{transition:none}.pf-filter button:active{transform:none}}
+
+/* ADR-023 · Daily practice */
+#training{margin:10px 0 16px}
+.training-head,.training-block{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.training-block{justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.training-block>div{min-width:0;max-width:100%}
+.training-block small,#level-advice,.book-entry small{display:block;color:var(--muted);font-size:12px}
+#study .training-head label{display:flex;align-items:center;gap:10px;margin:0}
+#study .training-head select{width:auto;margin:0}
+#study .training-block .study-links{margin:0}
+#study .study-check input,#study .book-entry input{display:inline-block;vertical-align:middle;width:17px;height:17px;accent-color:var(--green3);margin:0 5px 0 0}
+#study .book-entry{border-top:1px solid var(--line);padding:6px 0}
+#study .book-entry details{border:0}
+#study .book-entry label,#study .study-check{cursor:pointer;font-size:13px}
+#study #training button:disabled{opacity:.55;cursor:default}
+#study #training button:not(:disabled):active{transform:scale(.98)}
+.rv .rqc select{background:var(--card);color:inherit;border:1px solid var(--line2);border-radius:7px;padding:7px;margin-bottom:8px;font:inherit;font-size:12px}
+@media(max-width:560px){.training-head{align-items:stretch;flex-direction:column}.training-block>div{width:100%}}

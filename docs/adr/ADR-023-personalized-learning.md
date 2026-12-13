@@ -1,6 +1,6 @@
 # ADR-023 — Treino diário personalizado
 
-**Proposta em 13/12/2026** · [Plano diário atual](ADR-019-daily-plan.md) · [Meu desempenho](ADR-022-performance.md) · [Roadmap](../../ROADMAP.md)
+**Primeira etapa implementada em 13/12/2026. Segunda e terceira etapas propostas.** · [Plano diário atual](ADR-019-daily-plan.md) · [Meu desempenho](ADR-022-performance.md) · [Roadmap](../../ROADMAP.md)
 
 ## Contexto
 
@@ -11,6 +11,10 @@ Hoje, Meu desempenho mostra como o aluno evolui e Revisão sugere até três pri
 Adicionar **Começar meu treino de hoje** à Revisão. A ação monta uma sequência de atividades a partir do tempo disponível, das dificuldades registradas e dos prazos de revisão. Meu desempenho continua sendo o lugar para acompanhar resultados e investigar as evidências de cada recomendação.
 
 Manter o curso estático, com dados no navegador e prática local disponível sem conta, backend ou API paga. A integração com ChatGPT e Claude permanece opcional.
+
+## Escopo da primeira entrega
+
+O [guia de uso](../adaptive-review.md#treino-diário-e-caderno-de-erros) descreve o fluxo implementado. A conclusão dos blocos é manual e independente da avaliação. A indicação de confiança está disponível nas perguntas da revisão e nos retestes. Para verificar variedade de cenários, a primeira versão usa atividades distintas da mesma lição e dimensão. A preferência manual serve de base para um único ajuste automático por tema.
 
 ## Ordem de entrega e critérios de aceite
 

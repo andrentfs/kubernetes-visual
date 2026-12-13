@@ -46,9 +46,9 @@
   const byId = id => Q().find(q => q.id === id);
   const known = () => new Set([...Q().map(q => q.id), ...S().ids().filter(id => id.startsWith(QZ))]);
   let srs = null; const S = () => (srs = srs || window.K8SSRS.create());
-  function answer(id, ok) {
+  function answer(id, ok, confidence) {
     const card = S().answer(id, ok);
-    window.K8SEvidence.record([[id,ok?'independente':'erro']]);
+    window.K8SEvidence.record([[id,ok?'independente':'erro',confidence]]);
     return card;
   }
   const asked = new Set(); // perguntas já feitas nesta visita (não repetir ao voltar e avançar de novo)
@@ -296,6 +296,7 @@
     const ensureBank=()=>new Promise(resolve=>window.K8S_load(QZFILES,()=>resolve(Q())));
     const updatePlan=window.K8SStudyUI?.mount(root.querySelector('#study'),Q(),ensureBank,page==='estudar'?{mode,ids}:null);
     if (retry) {
+      root.querySelector('h1').insertAdjacentHTML('afterend',lang()==='pt'?'<a href="#revisao">← Voltar ao treino</a> · ':'<a href="#revisao">← Back to training</a> · ');
       root.querySelector('#study').hidden=true;
       root.querySelector('.lede').hidden=true;
       root.querySelector('#review-questions').textContent=lang()==='pt'?'Testar novamente':'Retest';
@@ -303,10 +304,16 @@
     let n = 0, okN = 0;
     root.querySelectorAll('.rqc').forEach(box => {
       const q = byId(box.dataset.q);
+      const confidence=document.createElement('select');
+      const labels=lang()==='pt'?['Confiança (opcional)','Chute','Dúvida','Certeza']:['Confidence (optional)','Guess','Unsure','Certain'];
+      confidence.setAttribute('aria-label',labels[0]);
+      ['','guess','unsure','sure'].forEach((value,i)=>confidence.add(new Option(labels[i],value)));
+      box.querySelector('.rqq').after(confidence);
       box.querySelectorAll('.rqb').forEach(b => b.onclick = () => {
         const i = +b.dataset.i, ok = q.opts ? i === q.ans : i === 0;
         box.querySelectorAll('.rqb').forEach(x => { const k = +x.dataset.i; x.disabled = true; if (q.opts && k === q.ans) x.classList.add('ok'); if (k === i && !ok) x.classList.add('bad'); if (k === i) x.classList.add('pick'); });
-        box.querySelector('.rqf').innerHTML = `<b class="${ok ? 'ok' : 'bad'}">${ok ? '✓ ' + t().right : '✗ ' + t().wrong}</b> ${E(tx(q.why))} <small>${t().next}: ${when(answer(q.id, ok).due - Date.now())}</small>`;
+        box.querySelector('.rqf').innerHTML = `<b class="${ok ? 'ok' : 'bad'}">${ok ? '✓ ' + t().right : '✗ ' + t().wrong}</b> ${E(tx(q.why))} <small>${t().next}: ${when(answer(q.id, ok,confidence.value).due - Date.now())}</small>`;
+        confidence.disabled=true;
         box.classList.add('answered'); n++; if (ok) okN++; badge(); updatePlan?.();
         if (!retry && n === list.length) { const s = root.querySelector('.rqsum'); s.innerHTML = `<span class="rvdone">✓ ${t().rvDone}</span> <b>${t().score(okN, n)}</b>`; }
       });
@@ -322,10 +329,10 @@
     S().reload();
     let needsQuiz=route.includes(QZ)||S().ids().some(id=>id.startsWith(QZ));
     try {
-      needsQuiz ||= [window.K8SEvidence.key,'k8s-ai-sessions'].some(k=>localStorage.getItem(k)?.includes(QZ));
+      needsQuiz ||= [window.K8SEvidence.key,'k8s-ai-sessions','k8s-training'].some(k=>localStorage.getItem(k)?.includes(QZ));
     } catch { /* Review remains available without persistent storage. */ }
     const files = [...(needsQuiz?QZFILES:[]), 'js/sim/incidents.js','js/sim/catalog.js',
-      'js/recall/study.js','js/recall/exchange.js','js/recall/study-ui.js'];
+      'js/recall/study.js','js/recall/exchange.js','js/recall/training-ui.js','js/recall/study-ui.js'];
     if (dashboard) files.push('js/recall/performance.js');
     c.innerHTML = '';
     window.K8S_load(files, () => {

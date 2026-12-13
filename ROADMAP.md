@@ -4,9 +4,9 @@
 
 The [investigation flow](docs/adr/ADR-011-guided-incidents.md) and [isolated terminal sessions](docs/adr/ADR-012-terminal-sessions.md) support the full [case catalog](docs/IMPLEMENTATION_PLAN.md#catálogo-de-incidentes). The next review will examine whether learners can distinguish similar symptoms.
 
-## Personalized learning proposal
+## Personalized learning
 
-[ADR-023](docs/adr/ADR-023-personalized-learning.md) proposes starting with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. Later stages cover a knowledge map, surprise incidents, study consistency and certification readiness.
+[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. Later stages cover a knowledge map, surprise incidents, study consistency and certification readiness.
 
 ## Progress by phase
 

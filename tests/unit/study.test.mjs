@@ -137,3 +137,44 @@ test('retenção exige espaçamento, consistência e nova prática após dificul
   add(50,'assistido');
   assert.equal(current(50).memory.spaced,0);
 });
+
+test('treino respeita orçamento, prazos, prioridades e variações',()=>{
+  const d=empty();
+  d.events.push(row('erro'),row('assistido',2,'service-p2'),row('independente',3,'service-p2'));
+  d.cards['service-p2']={seen:1,right:1,box:1,last:3,due:100};
+  d.cards['pods-c3']={seen:1,right:1,box:1,last:1,due:4};
+  for (const minutes of [15,30,45,60]) {
+    const {blocks}=M.trainingPlan(topics,d,minutes,5);
+    assert.equal(blocks[0].id,'service-p1');
+    assert.equal(blocks[1].reason,'due');
+    assert.equal(blocks[2].reason,'variation');
+    assert.ok(!blocks.some(b=>b.id==='service-p2'));
+    assert.equal(new Set(blocks.map(b=>b.id)).size,blocks.length);
+    assert.equal(blocks.reduce((n,b)=>n+M.duration(topics.get(b.id)),0),minutes);
+  }
+});
+
+test('backup v2 valida notas, confiança e plano e lê a versão anterior',()=>{
+  const d=empty(),store=mem();
+  const old=JSON.parse(M.backup(d));old.versao=1;delete old.data.training;
+  d.events.push({...row('erro'),confidence:'sure'});
+  d.training={notes:{'service-p1':'minha nota'},plan:M.trainingPlan(topics,d,15,2)};
+  M.restore(M.backup(d),store,topics,checks);
+  assert.equal(M.backup(M.read(store)),M.backup(d));
+  d.training.plan.blocks[0].id='unknown';
+  assert.throws(()=>M.restore(M.backup(d),store,topics,checks));
+  assert.equal(M.read(store).training.notes['service-p1'],'minha nota');
+  M.restore(JSON.stringify(old),store,topics,checks);
+  assert.equal(JSON.stringify(M.read(store).training),'{}');
+});
+
+test('ajuste automático exige retenção e variedade e não acumula mudanças',()=>{
+  const d=empty(),day=86400000;
+  const suggest=()=>M.advise(topics.get('service-p1'),topics,d,'medium',10*day).level;
+  d.events.push(row('erro'),row('assistido',2));
+  assert.equal(suggest(),'soft');assert.equal(suggest(),'soft');
+  for(const n of [1,2,3,8]) d.events.push(row('independente',n*day));
+  assert.equal(suggest(),'medium');
+  d.events.push(row('independente',9*day,'service-p2'));
+  assert.equal(suggest(),'hard');
+});

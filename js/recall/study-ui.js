@@ -4,6 +4,9 @@
   const M=root.K8SStudy;
   const t=(pt,en)=>LANG==='pt'?pt:en;
   const names={
+    auto:['Automático','Automatic'],newTopic:['Prática nova','New practice'],free:['Escolha livre','Free choice'],
+    variation:['Variação após ajuda','Variation after help'],uncertain:['Confirmar sem chute','Check without guessing'],
+    guess:['Chute','Guess'],unsure:['Dúvida','Unsure'],sure:['Certeza','Certain'],
     soft:['Soft','Soft'],medium:['Médio','Medium'],hard:['Hard','Hard'],
     conceito:['Conceito','Concept'],pratica:['Prática','Practice'],diagnostico:['Diagnóstico','Diagnosis'],correcao:['Correção','Repair'],
     repeated:['Erro recorrente','Repeated mistake'],miss:['Última resposta incorreta','Last answer incorrect'],
@@ -50,13 +53,14 @@
   function mount(host,questions,ensureBank,preset) {
     let topics=M.catalog(L,questions,root.INCIDENTS.cases,LANG);
     const el=sel=>host.querySelector(sel);
-    let data,ranked,selected,tab='session';
+    let data,ranked,selected,refreshTutor,tab='session';
     const load=()=>{
       data=M.read(localStorage);
       M.validateBackup(M.backup(data),topics,checklist());
       ranked=M.rank(topics,data,Date.now());
     };
     function draw() {
+      refreshTutor=null;
       try { load(); } catch(e) { host.textContent=message(e); return; }
       const plan=M.plan(ranked);
       selected=new Set(plan.map(x=>x.id));
@@ -69,6 +73,7 @@
       host.innerHTML=`<div class="study-stats">${count(done,t('lições concluídas','completed lessons'))}
         ${count(due,t('perguntas pendentes','due questions'))}${count(data.external.filter(s=>s.report).length,t('avaliações externas','external reports'))}
         ${due?`<a href="#review-questions" id="study-jump">${t('Responder agora','Answer now')} ↓</a>`:''}</div>
+        <section id="training"></section>
         <div class="study-grid"><section class="study-focus">
         <h2>${t('Onde focar hoje','Where to focus today')}</h2>
         <p>${plan.length?t('Ajuste as sugestões ou escolha até cinco temas para a sessão.','Adjust the suggestions or choose up to five topics for your session.'):
@@ -99,6 +104,11 @@
       };
       host.querySelectorAll('[data-study]').forEach(b=>b.onclick=()=>{tab=b.dataset.study;showTab();});
       showList();showTab();
+      root.K8STraining.mount(el('#training'),topics,data,ranked,ids=>{
+        selected=new Set(ids);tab='session';showList();showTab();
+        el('#study-mode').value='reforco';
+        el('#study-mode').focus();
+      });
     }
     function topicName(x) { return x.title+' · '+label(x.dimension)+(x.kind==='question'?' · '+x.detail.slice(0,55):''); }
     function choices() {
@@ -142,7 +152,7 @@
       for (const option of picker.options) option.disabled=selected.has(option.value);
       picker.disabled=selected.size>=5;
       el('#study-note').textContent=picker.disabled?t('Remova um tema para escolher outro.','Remove a topic to choose another.'):'';
-      showScope();
+      showScope();refreshTutor?.();
       host.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{
         selected.delete([...selected][+b.dataset.remove]);showList();el('#study-topic').focus();
       });
@@ -159,6 +169,7 @@
       host.querySelectorAll('[data-study]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.study===tab)));
       status('');
       const panel=el('#study-panel');
+      refreshTutor=null;
       ({session,import:()=>importBox(false),progress,backup:()=>importBox(true)})[tab](panel);
     }
     function session(panel) {
@@ -166,7 +177,10 @@
         <p>${t('Ao gerar, o prompt será copiado. Confira o texto e escolha onde estudar.','Generating a prompt copies it. Review the text and choose where to study.')}</p>
         <div class="study-fields"><label>${t('Modalidade','Mode')}<select id="study-mode">${options(M.modes,label)}</select></label>
         <label>${t('Duração','Duration')}<select id="study-time">${options(M.times,v=>v+' min')}</select></label></div>
-        <label>${t('Nível de estudo','Study level')}<select id="study-level">${options(M.levels,label)}</select></label>
+        <label>${t('Nível de estudo','Study level')}<select id="study-level">${options([...M.levels,'auto'],label)}</select></label>
+        <small id="level-advice"></small>
+        <label class="study-check"><input type="checkbox" id="memory-toggle"> ${t('Incluir memória do tutor','Include tutor memory')}</label>
+        <label id="memory-editor" hidden>${t('Resumo para compartilhar','Summary to share')}<textarea id="memory-text" rows="8" maxlength="4800"></textarea></label>
         <p id="study-scope" aria-live="polite"></p>
         ${button('generate',t('Gerar prompt','Generate prompt'),true)}
         <div id="study-output"></div>
@@ -176,18 +190,45 @@
       el('#study-time').value='15';
       const level=el('#study-level');
       const saved=localStorage.getItem('k8s-study-level');
-      level.value=M.levels.includes(saved)?saved:'medium';
+      let baseline=M.levels.includes(saved)?saved:'medium';
+      level.value=localStorage.getItem('k8s-study-auto')==='1'?'auto':baseline;
+      const toggle=el('#memory-toggle'),editor=el('#memory-text');
+      const clear=()=>{el('#study-output').innerHTML='';};
+      let advice;
+      refreshTutor=()=>{
+        const scope=sessionTopics();
+        advice=root.K8STraining.advice(scope,topics,data,baseline);
+        el('#level-advice').textContent=advice.map((a,i)=>
+          (advice.length>1?scope[i].title+' · ':'')+t('Sugestão','Suggestion')+' · '+label(a.level)+' · '+a.reason).join(' / ');
+        if (toggle.checked && editor.value!==editor.defaultValue) {
+          toggle.checked=false;
+          el('#memory-editor').hidden=true;
+          status(t('A seleção mudou. Revise o novo resumo antes de incluí-lo.','Selection changed. Review the new summary before including it.'));
+        }
+        editor.value=editor.defaultValue=advice.map(a=>a.summary).join('\n\n');
+      };
+      refreshTutor();
+      toggle.onchange=()=>{el('#memory-editor').hidden=!toggle.checked;clear();};
+      editor.oninput=clear;
       level.addEventListener('change',()=>{
-        try { localStorage.setItem('k8s-study-level',level.value); }
-        catch { status(message(new Error('storage'))); }
+        if (level.value!=='auto') baseline=level.value;
+        refreshTutor();
+        try {
+          localStorage.setItem('k8s-study-level',baseline);
+          localStorage.setItem('k8s-study-auto',level.value==='auto'?'1':'0');
+        } catch { status(message(new Error('storage'))); }
       });
       showScope();
       for (const select of panel.querySelectorAll('select')) select.onchange=()=>{el('#study-output').innerHTML='';};
       bind('generate',()=>{
         const scope=sessionTopics();
-        const s={id:id(),level:level.value,mode:el('#study-mode').value,minutes:+el('#study-time').value,ids:scope.map(x=>x.id),
+        const automatic=level.value==='auto';
+        const s={id:id(),level:automatic?advice[0].level:level.value,mode:el('#study-mode').value,minutes:+el('#study-time').value,ids:scope.map(x=>x.id),
           created:Date.now(),received:null,report:null};
-        const content=M.prompt(s,scope.map(x=>({...x,reasonText:selected.size?reason(x):t('Aula sugerida','Suggested lesson'),detail:actionText(x)})),LANG);
+        const content=M.prompt(s,scope.map((x,i)=>({
+          id:x.id,les:x.les,dimension:x.dimension,title:x.title,detail:actionText(x),
+          trainingLevel:automatic?advice[i].level:undefined
+        })),LANG,toggle.checked?editor.value.trim():'');
         const fresh=M.read(localStorage);
         M.save(localStorage,[...fresh.external,s],topics);
         data.external=[...fresh.external,s];
@@ -351,8 +392,8 @@
     }
     function importBox(isBackup) {
       const panel=el('#study-panel');
-      const help=isBackup?t('Inclui lições, checklist, melhores notas, cartões, histórico e sessões externas. Provas em andamento ficam de fora. Guarde o arquivo em local privado.',
-        'Includes completed lessons, checklists, best scores, cards, history and external sessions. Active exams stay on this device. Keep the file private.'):
+      const help=isBackup?t('Inclui lições, checklist, melhores notas, cartões, histórico, sessões externas, treino e notas pessoais. Provas em andamento ficam de fora. Guarde o arquivo em local privado.',
+        'Includes completed lessons, checklists, best scores, cards, history, external sessions, training and personal notes. Active exams stay on this device. Keep the file private.'):
         t('Cole o JSON de uma sessão criada neste navegador. A avaliação externa não altera notas nem datas de revisão.',
           'Paste JSON from a session created in this browser. External feedback leaves scores and due dates unchanged.');
       panel.innerHTML=`<h2>${label(tab)}</h2><p>${help}</p>
@@ -393,7 +434,8 @@
             <p>${t('Lições','Lessons')} · ${before.done.length} → ${d.done.length}<br>
             ${t('Cartões','Cards')} · ${Object.keys(before.cards).length} → ${Object.keys(d.cards).length}<br>
             ${t('Registros','Events')} · ${before.events.length} → ${d.events.length}<br>
-            ${t('Sessões','Sessions')} · ${before.external.length} → ${d.external.length}</p>`;
+            ${t('Sessões','Sessions')} · ${before.external.length} → ${d.external.length}<br>
+            ${t('Notas pessoais','Personal notes')} · ${Object.keys(before.training.notes||{}).length} → ${Object.keys(d.training.notes||{}).length}</p>`;
         } else {
           const report=M.preview(raw,before.external,topics);
           body=`<h3>${t('Avaliação externa não verificada','Unverified external feedback')}</h3>${reportView(report)}`;
@@ -419,7 +461,8 @@
       const current=el('#study-panel');
       if (!current || !host.isConnected) return;
       // Keep an in-progress draft intact while answering due cards.
-      if (el('#study-prompt') || el('#study-json')?.value) {
+      if (el('#study-prompt') || el('#study-json')?.value || el('#memory-toggle')?.checked ||
+        [...host.querySelectorAll('.book-entry textarea')].some(area=>area.value!==area.defaultValue)) {
         el('#study-note').textContent=t('Reabra a revisão para atualizar as sugestões após terminar o rascunho.','Reopen Review after finishing your draft to refresh suggestions.');
       } else draw();
     };

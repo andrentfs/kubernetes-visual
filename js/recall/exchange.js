@@ -5,7 +5,7 @@
   const modes=['revisao','troubleshooting','entrevista','certificacao','yaml','tutor','diagnostica','reforco','validar','inteligente','desafio'];
   const times=[5,10,15,20,30], results=['independente','assistido','erro'];
   const aiKey='k8s-ai-sessions', keys={done:'k8s-done',checks:'k8s-chk',cards:'k8s-srs',
-    best:'k8s-quiz-best',events:root.K8SEvidence.key,external:aiKey};
+    best:'k8s-quiz-best',events:root.K8SEvidence.key,external:aiKey,training:'k8s-training'};
   const arrays=new Set(['done','checks','events','external']);
   function check(ok,code='invalid') { if(!ok) throw new Error(code); }
   const obj=x=>x!==null && typeof x==='object' && !Array.isArray(x);
@@ -70,7 +70,7 @@
     const s=external.find(item=>item.id===report.sessao.id);
     save(storage,external.map(item=>item===s?{...s,report,received:now}:item),topics);
   }
-  function prompt(s,selected,lang) {
+  function prompt(s,selected,lang,memory='') {
     const pt=lang==='pt';
     const tasks=pt?
       ['Faça perguntas de recuperação ativa e retome os erros com exemplos diferentes.','Simule um incidente. Aguarde comandos kubectl, mostre saídas simuladas e peça diagnóstico, correção e verificação.','Conduza uma entrevista técnica com perguntas de aprofundamento.','Crie questões originais de certificação. Peça justificativas e explique os distratores.','Apresente um manifesto Kubernetes com um erro e peça correção e validação.','Ensine por perguntas curtas, analogias e exemplos progressivos.']:
@@ -89,7 +89,7 @@
       'Start at the selected level. Increase complexity after independent successes and lower it after errors.'
     ]));
     const scope=selected.map(t=>({competencia:t.id,licao:t.les,dimensao:t.dimension,tema:t.title,
-      contexto:t.detail?.slice(0,400),motivo:t.reasonText,erros_locais:t.misses}));
+      contexto:t.detail?.slice(0,400),nivel:t.trainingLevel}));
     const first=scope[0];
     const sample={schema:'kubernetes-visual/avaliacao-ia',versao:1,sessao:{id:s.id,modalidade:s.mode,encerrada:true},
       exercicios:[{licao:first.licao,competencia:first.competencia,dimensao:first.dimensao,resultado:'erro',
@@ -106,6 +106,8 @@
         'One question at a time. Wait for my attempt before explaining. Focus on the listed topics and weaknesses. Never request real cluster data.',
       pt?'Comece sem dicas. Após um acerto, respeite o nível escolhido e proponha um cenário novo e peça justificativa. Após erro ou ajuda, retome o tema mais tarde com outra questão. Um acerto isolado não comprova domínio.':
         'Start without hints. After a success, stay within the chosen level and use a new scenario and ask for reasoning. After mistakes or hints, revisit the topic later with a different question. One success does not establish mastery.',
+      ...(selected.some(x=>x.trainingLevel)?[pt?'Use o nível indicado em cada tema.':'Use the level specified for each topic.']:[]),
+      ...(memory?[memory]:[]),
       JSON.stringify(scope,null,2),
       pt?'Ao final, após pelo menos uma tentativa, devolva apenas JSON válido sem Markdown. Preserve o esquema, versão e sessão do exemplo. Registre 1 a 20 exercícios reais usando as trincas exatas de competência, lição e dimensão acima. Use resultado independente, assistido ou erro. Evidências e recomendações em uma linha de até 240 caracteres, no máximo 5 recomendações. Não acrescente campos. Exemplo de formato':
         'At the end, after at least one attempt, return only valid JSON without Markdown. Keep the schema, version and session from this example. Record 1 to 20 actual exercises using the exact competency, lesson and dimension triples above. Use independente for unaided success, assistido for assisted success or erro for mistakes. Use single-line evidence and recommendations of up to 240 characters each, at most 5 recommendations. No extra fields. Example format',
@@ -113,12 +115,39 @@
     ].join('\n\n');
   }
 
-  function backup(data) { return JSON.stringify({schema:'kubernetes-visual/progresso',versao:1,data},null,2); }
+  function validateTraining(state,topics) {
+    check(obj(state) && Object.keys(state).every(k=>['notes','plan'].includes(k)));
+    if (Object.hasOwn(state,'notes')) {
+      check(obj(state.notes));
+      for (const [id,note] of Object.entries(state.notes)) {
+        check(topics.has(id) && typeof note==='string' && note.length<=600 && note.trim().length>0);
+      }
+    }
+    if (!Object.hasOwn(state,'plan')) return;
+    const p=state.plan;
+    check(exact(p,['created','minutes','blocks']) && int(p.created) && [15,30,45,60].includes(p.minutes));
+    check(list(p.blocks,12) && p.blocks.length>0);
+    for (const b of p.blocks) {
+      check(exact(b,['id','state','reason']) && topics.has(b.id) && ['todo','done','skip'].includes(b.state));
+      check(['miss','repeated','assisted','due','external','retest','newTopic','variation','free','uncertain'].includes(b.reason));
+    }
+    check(unique(p.blocks.map(b=>b.id)) && p.blocks.reduce((n,b)=>n+root.K8SStudy.duration(topics.get(b.id)),0)<=p.minutes);
+  }
+  function saveTraining(storage,state,topics) {
+    validateTraining(state,topics);
+    storage.setItem(keys.training,JSON.stringify(state));
+  }
+  function backup(data) { return JSON.stringify({schema:'kubernetes-visual/progresso',versao:2,data},null,2); }
   function validateBackup(raw,topics,checks) {
     const b=parse(raw,4000000);
-    check(exact(b,['schema','versao','data']) && b.schema==='kubernetes-visual/progresso' && b.versao===1,'schema');
+    check(exact(b,['schema','versao','data']) && b.schema==='kubernetes-visual/progresso' && [1,2].includes(b.versao),'schema');
     const d=b.data;
+    if (b.versao===1) {
+      check(exact(d,Object.keys(keys).filter(k=>k!=='training')));
+      d.training={};
+    }
     check(exact(d,Object.keys(keys)));
+    validateTraining(d.training,topics);
     check(list(d.done,topics.size) && unique(d.done) && d.done.every(id=>typeof id==='string' && topics.has('lesson:'+id)));
     check(list(d.checks,checks.size) && unique(d.checks) && d.checks.every(id=>checks.has(id)));
     check(obj(d.best) && Object.entries(d.best).every(([k,n])=>['kcna','kcsa'].includes(k) && int(n) && n<=100));
@@ -129,7 +158,8 @@
       if (obj(c) && Object.hasOwn(c,'last')) fields.push('last');
       check(exact(c,fields) && fields.every(k=>int(c[k])) && c.seen>0 && c.right<=c.seen && c.box<=5 && c.box<=c.right);
     }
-    check(list(d.events,root.K8SEvidence.limit) && d.events.every(e=>exact(e,['id','result','at']) &&
+    check(list(d.events,root.K8SEvidence.limit) && d.events.every(e=>(exact(e,['id','result','at']) ||
+      (exact(e,['id','result','at','confidence']) && ['guess','unsure','sure'].includes(e.confidence))) &&
       ['question','lab'].includes(topics.get(e.id)?.kind) && int(e.at) && results.includes(e.result)));
     check(list(d.external,50));
     d.external.forEach(s=>validateSession(s,topics));
@@ -152,5 +182,5 @@
       throw new Error('storage');
     }
   }
-  Object.assign(root.K8SStudy,{levels,modes,times,read,save,accept,preview,prompt,backup,validateBackup,restore});
+  Object.assign(root.K8SStudy,{levels,modes,times,read,saveTraining,save,accept,preview,prompt,backup,validateBackup,restore});
 })(window);

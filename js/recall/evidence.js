@@ -7,7 +7,7 @@
     try {
       const history = JSON.parse(localStorage.getItem(key) || '[]');
       const at = Date.now();
-      history.push(...rows.map(([id,result])=>({id,result,at})));
+      history.push(...rows.map(([id,result,confidence])=>({id,result,at,...(confidence?{confidence}:{})})));
       localStorage.setItem(key,JSON.stringify(history.slice(-limit)));
     } catch { api.failed = true; }
   }
