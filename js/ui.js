@@ -84,7 +84,7 @@ function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd
  <aside class="cside" style="display:grid;gap:18px"><section class="card csec"><h2>${esc(T.ui.facts)}</h2><dl class="facts">${X.facts.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
  <section class="card csec"><h2>${esc(T.ui.tips)}</h2><div class="tips">${X.tips.map(([a,b])=>`<div class="tip"><b>${esc(a)}</b><p>${esc(b)}</p></div>`).join('')}</div></section>
  <section class="card csec"><h2>${esc(T.ui.roadmap)}</h2><ul class="rm">${plans.map((p,i)=>`<li><i>${i+1}</i>${esc(p)}</li>`).join('')}</ul></section></aside></div><p class="csrc">${esc(T.ui.src.replace('{f}',(window.CERTS_META||{}).files?.[k]||'').replace('{d}',new Date(((window.CERTS_META||{}).checked||'2026-11-27')+'T12:00:00').toLocaleDateString(LANG==='pt'?'pt-BR':'en-US',{day:'numeric',month:'short',year:'numeric'})))} <a href="${(window.CERTS_META||{}).source}" target="_blank" rel="noopener">github.com/cncf/curriculum</a></p>`}
-function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';document.querySelectorAll('#tabs button').forEach(b=>{b.querySelector('span').textContent=CT().tabs[b.dataset.v];b.setAttribute('aria-current',b.dataset.v===v?'page':'false')});if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
+function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';document.querySelectorAll('#tabs button').forEach(b=>{b.querySelector('span').textContent=CT().tabs[b.dataset.v];b.setAttribute('aria-current',b.dataset.v===v?'page':'false')});if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'&&v!=='yaml'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
 /** Simulados KCNA/KCSA: carregados sob demanda na primeira vez que a aba abre. */
 function openQuiz(sub){setView('quiz');window.K8S_load(['data/quiz/kcna.js','data/quiz/kcsa.js','js/quiz/ui.js'],()=>{if(VIEW==='quiz'&&window.QUIZ)QUIZ.open(sub)})}
 function openSim(id){
@@ -107,6 +107,16 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)REC
   return;
  }
  window.INCIDENTUI?.close();
+ const yaml=/^sim\/yaml(?:\/(image|service|port|ingress|probe|cpu))?$/.exec(hv);
+ if(yaml){
+  if(window.SIMUI?.active)SIMUI.close();
+  window.K8STERM.cancelOutput();
+  cur=null;setView('yaml');applyUI();
+  window.K8S_load(['js/sim/yaml.js'],()=>{
+   if(location.hash==='#'+hv)window.YAMLUI?.open(yaml[1]);
+  });
+  return;
+ }
  if(/^(revisao|review|consistencia|consistency|prontidao|readiness|mapa|map|desempenho|performance|estudar|reteste)(\/|$)/.test(hv)){if(window.SIMUI&&SIMUI.active){SIMUI.close()}cur=null;RECALLUI.openReview(hv);return}if(hv==='quiz'||hv.startsWith('quiz/')){if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}openQuiz(hv.slice(5));return}if(hv.startsWith('sim/')){openSim(hv.slice(4));return}if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}if(hv==='cka'||hv==='ckad'||hv==='cks'){setView(hv);return}if(VIEW!=='learn')cur=null;setView('learn');$('#svw')._u=0;if(/^[a-z]+-\d+$/.test(hv))window._lastLesson=hv;const[li,si]=parse(),les=L[li],st=les.steps[si],fresh=!cur||cur[0]!==li;cur=[li,si];
  if(si===les.steps.length-1&&!DONE.has(les.id)){DONE.add(les.id);try{localStorage.setItem('k8s-done',JSON.stringify([...DONE]))}catch(e){}}buildSide();
  {const grp=L.filter(l=>l.x===les.x);$('#prog').textContent=`${U_(les.x?'extra':'lesson')} ${grp.indexOf(les)+1} ${U_('of')} ${grp.length}`;}
@@ -116,6 +126,9 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)REC
  $('#chips').innerHTML=`<span class="chip a">◷ ${les.min} min</span><span class="chip b">▮ ${les.lvl}</span><span class="chip c">☰ ${les.steps.length} ${U_('steps')}</span>`+(les.sim?`<a class="chip sim" href="#sim/${les.sim}">▶ ${U_('simChip')}</a>`:'');
  if(['service','network','netpol','cilium'].includes(les.id))$('#chips').insertAdjacentHTML('beforeend',
   '<a class="chip sim" href="#sim/packet">▶ '+esc(U_('pktChip'))+'</a>');
+ const yamlPath=new Map([['pods',''],['escala',''],['rollout','/image'],['images','/image'],['service','/service'],['network','/ingress'],['trouble','/service'],['probes','/probe'],['sched','/cpu']]).get(les.id);
+ if(yamlPath!==undefined)$('#chips').insertAdjacentHTML('beforeend',
+  '<a class="chip sim" href="#sim/yaml'+yamlPath+'">▶ '+(LANG==='pt'?'Editar YAML':'Edit YAML')+'</a>');
  if(les.id==='nodefail')$('#chips').insertAdjacentHTML('beforeend',
   '<a class="chip compare" href="#sim/compare">'+esc(U_('cmpTitle'))+'</a>');
  if(les.id==='trouble')$('#chips').insertAdjacentHTML('beforeend',

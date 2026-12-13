@@ -4,6 +4,10 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Interactive YAML labs
+- Edit one field at a time in seven exercises. Compare replica counts, image revisions, Service selectors, target ports, Ingress paths, readiness checks and CPU requests.
+- Trace requests to individual pods, inspect simulated command output and copy the complete manifest for the selected resource.
+
 ### Adaptive review
 - Track daily and weekly goals, streaks, measured activity time and a 365-day calendar. Compare completed weeks and months. Backup version 3 includes goals and activity and accepts versions 1 and 2.
 - Inspect local evidence by certification domain. Readiness distinguishes missing practice opportunities from gaps in learner history.

@@ -94,13 +94,13 @@ F1–F7 e F9 entregues. F8 tem metadados, sitemap e testes. A conferência exter
 
 ### Fase 2 — Simulações
 
-S1, S2, [S3](disruptions.md) e [S4](packet-path.md) entregues localmente. A [ADR-013](adr/ADR-013-packet-path.md) registra como o caminho da requisição usa os destinos prontos do terminal. O próximo passo é S5, começando pelo campo `replicas` de um Deployment.
+S1, S2, [S3](disruptions.md) e [S4](packet-path.md) entregues localmente. A [ADR-013](adr/ADR-013-packet-path.md) registra como o caminho da requisição usa os destinos prontos do terminal. O [laboratório S5](adr/ADR-025-deployment-yaml.md) permite editar réplicas, imagem, seletor de Service, porta de destino, caminho de Ingress, prontidão e pedido de CPU em `#sim/yaml`.
 
 | ID | Primeiro resultado | Critério de conclusão |
 |---|---|---|
 | S3 · entregue | Comparar duas das seis interrupções em `#sim/compare`, pela lição `nodefail`. | Tabela e animações distinguem restart, substituição, falha, drain, desligamento gracioso, eviction e o papel do PDB. Mostrar identidade, disponibilidade e tempo. |
 | S4 · entregue | Em `#sim/packet`, enviar uma requisição ao Service, registrar origem, destino, portas e endpoint escolhido. | Mostrar mesmo pod, mesmo node e outro node, alterações DNAT/SNAT quando aplicáveis, políticas e bloqueios. Separar objetos, controle e caminho real. Comparar Ingress e Gateway, incluir eBPF e MetalLB. |
-| S5 | Editar `replicas` de 0 a 10 num exemplo de Deployment. | Explicar e destacar o trecho ativo, permitir cópia, recusar valor inválido sem perder o estado válido e sincronizar YAML, diagrama e consultas. |
+| S5 · implementado | Editar `replicas` de 0 a 10 num exemplo de Deployment. | Explicar e destacar o trecho ativo, permitir cópia, recusar valor inválido sem perder o estado válido e sincronizar YAML, diagrama e consultas. |
 
 ### Fase 4 — Autoscaling
 

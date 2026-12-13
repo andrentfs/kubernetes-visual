@@ -927,3 +927,57 @@ html[data-k8s=dark] .study-share img{filter:invert(1)}
  .insights .pf-stats b{font-size:16px}
  .insights table{font-size:12px}
 }
+
+/* Deployment YAML lab */
+.yaml-lab{max-width:1080px;margin:auto}
+.yaml-lab h1{font-size:clamp(21px,3vw,32px);line-height:1.25;margin:16px 0}
+.yaml-lab h2{font-size:16px;margin:0 0 12px}
+.yaml-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:18px;align-items:start}
+.yaml-grid .card{padding:clamp(12px,2vw,24px)}
+.yaml-grid pre{font:inherit;font-size:clamp(11px,1.3vw,14px);overflow:auto}
+.yaml-grid label{display:inline-block;background:var(--yel);width:100%;padding:4px 0;border-radius:6px}
+.yaml-grid input,.yaml-grid textarea,.yaml-grid button{font:inherit;color:inherit;background:var(--paper2);border:1px solid var(--line2);border-radius:8px;padding:8px}
+.yaml-grid input{width:6ch;text-align:center;font-weight:bold;border-color:var(--ink)}
+.yaml-grid textarea{width:100%;height:160px}
+.yaml-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.yaml-actions button{cursor:pointer;min-height:42px}
+.yaml-actions button:hover{border-color:var(--ink)}
+.yaml-actions button:is([type=submit],[aria-pressed=true]){background:var(--green);border-color:var(--ink);box-shadow:0 2px var(--ink)}
+.yaml-nodes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.yaml-nodes>div{background:var(--vio);border:1px solid var(--ink);border-radius:12px;box-shadow:0 4px var(--vioL);padding:10px;text-align:center}
+.yaml-nodes span,.yaml-nodes small{display:block;font-size:12px;margin-top:8px;padding:6px 0}
+.yaml-nodes span{border:1px solid var(--ink);border-radius:7px;background:var(--green)}
+.yaml-log{background:var(--paper);padding:12px;border-radius:8px;border:1px solid var(--line)}
+@media(max-width:800px){.yaml-grid{grid-template-columns:1fr}}
+.yaml-lab nav a,.yaml-lab select{font:inherit;color:inherit;background:var(--paper2);border:1px solid var(--line2);border-radius:8px;padding:8px;cursor:pointer}
+.yaml-lab nav a{text-decoration:none}
+.yaml-lab nav a:is(:hover,[aria-current]){background:var(--vio);border-color:var(--ink)}
+.yaml-lab nav a[aria-current]{box-shadow:0 2px var(--ink);font-weight:800}
+.yaml-lab label select{font-weight:700;padding:6px 2px}
+.yaml-route{display:grid;gap:5px}
+.yaml-route div,.yaml-pending:not(:empty){padding:6px 12px;border-radius:8px;border:1px solid var(--line2);background:var(--green)}
+.yaml-route .stop,.yaml-nodes .unready{background:var(--red);border-color:var(--ink)}
+.yaml-pending:not(:empty){background:var(--yel);border-color:var(--ink)}
+.yaml-route .off,.yaml-route .excluded{background:light-dark(#e4e3df,#373735);border-style:dashed}
+.yaml-nodes .received{background:light-dark(#80cf91,#17633b);outline:2px solid var(--ink);font-weight:800}
+.yaml-nodes meter{display:block;margin:6px auto 0;width:100%}
+.yaml-pending:not(:empty){margin-top:16px}
+.yaml-actions button{overflow-wrap:anywhere}
+.yaml-lab h1,.yaml-nodes span{overflow-wrap:anywhere}
+@media(max-width:480px){.yaml-nodes>div{padding:6px}.yaml-nodes span{font-size:11px}.yaml-lab nav{gap:6px;font-size:12px}.yaml-grid pre label{white-space:pre-wrap}}
+.yaml-matrix{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+.yaml-matrix small:not(:last-child){border-radius:5px;padding:4px;background:var(--green)}
+.yaml-matrix small.miss:not(:last-child){background:var(--red)}
+.yaml-matrix strong{flex-basis:100%}
+.yaml-matrix small:last-child{width:100%}
+.yaml-nodes+small{display:block;margin-top:14px}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes yaml-hop{from{box-shadow:inset 0 0 0 2px var(--ink);transform:translateY(-3px)}to{box-shadow:inset 0 0 0 0 transparent;transform:none}}
+  @keyframes yaml-start{from{opacity:.3;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .yaml-route.sending div:not(.off){animation:yaml-hop .32s ease-out}
+  .yaml-route.sending div:nth-child(2){animation-delay:.13s}
+  .yaml-route.sending div:nth-child(3){animation-delay:.26s}
+  .yaml-route.sending div:nth-child(4){animation-delay:.39s}
+  .yaml-nodes .delivered{animation:yaml-hop .45s .52s ease-out}
+  .yaml-nodes .created{animation:yaml-start .28s ease-out}
+}
