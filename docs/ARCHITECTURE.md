@@ -1,6 +1,6 @@
 # Architecture
 
-Static site, no production build, served by GitHub Pages from the root of `main`. Development and tests run in Docker ([ADR-001](adr/ADR-001-docker-first.md)).
+Static site, no production build, served by GitHub Pages from the [validated static artifact](adr/ADR-024-pages-security.md). Development and tests run in Docker ([ADR-001](adr/ADR-001-docker-first.md)).
 
 ```
 index.html ─┬─ css/app.css

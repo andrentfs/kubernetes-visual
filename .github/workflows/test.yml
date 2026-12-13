@@ -1,7 +1,8 @@
 # Roda a suíte de testes no mesmo container usado localmente (ADR-001).
-# Não publica nada: a publicação continua sendo o GitHub Pages servindo a raiz da main.
+# Somente a main aprovada pode publicar o artefato estático.
 name: test
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -20,6 +21,8 @@ jobs:
         run: make gitleaks
       - name: Trivy · Filesystem
         run: make trivy-fs
+      - name: Actionlint
+        run: make actionlint
       - name: Semgrep
         run: make semgrep
 
@@ -77,3 +80,47 @@ jobs:
             --exclude 'media\.defense\.gov'
             --exclude 'csrc\.nist\.gov'
             './**/*.md'
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Prepare static files
+        run: bash scripts/package-pages.sh
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: build/pages
+
+  deploy:
+    needs: [semgrep, test, manifests, links, site]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check that main still points to this commit
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$latest" = "$GITHUB_SHA" ]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy to GitHub Pages
+        id: deployment
+        if: steps.head.outputs.current == 'true'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

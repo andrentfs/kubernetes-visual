@@ -34,6 +34,7 @@ Development is Docker-first ([ADR-001](docs/adr/ADR-001-docker-first.md)). You o
 ```bash
 make up          # site at http://localhost:8082 — serves the folder: edit and reload
 make test        # unit tests + PT/EN parity + end-to-end (Playwright/Chromium)
+make hooks          # enable pre-commit and pre-push in this clone
 make security-fast  # after git add, before committing
 make security       # before pushing
 make shell       # shell inside the dev container
@@ -56,16 +57,17 @@ The site also opens straight from disk (`index.html`), no server needed.
 
 ## Security and testing
 
-With Docker running, use **`make security-fast`** after `git add`. Gitleaks scans staged changes. Trivy checks the working tree, including unstaged changes. The local `k8s-visual-trivy` volume reuses the database between runs.
+With Docker running, use **`make security-fast`** after `git add`. Gitleaks scans staged changes. Trivy checks the working tree, including unstaged changes. Actionlint checks workflows. The local `k8s-visual-trivy` volume reuses the database between runs.
 
 After committing, run **`make security`** before `git push`. [CI](.github/workflows/test.yml) follows the same order and stops on the first failure. Gitleaks checks available Git history with redaction enabled. Trivy FS blocks HIGH and CRITICAL vulnerabilities and misconfigurations, including development dependencies. Semgrep uses `p/default`, `p/github-actions` and local rules. Any Semgrep finding or execution error fails the step.
 
-The [integrity rule](.semgrep/integrity.yml) checks external scripts and stylesheets. Its [test cases](.semgrep/integrity.html.txt) distinguish these resources from language links, canonical URLs and icons. See [ADR-021](docs/adr/ADR-021-semgrep.md) for the rationale. GitHub Pages deploys independently of CI.
+The [integrity rule](.semgrep/integrity.yml) checks external scripts and stylesheets. Its [test cases](.semgrep/integrity.html.txt) distinguish these resources from language links, canonical URLs and icons. See [ADR-021](docs/adr/ADR-021-semgrep.md) for the rationale. GitHub Pages deploys the public files only after CI passes on `main`. See [ADR-024](docs/adr/ADR-024-pages-security.md).
 
 | Check | Run locally | Coverage |
 |---|---|---|
 | Gitleaks | `make gitleaks` | Git history |
 | Trivy FS | `make trivy-fs` | Dependencies and configuration |
+| Actionlint | `make actionlint` | GitHub Actions workflows |
 | Semgrep | `make semgrep` | Application code, workflows and external resources |
 | Unit tests | `make test-unit` | Terminal, simulations, lesson data and generated pages |
 | Language parity | `make test-i18n` | Matching lessons, steps and labels in both languages |

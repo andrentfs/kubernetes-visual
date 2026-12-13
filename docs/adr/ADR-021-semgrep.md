@@ -18,4 +18,4 @@ No terminal, usar comparações literais para o filtro de linhas e o nome do Dep
 
 ## Consequências
 
-A equipe precisa acompanhar atualizações da fonte e da regra local. Uma mudança nos pacotes remotos pode reprovar o CI mesmo com a imagem fixa. O GitHub Pages continua publicando a partir da main independentemente do resultado da análise.
+A equipe precisa acompanhar atualizações da fonte e da regra local. Uma mudança nos pacotes remotos pode reprovar o CI mesmo com a imagem fixa. A [ADR-024](ADR-024-pages-security.md) passou a exigir a aprovação do CI antes da publicação.

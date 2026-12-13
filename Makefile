@@ -2,7 +2,7 @@
 COMPOSE ?= docker compose
 DEV = $(COMPOSE) --profile dev run --rm dev
 
-.PHONY: up down build test test-unit test-i18n test-e2e security security-fast gitleaks gitleaks-staged trivy-fs semgrep pages manifests shell serve preview lighthouse clean
+.PHONY: up down build test test-unit test-i18n test-e2e actionlint hooks security security-fast gitleaks gitleaks-staged trivy-fs semgrep pages manifests shell serve preview lighthouse clean
 
 up:          ## Site em http://localhost:8082 (arquivos da pasta, sem cache)
 	$(COMPOSE) up site
@@ -30,6 +30,16 @@ TRIVY_IMAGE := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5
 GITLEAKS := docker run --rm --network none -v "$(CURDIR):/src:ro" -w /src \
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src $(GITLEAKS_IMAGE)
 
+ACTIONLINT_IMAGE := rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+
+actionlint: ## Valida workflows sem acesso à rede
+	docker run --rm --network none -v "$(CURDIR):/repo:ro" -w /repo $(ACTIONLINT_IMAGE) $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
+
+hooks: ## Instala os hooks apenas neste clone
+	@current=$$(git config --get core.hooksPath || true); \
+	  if [ -n "$$current" ] && [ "$$current" != ".githooks" ]; then echo "core.hooksPath: $$current"; exit 1; fi
+	git config --local core.hooksPath .githooks
+
 gitleaks: ## Histórico completo disponível no clone
 	$(GITLEAKS) git --redact=100 --log-opts="--all HEAD" .
 
@@ -45,10 +55,12 @@ trivy-fs: ## Dependências e configuração do projeto
 security-fast: ## Checagem rápida após git add
 	$(MAKE) gitleaks-staged
 	$(MAKE) trivy-fs
+	$(MAKE) actionlint
 
 security: ## Mesma sequência do CI antes do push
 	$(MAKE) gitleaks
 	$(MAKE) trivy-fs
+	$(MAKE) actionlint
 	$(MAKE) semgrep
 
 semgrep: ## Análise estática local e no GitHub Actions

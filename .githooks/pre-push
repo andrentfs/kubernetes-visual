@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+# Git sends the refs on stdin. Deletions have no local content to check.
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$local_ref" != "(delete)" ]; then
+    exec make security </dev/null
+  fi
+done

@@ -30,6 +30,7 @@ O desenvolvimento é orientado a Docker ([ADR-001](docs/adr/ADR-001-docker-first
 ```bash
 make up        # site em http://localhost:8082 — lê os arquivos da pasta: edite e recarregue
 make test      # testes unitários + paridade PT/EN + E2E (Playwright/Chromium)
+make hooks          # ativa pre-commit e pre-push neste clone
 make security-fast  # após git add, antes do commit
 make security       # antes do push
 make shell     # terminal dentro do container de desenvolvimento
@@ -56,16 +57,17 @@ Se mudar o `package.json`, rode `make clean` para recriar o volume de `node_modu
 
 ### Segurança e testes
 
-Com o Docker em execução, rode **`make security-fast`** depois de `git add`. O Gitleaks verifica as mudanças preparadas para commit. O Trivy verifica a árvore de trabalho, incluindo alterações ainda fora do índice. O volume local `k8s-visual-trivy` reaproveita a base entre execuções.
+Com o Docker em execução, rode **`make security-fast`** depois de `git add`. O Gitleaks verifica as mudanças preparadas para commit. O Trivy verifica a árvore de trabalho, incluindo alterações ainda fora do índice. O Actionlint verifica os workflows. O volume local `k8s-visual-trivy` reaproveita a base entre execuções.
 
 Depois do commit, rode **`make security`** antes de `git push`. O [CI](.github/workflows/test.yml) segue a mesma ordem e interrompe a sequência na primeira falha. O Gitleaks examina o histórico disponível e oculta os valores encontrados. O Trivy FS bloqueia vulnerabilidades e configurações incorretas de severidade HIGH ou CRITICAL, incluindo dependências de desenvolvimento. O Semgrep usa `p/default`, `p/github-actions` e as regras locais. Qualquer achado do Semgrep ou erro de execução reprova a etapa.
 
-A [regra de integridade](.semgrep/integrity.yml) verifica scripts e folhas de estilo externos. Os [testes da regra](.semgrep/integrity.html.txt) distinguem esses recursos de links de idioma, URLs canônicas e ícones. A [ADR-021](docs/adr/ADR-021-semgrep.md) explica a decisão. O GitHub Pages publica independentemente do resultado do CI.
+A [regra de integridade](.semgrep/integrity.yml) verifica scripts e folhas de estilo externos. Os [testes da regra](.semgrep/integrity.html.txt) distinguem esses recursos de links de idioma, URLs canônicas e ícones. A [ADR-021](docs/adr/ADR-021-semgrep.md) explica a decisão. A [ADR-024](docs/adr/ADR-024-pages-security.md) descreve a publicação condicionada ao CI.
 
 | Suíte | Onde | O que verifica |
 |---|---|---|
 | Gitleaks | `make gitleaks` | Histórico Git |
 | Trivy FS | `make trivy-fs` | Dependências e configuração |
+| Actionlint | `make actionlint` | Workflows do GitHub Actions |
 | Semgrep | `make semgrep` | Código, workflows e referências a recursos externos |
 | Unitários | `tests/unit/` (`node:test`) | Motor do terminal simulado; motor de simulação e modelo de falha de node; dados de certificação; SEO; cenas × textos; páginas por lição atualizadas; checagem rápida dos YAMLs |
 | Manifestos (CI) | `tests/tools/extract-manifests.mjs` + kubeconform | Os 28 YAMLs de exemplo contra o schema da versão de referência ([ADR-006](docs/adr/ADR-006-kubeconform.md)) |
@@ -94,7 +96,7 @@ O site também abre direto do disco (`index.html`), sem servidor.
 
 ## Publicação
 
-O GitHub Pages publica a raiz da branch `main`. O site é estático e não tem etapa de build. `package.json`, `tests/`, `docker/` e `Makefile` são só para desenvolvimento.
+O GitHub Pages recebe o artefato estático da `main` após aprovação do CI. O site é estático e não tem etapa de build. `package.json`, `tests/`, `docker/` e `Makefile` são só para desenvolvimento.
 
 ## Documentação
 
