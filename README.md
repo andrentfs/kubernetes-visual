@@ -59,7 +59,7 @@ The site also opens straight from disk (`index.html`), no server needed.
 
 With Docker running, use **`make security-fast`** after `git add`. Gitleaks scans staged changes. Trivy checks the working tree, including unstaged changes. Actionlint checks workflows. The local `k8s-visual-trivy` volume reuses the database between runs.
 
-After committing, run **`make security`** before `git push`. [CI](.github/workflows/test.yml) follows the same order and stops on the first failure. Gitleaks checks available Git history with redaction enabled. Trivy FS blocks HIGH and CRITICAL vulnerabilities and misconfigurations, including development dependencies. Semgrep uses `p/default`, `p/github-actions` and local rules. Any Semgrep finding or execution error fails the step.
+After committing, run **`make security`** before `git push`. [CI](.github/workflows/ci-cd.yml) follows the same order and stops on the first failure. Gitleaks checks available Git history with redaction enabled. Trivy FS blocks HIGH and CRITICAL vulnerabilities and misconfigurations, including development dependencies. Semgrep uses `p/default`, `p/github-actions` and local rules. Any Semgrep finding or execution error fails the step.
 
 The [integrity rule](.semgrep/integrity.yml) checks external scripts and stylesheets. Its [test cases](.semgrep/integrity.html.txt) distinguish these resources from language links, canonical URLs and icons. See [ADR-021](docs/adr/ADR-021-semgrep.md) for the rationale. GitHub Pages deploys the public files only after CI passes on `main`. See [ADR-024](docs/adr/ADR-024-pages-security.md).
 

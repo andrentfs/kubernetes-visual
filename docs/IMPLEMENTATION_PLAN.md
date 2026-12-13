@@ -11,7 +11,7 @@
 | Curso | 29 lições principais com 324 passos e 5 extras com 66 passos. Total de 34 lições e 390 passos em cada idioma. O progresso do curso considera as 29 principais. | [Ordem e cenas](../data/scenes.js) · [Contagem do curso](../js/content.js) · [Paridade PT/EN](../tests/tools/i18n-parity.mjs) |
 | Prática | Terminal em 10 lições, incluindo os 11 passos de `trouble`. Simuladores de falha de node, [interrupções](disruptions.md) e [rede](packet-path.md). | [Terminal](../js/term/lessons.js) · [Simulador](../js/sim/nodefail.js) · [Teste de interface](../tests/e2e/sim.spec.mjs) |
 | Aprendizagem | 337 perguntas de lição e módulo, revisão espaçada, 200 questões de KCNA e 200 de KCSA. Cada tentativa usa 60 questões em 90 minutos. | [Perguntas](../data/recall/) · [Simulados](../data/quiz/) · [Cobertura](exam-coverage.md) |
-| Entrega | Site estático, páginas por lição nos dois idiomas, Docker, testes e CI. As medições disponíveis do Lighthouse são as iniciais. | [Arquitetura](ARCHITECTURE.md) · [CI](../.github/workflows/test.yml) · [Relatórios](lighthouse/README.md) |
+| Entrega | Site estático, páginas por lição nos dois idiomas, Docker, testes e CI. As medições disponíveis do Lighthouse são as iniciais. | [Arquitetura](ARCHITECTURE.md) · [CI](../.github/workflows/ci-cd.yml) · [Relatórios](lighthouse/README.md) |
 
 A numeração das fases foi preservada para rastrear as decisões anteriores. **O primeiro ciclo começou por T1.** O relógio S1 e o terminal já existem. O primeiro incidente dispensa rede por pacote, editor de YAML e simulação completa de permissões. Fazê-lo agora permite verificar se o aluno consegue investigar com os recursos atuais antes de ampliar os simuladores.
 

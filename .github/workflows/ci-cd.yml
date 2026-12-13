@@ -1,6 +1,6 @@
 # Roda a suíte de testes no mesmo container usado localmente (ADR-001).
 # Somente a main aprovada pode publicar o artefato estático.
-name: test
+name: CI/CD · Kubernetes Visual
 on:
   workflow_dispatch:
   pull_request:
@@ -9,7 +9,8 @@ on:
 permissions:
   contents: read
 jobs:
-  semgrep:
+  security:
+    name: 🛡️ Security Checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -17,25 +18,26 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Gitleaks · Git history
+      - name: Gitleaks · Secret Detection
         run: make gitleaks
-      - name: Trivy · Filesystem
+      - name: Trivy · Filesystem Security
         run: make trivy-fs
-      - name: Actionlint
+      - name: Actionlint · Workflow Validation
         run: make actionlint
-      - name: Semgrep
+      - name: Semgrep · Static Analysis
         run: make semgrep
 
   test:
+    name: 🧪 Automated Tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Constrói a imagem de desenvolvimento
+      - name: Build development image
         run: docker compose --profile dev build dev
-      - name: Testes (unitários, paridade PT/EN, E2E)
+      - name: Run unit, PT/EN parity and end-to-end tests
         run: docker compose --profile dev run --rm -e CI=1 dev npm test
-      - name: Relatório do Playwright
+      - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -45,6 +47,7 @@ jobs:
 
   # ADR-006: os YAMLs de exemplo das lições são validados contra o schema da versão de referência.
   manifests:
+    name: ☸️ Kubernetes Validation
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -52,11 +55,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-      - name: Extrai os YAMLs das lições
+      - name: Extract lesson manifests
         run: |
           node tests/tools/extract-manifests.mjs build/manifests
           echo "K8S_VERSION=$(node tests/tools/extract-manifests.mjs --k8s-version)" >> "$GITHUB_ENV"
-      - name: kubeconform (modo strict, schema da versão de referência)
+      - name: Kubeconform · Strict schema validation
         run: >-
           docker run --rm -v "$PWD/build/manifests:/m:ro" --entrypoint /kubeconform
           ghcr.io/yannh/kubeconform:v0.8.0
@@ -67,6 +70,7 @@ jobs:
 
   # Links externos e internos dos documentos (README, docs, guias).
   links:
+    name: 🔗 Link Validation
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -82,6 +86,7 @@ jobs:
             './**/*.md'
 
   site:
+    name: 📦 Package Website
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -96,7 +101,8 @@ jobs:
           path: build/pages
 
   deploy:
-    needs: [semgrep, test, manifests, links, site]
+    name: 🚀 Deploy to GitHub Pages
+    needs: [security, test, manifests, links, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 12
