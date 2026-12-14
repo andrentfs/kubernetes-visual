@@ -51,7 +51,10 @@
     if(s.lesson==='rbac')namespaces.push('loja','financeiro');
     if(nsIndex>=0&&nsIndex===tokens.length-1)
       return [...new Set(namespaces)].filter(ns=>ns.startsWith(fragment)&&ns!==fragment);
-    const namespace=nsIndex>=0?tokens.splice(nsIndex,2)[1]:null;
+    if(fragment.startsWith('--namespace=')&&['k','kubectl'].includes(parts[0]))
+      return [...new Set(namespaces)].map(ns=>'--namespace='+ns).filter(v=>v.startsWith(fragment)&&v!==fragment);
+    const inline=tokens.findIndex(word=>word.startsWith('--namespace='));
+    const namespace=nsIndex>=0?tokens.splice(nsIndex,2)[1]:inline>=0?tokens.splice(inline,1)[0].slice(12):null;
     const normalized=tokens.map((word,i)=>i===0&&word==='k'?'kubectl':i===2&&['get','describe','top'].includes(parts[1])?aliases[word]||word:word);
     if(s.lesson!=='incident'&&normalized[0]==='kubectl'&&normalized[1]==='create'&&normalized[2]==='role'&&normalized[3]){
       const fields={'--verb=':authVerbs,'--resource=':authResources};
@@ -95,7 +98,20 @@
          (['set','rollout'].includes(verb)&&normalized.length===3))suggest(deployments.map(name=>'deployment/'+name));
       if(['get','describe','patch','scale'].includes(verb)&&normalized.length===3&&
         (aliases[kind]||kind)==='deployments')suggest(deployments);
-      if(verb==='scale'&&kind&&fragment.startsWith('-'))suggest(['--replicas=']);
+      const last=normalized.at(-1);
+      if(verb==='get'&&['-o','--output'].includes(last))suggest(['wide','yaml']);
+      if(verb==='create'&&['deployment','deploy'].includes(kind)&&normalized.length>=4)suggest(['--image=','--replicas=']);
+      if(verb==='scale'&&kind)suggest(['--replicas=']);
+      if(s.editableApi&&(!namespace||namespace==='default')){
+        if(normalized.length===1)suggest(['apply']);
+        if(verb==='apply'&&normalized.length===2)suggest(['-f']);
+        if(['rollout','set'].includes(verb)&&normalized.length===4&&(aliases[last]||last)==='deployments')suggest(deployments);
+        if(/^(?:deploy|deployments?)(?:\/| )api$/.test(normalized.slice(3).join(' '))){
+          if(verb==='set'&&kind==='image')suggest(['api=']);
+          if(verb==='rollout'&&kind==='undo')suggest(['--to-revision=']);
+        }
+        if(verb==='patch'&&/^(?:deploy|deployments?)(?:\/| )api$/.test(normalized.slice(2).join(' ')))suggest(['-p','--type=merge']);
+      }
       if(verb==='get'&&kind==='pods'&&fragment.startsWith('-'))suggest(['--no-headers','--show-labels','--watch','--output=wide','--output=yaml']);
     }
     for(const command of commands(s)){
@@ -109,10 +125,10 @@
       const next=words[normalized.length];
       if(next?.startsWith(fragment)&&next!==fragment)options.add(next);
     }
-    if(fragment.startsWith('-')&&parts[0]?.match(/^(kubectl|k)$/)){
+    if(!namespace&&fragment.startsWith('-')&&parts[0]?.match(/^(kubectl|k)$/)){
       for(const flag of ['-n','--namespace'])if(flag.startsWith(fragment)&&flag!==fragment)options.add(flag);
     }
-    return [...options];
+    return [...options].filter(v=>!v.startsWith('-')||!normalized.some(word=>word.split('=')[0]===v.split('=')[0]));
   }
 
   function bind(input,read,files){
@@ -130,7 +146,7 @@
       input.setAttribute('aria-expanded','false');
       input.removeAttribute('aria-activedescendant');
     }
-    let start,end;
+    let start,end,cursor;
     function accept(i){
       const value=options[i];
       const space=value.endsWith('=')||value.endsWith('/')||/\s/.test(input.value[end]||'')?'':' ';
@@ -140,12 +156,22 @@
     function show(){
       close();
       if(input.selectionStart!==input.selectionEnd)return;
-      const text=input.value.slice(0,input.selectionStart);
+      cursor=input.selectionStart;
+      const text=input.value.slice(0,cursor);
       const segment=text.split('|').at(-1).trimStart();
       const fragment=text.match(/[^\s|<>]*$/)[0];
       start=text.length-fragment.length;
       end=text.length+input.value.slice(text.length).match(/^[^\s|<>]*/)[0].length;
-      if(files&&(/(?:>>?|<)\s*[^\s|<>]*$/.test(text)||/^(?:cd|ls|cp|mv|rm|touch|cat|tac|more|less|head|tail|tee)\s/.test(segment))){
+      const quoted=/(?:^|[\s<>])(?:"([^"\\]*)|'([^']*))$/.exec(text);
+      if(files&&quoted&&(/^(?:cd|ls|cp|mv|rm|touch|cat|tac|more|less|head|tail|tee)\s/.test(segment)||
+        /(?:>>?|<|apply (?:-f|--filename))\s*$/.test(text.slice(0,cursor-(quoted[1]??quoted[2]).length-1)))){
+        const quote=quoted[1]!=null?'"':"'",part=quoted[1]??quoted[2];
+        start=cursor-part.length-1;
+        const closing=input.value.indexOf(quote,cursor);
+        end=closing<0?cursor:closing+1;
+        options=files(part).filter(name=>name.startsWith(part)&&name!==part&&!name.includes(quote)&&
+          (!segment.startsWith('cd ')||name.endsWith('/'))).map(name=>quote+name+(name.endsWith('/')?'':quote));
+      }else if(files&&(/^(?:k|kubectl) apply (?:-f|--filename) \S*$/.test(segment)||/(?:>>?|<)\s*[^\s|<>]*$/.test(text)||/^(?:cd|ls|cp|mv|rm|touch|cat|tac|more|less|head|tail|tee)\s/.test(segment))){
         options=files(fragment).filter(name=>name.startsWith(fragment)&&name!==fragment&&(!segment.startsWith('cd ')||name.endsWith('/'))).map(name=>name.replace(/([\\\s"'|<>;&])/g,'\\$1'));
       }else if(files&&text.includes('|')&&!segment.includes(' ')){
         options=window.K8SPracticeShell.filters.filter(cmd=>cmd.startsWith(segment)&&cmd!==segment);
@@ -168,7 +194,7 @@
     input.addEventListener('click',close);
     input.addEventListener('keydown',e=>{
       if(e.isComposing||e.shiftKey||e.ctrlKey||e.metaKey)return;
-      if(e.key==='Tab'&&menu.hidden)show();
+      if(e.key==='Tab'&&(menu.hidden||cursor!==input.selectionStart||cursor!==input.selectionEnd))show();
       if(menu.hidden)return;
       if(e.key==='Escape')close();
       else if(e.key==='Tab'||e.key==='Enter'&&index>=0)accept(Math.max(index,0));

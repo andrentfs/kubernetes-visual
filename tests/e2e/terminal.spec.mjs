@@ -152,6 +152,12 @@ for(const lang of ['pt','en']){
   await run('cd treino');
   await run('k get pod ausente 2> erros.txt');
   await run('cd ..');
+  await run('echo ok > "treino/meu arquivo.txt"');
+  await complete('cat "treino/meu ar','cat "treino/meu arquivo.txt" ');
+  await input.fill("cat 'treino/meu ar' | more");
+  await input.evaluate(el=>el.setSelectionRange(18,18));
+  await input.press('Tab');
+  await expect(input).toHaveValue("cat 'treino/meu arquivo.txt' | more");
   await complete('cat treino/er','cat treino/erros.txt ');
   await input.press('Enter');
   await expect(output).toContainText('NotFound');
@@ -159,3 +165,54 @@ for(const lang of ['pt','en']){
   expect(errors).toEqual([]);
  });
 }
+
+for(const lang of ['pt','en'])test('T3.4 · live Deployment and scene restore · '+lang,async({page})=>{
+ if(lang==='en')await page.setViewportSize({width:390,height:844});
+ const errors=await open(page,'escala-1',lang);
+ const input=page.locator('#term input'),status=page.locator('.tscene');
+ const pods=page.locator('#fg .ent[data-eid^="practice-"]:not(._gone)');
+ const run=async cmd=>{await input.fill(cmd);await input.press('Enter')};
+ const header=page.locator('#term .thd');
+ expect(await header.evaluate(el=>{
+  const clear=el.querySelector('.tclr').getBoundingClientRect();
+  const reset=el.querySelector('.treset').getBoundingClientRect();
+  return clear.bottom>reset.top&&clear.top<reset.bottom;
+ })).toBe(true);
+ const caption=await page.locator('#cap').innerText();
+ const initial=await page.locator('#mets').innerText();
+ await run('k get deploy api -o yaml > salvo.yaml');
+ await run('k scale deploy/api --replicas=4');
+ await expect(status).toContainText('2/4');
+ await expect(pods).toHaveCount(4);
+ await expect(status).toContainText('4/4');
+ await expect(page.locator('#mets')).toContainText('4/4');
+ await expect(page.locator('#cap')).toContainText('4/4');
+ await run('echo "api 4/4"');
+ await run('k get deploy api > resultado');
+ await expect(page.locator('.tdisc')).not.toHaveClass(/verified/);
+ await run(lang==='en'?'k get pods':'k get deploy api');
+ await expect(page.locator('.tdisc')).toHaveClass(/verified/);
+ await run('k set image deploy/api api=loja/api:2');
+ await expect(status).toContainText('loja/api:2');
+ await page.locator('#langB').click();
+ await page.locator('#langM [data-l='+(lang==='en'?'pt':'en')+']').click();
+ await expect(status).toContainText('loja/api:2');
+ await page.locator('#langB').click();
+ await page.locator('#langM [data-l='+lang+']').click();
+ await expect(status).toContainText('4/4');
+ await run('k scale deploy/api --replicas=8');
+ await expect(status).toContainText('4/8');
+ await page.locator('.trestore').click();
+ await expect(status).toBeHidden();
+ await expect(pods).toHaveCount(0);
+ expect(await page.locator('#mets').innerText()).toBe(initial);
+ expect(await page.locator('#cap').innerText()).toBe(caption);
+ await run('cat salvo.yaml | grep replicas');
+ await expect(page.locator('.tout')).toContainText('replicas: 2');
+ await run('k get deploy api');
+ await expect(page.locator('.tout')).toContainText('2/2');
+ await go(page,'escala-2');
+ await expect(status).toBeHidden();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(errors).toEqual([]);
+});

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {loadSite} from '../tools/load.mjs';
 
-const {K8STERM:T,INCIDENTS:M}=loadSite(['js/term/lessons.js','js/term/files.js','js/term/engine.js','js/sim/incidents.js']);
+const {K8STERM:T,INCIDENTS:M}=loadSite(['js/term/lessons.js','js/term/files.js','js/term/shell.js','js/term/engine.js','js/sim/incidents.js']);
 
 test('isolated queries report fields only on visible rows',()=>{
  const a=T.createSession(()=>M.cluster('01',0)), b=T.createSession(()=>M.cluster('02',0));
@@ -53,4 +53,39 @@ for(const id of ['01','02'])test('case '+id+' requires proof and fresh verificat
  assert.equal(s.phase,'done');
  send('reset');
  assert.deepEqual(s,M.start(id));
+});
+
+test('T3.5 · snapshots retain only visible facts, in the order displayed',()=>{
+ let rev=0;
+ const a=T.createSession(()=>M.cluster('01',rev)),b=T.createSession(()=>M.cluster('01',0));
+ const ask=cmd=>a.execute(cmd);
+ assert.equal(ask('k get pods --show-labels > antes').observations.length,0);
+ assert.equal(b.execute('cat antes').err,1);
+ assert.equal(ask('echo "web-1 Running app=web"').observations.length,0);
+ assert.equal(ask('cat antes | wc -l').observations.length,0);
+ assert.equal(ask('cat antes | uniq -c').observations.length,0);
+ assert.equal(ask('cat antes | grep ausente').observations.length,0);
+ const result=ask('tac antes | grep web-2 | tee copia');
+ assert.ok(result.observations.some(o=>o.name==='web-2'&&o.row===0));
+ assert.ok(result.observations.every(o=>o.name==='web-2'));
+ assert.equal(ask('cat copia').observations.length,result.observations.length);
+ ask('echo padding > muitas');
+ for(let i=0;i<7;i++)ask('echo linha >> muitas');
+ ask('k get pods --show-labels >> muitas');
+ const first=ask('more muitas');
+ assert.equal(first.position,8);
+ assert.equal(first.observations.length,0);
+ assert.equal(a.nextPage(1).observations.length,0);
+ const next=a.nextPage(1);
+ assert.ok(next.observations.length>0);
+ assert.ok(next.observations.every(o=>o.row===0&&o.name==='web-1'));
+ assert.equal(a.nextPage(0),null);
+ assert.equal(a.nextPage(),null);
+ ask('more muitas');
+ rev=1;
+ assert.equal(a.nextPage(),null);
+ const stale=ask('cat antes');
+ assert.ok(stale.observations.every(o=>o.revision===0));
+ const state={...M.start('01'),revision:1,phase:'verify'};
+ assert.equal(Object.keys(M.update(state,{type:'observe',...stale}).facts).length,0);
 });

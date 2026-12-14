@@ -192,3 +192,133 @@ for(const [id,lang,diagnosis,lesson] of [
     expect(errors).toEqual([]);
   });
 }
+
+for(const id of ['08','09','10','11'])for(const lang of ['pt','en']){
+  test('Prévia '+id+' · ciclo completo · '+lang,async({page})=>{
+    if(lang==='en')await page.setViewportSize({width:360,height:800});
+    const errors=await open(page,'sim/oncall/01',lang);
+    await page.locator('.scaling details').first().locator('summary').click();
+    await page.click('a[href="#sim/oncall/'+id+'"]');
+    const send=action=>page.click('[data-reply="'+action+'"]');
+    const advance=async n=>{for(let i=0;i<n;i++)await page.click('#sc-next')};
+    await send('ack');await send('inspect');
+    if(id==='09'&&lang==='en'){
+      expect(await page.locator('.shift-notice').evaluate(el=>{
+        const toast=el.getBoundingClientRect(),button=document.querySelector('[data-reply=exception]').getBoundingClientRect();
+        return el.hidden||toast.bottom<=button.top||toast.top>=button.bottom;
+      })).toBe(true);
+    }
+    const record=async cause=>{
+      await page.selectOption('#shift-cause',cause);
+      await page.click('#shift-record');
+    };
+    if(id==='11'){
+      await expect(page.locator('#shift-hpa')).toContainText('500m / 0 Mi');
+      await expect(page.locator('.yaml-nodes')).toContainText('1024/1024 Mi');
+      await record('ramCapacity');
+      await page.selectOption('[data-setting=policy]',lang==='pt'?'ca':'karpenter');
+      await advance(1);
+      await expect(page.locator('.yaml-nodes > div')).toHaveCount(lang==='pt'?6:4);
+    }else if(id==='09'){
+      await record('capacity');
+      await page.fill('#sc-count','23');
+      await page.click('#sc-apply');
+      await advance(4);
+      await send('verify');
+      await expect(page.locator('#sc-normal')).toBeHidden();
+      await send('exception');
+      await expect(page.locator('#shift-limit')).toContainText('0.600');
+    }else{
+      await record('zone');
+      await send('reserve');await advance(2);
+      await expect(page.locator('.yaml-nodes')).toContainText('· C');
+      if(id==='10'){
+        await record('database');
+        await page.selectOption('#shift-pool','8');
+      }
+    }
+    await advance(4);await send('verify');
+    await page.click('#sc-normal');await advance(6);
+    if(['08','10'].includes(id))await send('primary');
+    await send('verify');
+    await page.selectOption('#shift-status','resolved');
+    await page.click('#shift-send');
+    await send('finish');
+    await expect(page.locator('.shift-report pre')).toContainText(/Plantão encerrado|Shift closed/);
+    expect(await page.locator('.scaling').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
+for(const lang of ['pt','en'])test('12 · alerta durante o monitoramento · '+lang,async({page})=>{
+  if(lang==='en')await page.setViewportSize({width:375,height:812});
+  const errors=await open(page,'sim/oncall/12',lang);
+  const ack=page.locator('[data-reply=ack]');
+  await expect(ack).toBeDisabled();
+  await page.click('#shift-start');
+  await expect(ack).toBeEnabled({timeout:8000});
+  await expect(page.locator('.shift-strip')).toContainText('P1');
+  await expect(page.locator('#sc-play')).toContainText(/Rodar|Play/);
+  await page.click('#sc-back');
+  await expect(ack).toBeDisabled();
+  await page.click('#sc-next');
+  await ack.click();
+  await page.click('a[href="#sim/oncall/12/2"]');
+  await expect(page.locator('#shift-start')).toBeVisible();
+  await expect(ack).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+for(const lang of ['pt','en'])test('Comparar plantões concluídos · '+lang,async({page})=>{
+  if(lang==='en')await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/oncall/11',lang);
+  const reply=id=>page.click('[data-reply="'+id+'"]');
+  const advance=async n=>{for(let i=0;i<n;i++)await page.click('#sc-next')};
+  const finish=async policy=>{
+    await reply('ack');await reply('inspect');
+    await page.selectOption('#shift-cause','ramCapacity');
+    await page.click('#shift-record');
+    await page.selectOption('[data-setting=policy]',policy);
+    await advance(5);await reply('verify');
+    await page.click('#sc-normal');await advance(6);await reply('verify');
+    await page.selectOption('#shift-status','resolved');
+    await page.click('#shift-send');await reply('finish');
+  };
+  await finish('ca');
+  await expect(page.locator('#shift-compare')).toBeEmpty();
+  await page.click('#shift-repeat');
+  await advance(1);
+  await finish('karpenter');
+  await expect(page.locator('#shift-compare tbody tr')).toHaveCount(7);
+  await expect(page.locator('[data-metric=ack] small')).toHaveText('+0:15');
+  await expect(page.locator('[data-metric=failed] small')).toHaveText(/^\+/);
+  await page.click('#shift-ai');
+  await expect(page.locator('.shift-report textarea')).not.toHaveValue(/Mesmo plantão|Same shift/);
+  expect(await page.locator('.scaling').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+for(const lang of ['pt','en'])test('Orientação opcional sem avançar o relógio · '+lang,async({page})=>{
+  if(lang==='pt')await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/oncall/01',lang);
+  const level=page.locator('#shift-level'),hint=page.locator('#shift-hint');
+  const initial=await page.locator('#sc-alert').textContent();
+  await expect(hint).toBeHidden();
+  await level.selectOption('Medium');
+  await expect(page.locator('#sc-alert')).not.toHaveText(initial);
+  await level.selectOption('Hard');
+  await hint.click();await hint.click();
+  await expect(page.locator('#shift-clue')).toHaveText(initial);
+  await expect(page.locator('#sc-time')).toContainText('0:00 /');
+  await page.click('[data-reply=ack]');
+  await expect(page.locator('#shift-clue')).toBeEmpty();
+  await expect(page.locator('#shift-volume')).toContainText('13500');
+  await page.locator('#sc-seek').press('End');
+  await expect(page.locator('.shift-report pre')).toContainText(/Hard · (Dicas abertas|Hints opened) 1/);
+  await page.click('#sc-reset');
+  await expect(level).toHaveValue('Hard');
+  await page.locator('#sc-seek').press('End');
+  await expect(page.locator('.shift-report pre')).toContainText(/Hard · (Dicas abertas|Hints opened) 0/);
+  expect(await page.locator('.scaling').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});

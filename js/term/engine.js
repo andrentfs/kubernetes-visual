@@ -121,12 +121,25 @@ const API_LOGS=(t)=>[
 /* ---------- derive cluster state ---------- */
 function terminal(read){
 let ST=null,CTX=null,LANG='pt',HIST=[],HI=-1,REAL={};
-const workspace=!read&&window.K8SPracticeShell?.create({
- example:name=>fileOf(ST.lesson,name),names:()=>LS[ST.lesson]||[],readonly:ro,
- command:line=>single(line,true),
+let practice=null,readyTimer,sceneView;
+function command(line,readFile){
+ if(!practice)return single(line,true);
+ const args=tok(line);
+ const change=practice.execute(args,readFile);
+ if(change)return change;
+ const result=single(line,true);
+ if(result)result.confirmation=practice.receipt(args,result);
+ return result;
+}
+const workspace=window.K8SPracticeShell?.create({
+ example:name=>read?null:fileOf(ST.lesson,name),names:()=>read?[]:LS[ST.lesson]||[],readonly:ro,
+ command,
  filter:(rows,args)=>{
-  const result=pipe({txt:rows.join('\n')},['',args]);
-  return result.txt===''?[]:result.txt.split('\n');
+  let indices;
+  const txt=rows.map(row=>typeof row==='string'?row:row.text).join('\n');
+  const result=pipe({txt},['',args],kept=>{indices=kept});
+  if(args[0]==='base64')return result.txt?result.txt.split('\n'):[];
+  return indices.map(i=>rows[i]);
  }
 });
 function derive(c){
@@ -558,7 +571,7 @@ function top(s,f){const what=RT[f.rest[1]]||f.rest[1];
 /* ---------- mutations ---------- */
 function newPod(s,owner,lb,node){const name=`${owner.name}-${hs(owner.name+s.lesson,9)}-${hs(owner.name+Math.random(),5)}`;return{name,lb,ns:'default',node,ip:ipFor(name,node),owner,containers:[owner.name.replace(/-v\d$/,'')],labels:{app:owner.name.replace(/-v\d$/,''),'pod-template-hash':hs(owner.name+s.lesson,9)},image:IMG[owner.name]||IMG[lb]||'loja/'+lb+':1.0',status:'ContainerCreating',ready:false,restarts:0,age:'1s',phase:'Pending'}}
 function scale(s,f){const t=(f.rest[1]||'').replace(/^(deploy|deployment|deployments)\//,'');const name=f.rest[2]||(t.includes('/')?t.split('/')[1]:t);const dn=/^(deploy|deployment|deployments)$/.test(f.rest[1])?f.rest[2]:t;
- const d=s.deps[dn];if(!d)return err404('deployments.apps',dn||'');const n=+f.kv.replicas;if(!(n>=0))return{txt:'error: --replicas=COUNT is required, and COUNT must be greater than or equal to 0',err:1};
+ const d=s.deps[dn];if(!d)return err404('deployments.apps',dn||'');const n=+f.kv.replicas;if(!Number.isInteger(n)||n<0||n>100)return{txt:'error: --replicas=COUNT is required, and COUNT must be greater than or equal to 0',err:1};
  const mine=s.pods.filter(p=>p.owner?.name===dn&&!p.gone&&p.status!=='Terminating');
  if(n>mine.length){const nodes=s.nodes.filter(x=>x.ready&&x.name!=='controlplane');for(let i=mine.length;i<n;i++){const p=newPod(s,mine[0]?.owner||{kind:'Deployment',name:dn},mine[0]?.lb||dn,nodes[i%nodes.length].name);s.pods.push(p);setTimeout(()=>{p.status='Running';p.ready=true;p.phase='Running';p.age='14s';d.ready++},4000)}}
  else mine.slice(n).forEach(p=>{p.status='Terminating';p.ready=false;setTimeout(()=>{p.gone=1},3000)});
@@ -785,6 +798,13 @@ function incidentQuery(s,verb,f,argv){
 function exec(line){
  const raw=line.trim();
  if(!workspace||!raw)return single(raw);
+ if(read&&/^(help|k help|kubectl help|\?|kubectl --help)$/.test(raw)){
+  const r=single('help');
+  r.txt+='\n\n'+(LANG==='pt'?'Arquivos desta tentativa':'Files in this attempt')+
+   '\n  k get pods > pods.txt\n  cat pods.txt | more\n  ls · grep · head · tail · tac · tee · wc -l';
+  return r;
+ }
+ if(read)return workspace.execute(raw,LANG);
  // Keep authored compound examples, placeholders and simulated system paths.
  if(/^cp \/etc\/kubernetes\/manifests\/kube-apiserver\.yaml \/root\/(?:kube-apiserver\.yaml\.bak)?$/.test(raw))
   return {txt:'',note:LANG==='pt'?'# Exemplo de backup simulado. /root não faz parte da área de prática.':'# Simulated backup example. /root is outside the practice area.'};
@@ -796,6 +816,11 @@ function exec(line){
   const r=single(raw);
   r.txt+='\n'+(LANG==='pt'?'Arquivos da prática · somente nesta lição':'Practice files · this lesson only')+
    '\n  pwd · ls · cd · mkdir · touch · cp · mv · rm\n  echo · cat · tac · more · grep · head · tail · wc -l · sort · uniq · tee\n  >  >>  <  |  2>  2>>  2>&1\n  k get pods -A > pods.txt\n  tac pods.txt | more';
+  const mission=practice?.snapshot();
+  if(mission)r.txt+='\n\n'+(LANG==='pt'?'Deployment local · 0 a 12 réplicas · Restaurar cena preserva arquivos':
+    'Local Deployment · 0 to 12 replicas · Restore scene keeps files')+
+    '\n  k get deploy api -o yaml > api.yaml\n  k scale deploy/api --replicas='+mission.goal+
+    '\n  k get pods\n  k set image deploy/api api=loja/api:2\n  k rollout history deploy/api\n  k rollout undo deploy/api\n  k apply -f api.yaml';
   return r;
  }
  return workspace.execute(raw,LANG);
@@ -830,6 +855,14 @@ function single(line,parsed=false){const s=ST,so=s.so;let raw=line.trim().replac
  if(argv[0]!=='kubectl'){if(/^(alias|export|source|complete)\b/.test(argv[0]))return{txt:''};return{txt:`bash: ${argv[0]}: command not found\n`+T[LANG].unknownCmd(argv[0]),err:1}}
  if(so.apiDown)return{txt:'The connection to the server 192.168.1.10:6443 was refused - did you specify the right host or port?',err:1,hiE:['api','kc']};
  const verb=argv[1],f=parseArgs(argv.slice(1));
+ if(!read&&['get','describe','logs'].includes(verb)){
+  const missing=[f.ns,f.o,f.l,f.c,...Object.values(f.kv)].some(v=>v===undefined||v===''||typeof v==='string'&&v.startsWith('-'));
+  if(missing)return {err:1,txt:LANG==='pt'?'Falta o valor de uma opção. Use help.':'Missing option value. Use help.'};
+  const flags=['no-headers','sort-by','field-selector','as','tail','since','context'];
+  if(f.unknown||Object.keys(f.kv).some(key=>!flags.includes(key)))
+   return {err:1,txt:LANG==='pt'?'Opção não simulada. Use help.':'Unsupported option. Use help.'};
+ }
+ if(!read&&verb==='create'&&f.kv.replicas!=null&&!/^(?:\d{1,2}|100)$/.test(f.kv.replicas))return {txt:'error: --replicas must be 0–100',err:1};
  if(read)return pipe(incidentQuery(s,verb,f,argv),parts);
  if(verb==='auth'&&f.rest[1]==='can-i'){
   const invalid=Object.keys(f.kv).find(key=>!['as','subresource'].includes(key));
@@ -857,8 +890,9 @@ function pipeCount(args){
  const count=args[1]==='-n'?args[2]:(args[1]||'10').replace(/^-(?:n)?/,'');
  return /^\d+$/.test(count)?Number(count):0;
 }
-function pipe(r,parts){if(!r||r.clear)return r;let txt=r.txt||'',rows=txt.split('\n').map((_,i)=>i);
+function pipe(r,parts,track){if(!r||r.clear)return r;let txt=r.txt||'',rows=txt.split('\n').map((_,i)=>i);
  for(const p of parts.slice(1)){const a=Array.isArray(p)?p:tok(p);if(a[0]==='grep'){let A=0,B=0,pat=null;const fl=new Set();for(let i=1;i<a.length;i++){const x=a[i];let m=/^-([ABC])(\d*)$/.exec(x);if(m){const n=+(m[2]||a[++i]||0);if(m[1]!=='B')A=n;if(m[1]!=='A')B=n;continue}if(/^-[a-zA-Z]+$/.test(x)){[...x.slice(1)].forEach(c=>fl.add(c));continue}if(pat==null)pat=x}pat=pat||'';const inv=fl.has('v'),ic=fl.has('i');const needle=ic?pat.toLowerCase():pat;const ls=txt.split('\n');const keep=new Set();ls.forEach((l,i)=>{if((ic?l.toLowerCase():l).includes(needle)!==inv)for(let j=Math.max(0,i-B);j<=Math.min(ls.length-1,i+A);j++)keep.add(j)});rows=rows.filter((_,i)=>keep.has(i));txt=ls.filter((_,i)=>keep.has(i)).join('\n')}else if(a[0]==='base64'&&(a.includes('-d')||a.includes('--decode'))){rows=[];try{txt=atob(txt.trim())}catch(e){txt='base64: invalid input'}}else if(a[0]==='tail'){const n=pipeCount(a);rows=n?rows.slice(-n):[];txt=n?txt.split('\n').slice(-n).join('\n'):''}else if(a[0]==='head'){const n=pipeCount(a);rows=rows.slice(0,n);txt=txt.split('\n').slice(0,n).join('\n')}else if(a[0]==='wc'&&a.includes('-l')){rows=[];txt=String(txt.split('\n').filter(Boolean).length)}else rows=[]}
+ if(track)track(rows);
  if(read)r.observations=(r.observations||[]).filter(o=>rows.includes(o.row)).map(o=>({...o,row:rows.indexOf(o.row)}));
  return{...r,txt}}
 function dispatch(s,verb,f,argv){const one=f.rest[2];
@@ -872,6 +906,8 @@ function dispatch(s,verb,f,argv){const one=f.rest[2];
   else if(R==='leases')r=f.ns!=='kube-node-lease'?{txt:`No resources found in ${f.ns||'default'} namespace.\n# ${LANG==='pt'?'Dica: os leases dos nodes ficam no namespace kube-node-lease (-n kube-node-lease)':'Tip: node leases live in the kube-node-lease namespace (-n kube-node-lease)'}`}:{txt:table(s.nodes.map(n=>[n.name,n.name,n.ready?'30d':'30d']),['NAME','HOLDER','AGE'])+`\n# ${LANG==='pt'?'Cada kubelet renova o seu lease a cada 10 s. Veja: kubectl get lease node-1 -n kube-node-lease -o yaml':'Each kubelet renews its lease every 10 s. See: kubectl get lease node-1 -n kube-node-lease -o yaml'}`,hiE:s.nodes.map(n=>n.eid).filter(Boolean)};
   else if(R==='namespaces'){let L=[['default','Active','30d','kubernetes.io/metadata.name=default'],['kube-node-lease','Active','30d','kubernetes.io/metadata.name=kube-node-lease'],['kube-public','Active','30d','kubernetes.io/metadata.name=kube-public'],['kube-system','Active','30d','kubernetes.io/metadata.name=kube-system'],...(s.so.nsList||[]).map(x=>[x[0],'Active','2d',x[1]||'kubernetes.io/metadata.name='+x[0]])];if(n)L=L.filter(x=>x[0]===n);if(!L.length)r=err404('namespaces',n);else r={txt:table(L.map(x=>f.labels?x:x.slice(0,3)),['NAME','STATUS','AGE',...(f.labels?['LABELS']:[])])}}
   else if(R==='pv')r=getPV(s,f,n);else if(R==='storageclasses')r=getSC(s);else if(R==='configmaps')r=getCM(s,f,n);else if(R==='secrets')r=getSecret(s,f,n);else if(R==='networkpolicies')r=getNetpol(s,f,n);else if(/^(gateways|gatewayclasses|httproutes)$/.test(R))r=getGW(s,R);
+  if(R==='deployments'&&f.o==='yaml'&&!r.err&&practice&&(!n||n==='api')&&!f.all&&(!f.ns||f.ns==='default'))
+   return {txt:practice.manifest()};
   if(R==='deployments'&&f.o==='yaml'&&!r.err){const t=fileOf(s.lesson,'deployment.yaml');if(t&&(!n||t.split(/\r?\n/).some(line=>line.trim()==='name: '+n)))r={txt:t+`\nstatus:\n  replicas: ${(s.deps[n]||Object.values(s.deps)[0]||{replicas:3}).replicas}\n  readyReplicas: ${(s.deps[n]||Object.values(s.deps)[0]||{ready:3}).ready}`}}
   if(r&&f.o==='yaml'&&!/^(pods|configmaps|secrets|deployments)$/.test(R)&&!r.err)r={...r,txt:`# (${LANG==='pt'?'simulado: YAML completo só para pods':'simulated: full YAML only for pods'})\n`+r.txt};
   return r||{err:1,txt:T[LANG].unknownCmd('get '+k)}}
@@ -1022,16 +1058,76 @@ function run(line){if(busy){QUEUE.push(line);return}line=line.trim();if(!line)re
  out.append(outputRow(line,'cm'));out.scrollTop=out.scrollHeight;
  let r;try{r=exec(line)}catch(e){r={txt:'error: '+e.message,err:1};console.error(e)}
  if(r&&r.clear){out.replaceChildren();return}
- busy=true;const fin=()=>{busy=false;if(r.hi||r.hiE)hiFn([...(r.hi||[]).flatMap(p=>p.eid||[]),...(r.hiE||[])]);if(QUEUE.length)run(QUEUE.shift())};
+ busy=true;const fin=()=>{busy=false;practice?.confirm(r.confirmation);if(r.hi||r.hiE)hiFn([...(r.hi||[]).flatMap(p=>p.eid||[]),...(r.hiE||[])]);if(QUEUE.length)run(QUEUE.shift())};
  const after=()=>{if(r.note)print(r.note,'nt',fin);else fin()};
  const w=()=>{if(r.watch&&r.watch.length){let k=0;const nx=()=>{if(k>=r.watch.length){after();return}const l=r.watch[k++];timer=setTimeout(()=>print(l,/^#/.test(l)?'nt':'',nx),900)};nx()}else after()};
  if(r.page&&!r.err&&r.txt.split('\n').length>8){
   pager={rows:r.txt.split('\n'),pos:0,finish:w};pageMore(8);
  }else if(r.txt==='')w();else print(r.txt||'',r.err?'er':'',w)}
-function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;
+function loadStep(c,interactive=false){
+ clearTimeout(readyTimer);
+ ST=derive(c);
+ practice=window.K8SDeploymentPractice?.create(ST,{
+  newPod,lang:()=>LANG,changed:interactive?refreshPractice:()=>{}
+ });
+ ST.editableApi=!!practice;
+}
+function refreshPractice(view){
+ if(!view||!root)return;
+ const pt=LANG==='pt';
+ const status=root.querySelector('.tdisc span');
+ const goal=pt?'Deixe api com '+view.goal+' réplicas prontas. Confira com get deploy ou get pods.':
+  'Bring api to '+view.goal+' ready replicas. Verify with get deploy or get pods.';
+ status.textContent=(pt?'Simulação local · ':'Local simulation · ')+(view.done?
+  (pt?'✓ Missão concluída. Você verificou as réplicas prontas.':'✓ Mission complete. You verified the ready replicas.'):goal);
+ root.querySelector('.tdisc').classList.toggle('verified',view.done);
+ const summary=root.querySelector('.tscene');
+ summary.hidden=!view.active;
+ summary.textContent=view.active?'api · '+view.ready+'/'+view.count+(pt?' prontos':' ready')+' · '+view.image:'';
+ const restore=root.querySelector('.trestore');
+ restore.hidden=!view.active;
+ restore.textContent=pt?'Restaurar cena':'Restore scene';
+ if(!view.active)return;
+ sceneView(view);
+ clearTimeout(readyTimer);
+ if(view.ready<view.count){
+  const current=practice;
+  readyTimer=setTimeout(()=>{if(current===practice)current.settle();},1200);
+ }
+}
+function restoreScene(){
+ if(!CTX)return;
+ cancelOutput();
+ loadStep(CTX,true);
+ sceneView(null);
+ drawChips(CTX);
+ inp.value='';inp.focus({preventScroll:true});
+}
+function drawChips(c){
+ ui();
+ const view=practice?.snapshot();
+ root.querySelector('.trestore').hidden=true;
+ root.querySelector('.tscene').hidden=true;
+ root.querySelector('.tdisc').classList.remove('verified');
+ if(view)refreshPractice(view);
+ const commands=suggest(ST,c.cmd);
+ if(view){
+  const examples=['k scale deploy/api --replicas='+view.goal,'k get deploy api -o wide','k set image deploy/api api=loja/api:2.0'];
+  for(const cmd of examples)if(!commands.includes(cmd))commands.push(cmd);
+ }
+ chipsEl.replaceChildren(...commands.map(cmd=>{
+  const button=document.createElement('button');
+  button.type='button';button.dataset.c=cmd;button.textContent=cmd;
+  return button;
+ }));
+}
+function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;sceneView=o.scene;
  root.innerHTML=`<div class="thd"><span class="tdots"><i></i><i></i><i></i></span><b class="ttl"></b><em class="tsim"></em><button type="button" class="tclr"></button></div><p class="tdisc"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span></span></p><div class="tchips"><span class="ttry"></span><span class="tcl"></span></div><div class="tout" role="log" aria-live="polite"></div><label class="tin"><b>$</b><input type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="kubectl"></label>`;
  out=root.querySelector('.tout');inp=root.querySelector('input');chipsEl=root.querySelector('.tcl');
  root.querySelector('.thd').insertAdjacentHTML('beforeend','<button class="treset" type="button"></button>');
+ root.querySelector('.tdisc').insertAdjacentHTML('beforeend','<button type="button" class="trestore" hidden></button>');
+ root.querySelector('.tdisc').insertAdjacentHTML('afterend','<div class="tscene" role="status" hidden></div>');
+ root.querySelector('.trestore').onclick=restoreScene;
  root.querySelector('.tin').insertAdjacentHTML('beforebegin','<div class="tpage" hidden><span role="status"></span><button type="button" data-lines="8"></button><button type="button" data-lines="1"></button><button type="button" data-lines="0"></button></div>');
  root.querySelector('.tpage').onclick=e=>{if(e.target.dataset.lines!=null)pageMore(Number(e.target.dataset.lines));};
  root.addEventListener('keydown',e=>{
@@ -1043,7 +1139,7 @@ function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;
  },true);
  root.querySelector('.treset').onclick=()=>{
   if(!confirm(LANG==='pt'?'Apagar os arquivos da prática e o histórico desta lição?':'Clear practice files and history for this lesson?'))return;
-  cancelOutput();workspace.reset();HIST=[];HI=0;out.replaceChildren();inp.value='';inp.focus();
+  workspace.reset();HIST=[];HI=0;out.replaceChildren();restoreScene();
  };
  window.K8SCOMPLETE?.bind(inp,()=>ST,fragment=>workspace.names(fragment));
  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=inp.value;inp.value='';run(v)}else if(e.key==='ArrowUp'){if(HI>0){HI--;inp.value=HIST[HI];e.preventDefault()}}else if(e.key==='ArrowDown'){if(HI<HIST.length-1){HI++;inp.value=HIST[HI]}else{HI=HIST.length;inp.value=''}e.preventDefault()}else if(e.key==='l'&&e.ctrlKey){out.replaceChildren();e.preventDefault()}e.stopPropagation()});
@@ -1056,32 +1152,50 @@ function ui(){const t=T[LANG];
  root.querySelectorAll('.tpage button').forEach((b,i)=>b.textContent=labels[i]);
  root.querySelector('.ttl').textContent=t.title;root.querySelector('.tsim').textContent=t.sim;root.querySelector('.tsim').title=t.disc;root.querySelector('.tdisc span').textContent=t.disc;root.querySelector('.tclr').textContent=t.clear;root.querySelector('.ttry').textContent=t.try;inp.placeholder=t.ph}
 function step(c){if(!root)return;LANG=c.lang;const on=LESSONS.includes(c.lesson);root.hidden=!on;if(!on)return;ui();
- const key=c.lesson+'-'+c.step+'-'+LANG;if(key===lastKey)return;
+ const key=c.lesson+'-'+c.step+'-'+LANG;
+ const same=CTX?.lesson===c.lesson&&CTX.step===c.step;
+ const newLesson=ST?.lesson!==c.lesson;
  cancelOutput();
- const newLesson=!lastKey.startsWith(c.lesson+'-');lastKey=key;CTX=c;
- ST=derive(c);
+ CTX=c;
+ if(!same||!practice?.snapshot().active)loadStep(c,true);
  if(newLesson)out.replaceChildren();
- else if(out.children.length)out.append(outputRow(`── ${T[LANG].step} ${c.step+1} · ${c.title} ──`,'sep'));
- chipsEl.replaceChildren(...suggest(ST,c.cmd).map(cmd=>{
-  const button=document.createElement('button');
-  button.type='button';
-  button.dataset.c=cmd;
-  button.textContent=cmd;
-  return button;
- }));
+ else if(key!==lastKey&&out.children.length)out.append(outputRow('── '+T[LANG].step+' '+(c.step+1)+' · '+c.title+' ──','sep'));
+ lastKey=key;
+ drawChips(c);
  inp.value=c.cmd||'';out.scrollTop=out.scrollHeight}
 function runNow(cmd){if(!root||root.hidden)return;root.scrollIntoView({behavior:'smooth',block:'nearest'});inp.value='';run(cmd);inp.focus({preventScroll:true})}
-if(read)return {
- execute(line,lang='pt'){
-  ST=read(); LANG=lang; HIST.push(line);
-  const result=exec(line);
-  return {observations:[],...JSON.parse(JSON.stringify(result))};
- },
- history:()=>HIST.slice()
-};
-return {cancelOutput,createSession:terminal,targets:epsOf,init,step,run:runNow,has:id=>LESSONS.includes(id),T:()=>T[LANG],_exec:exec,_state:()=>ST,
+if(read){
+ let pending=null;
+ function nextPage(n=8){
+  if(!pending||n===0||read().revision!==pending.revision){pending=null;return null;}
+  const {rows,start,observations}=pending;
+  const end=Math.min(rows.length,start+(n===1?1:8));
+  pending.start=end;
+  if(end===rows.length)pending=null;
+  return {txt:rows.slice(start,end).join('\n'),more:!!pending,position:end,total:rows.length,
+   observations:observations.filter(o=>o.row>=start&&o.row<end).map(o=>({...o,row:o.row-start}))};
+ }
+ return {
+  execute(line,lang='pt'){
+   pending=null;
+   ST=read();LANG=lang;HIST.push(line);
+   const result={observations:[],...JSON.parse(JSON.stringify(exec(line)))};
+   if(result.page&&result.txt.split('\n').length>8){
+    pending={rows:result.txt.split('\n'),start:0,revision:ST.revision,observations:result.observations};
+    return nextPage();
+   }
+   return result;
+  },
+  nextPage,names:fragment=>workspace?.names(fragment)||[],history:()=>HIST.slice()
+ };
+}
+function leave(){
+ cancelOutput();clearTimeout(readyTimer);
+ if(practice){practice=null;CTX=null;lastKey='';}
+}
+return {cancelOutput:leave,repaint:()=>{const view=practice?.snapshot();if(view?.active)sceneView(view);return !!view?.active;},createSession:terminal,targets:epsOf,init,step,run:runNow,has:id=>LESSONS.includes(id),T:()=>T[LANG],_exec:exec,_state:()=>ST,
  /* test hooks: build the simulated state without the DOM */
- _load:c=>{LANG=c.lang||'pt';ST=derive(c);return ST},_lessons:()=>LESSONS.slice()};
+ _load:c=>{LANG=c.lang||'pt';loadStep(c);return ST},_practice:()=>practice,_lessons:()=>LESSONS.slice()};
 }
 window.K8STERM=terminal();
 })();

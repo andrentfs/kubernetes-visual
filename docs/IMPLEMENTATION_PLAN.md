@@ -21,7 +21,7 @@ A numeração das fases foi preservada para rastrear as decisões anteriores. **
 
 A lição de troubleshooting dá acesso aos 16 casos. A [ADR-011](adr/ADR-011-guided-incidents.md) define a experiência de investigação. A [ADR-012](adr/ADR-012-terminal-sessions.md) define como o terminal pode relatar o que foi exibido sem compartilhar uma tentativa com a aula. T1 e T2 estão disponíveis localmente. A avaliação pedagógica com alunos segue pendente.
 
-A [ADR-039](adr/ADR-039-advanced-terminal.md) propõe as etapas T3.1 a T3.5 para o terminal das aulas. T3.1 está publicada. T3.2 acrescenta diretórios virtuais, cópias, filtros e redirecionamento de erros. T3.3 está em andamento com autocomplete de caminhos e opções de RBAC. T3.4 e T3.5 cobrem o diagrama e as missões práticas.
+A [ADR-039](adr/ADR-039-advanced-terminal.md) reúne o shell em memória, a conclusão contextual por Tab, a prática de Deployment e a comprovação por arquivos no laboratório. Consulte o [roteiro de validação](VALIDACAO-LOCAL.md) e o [índice de decisões](adr/README.md).
 
 Os dois primeiros casos começam com o mesmo chamado.
 
@@ -110,7 +110,7 @@ A1 e A2 implementados no [Playground de autoscaling](adr/ADR-026-autoscaling.md)
 
 #### Plantões SRE progressivos
 
-A [ADR-033](adr/ADR-033-sre-shifts.md) organiza seis grupos de incidentes. Há sete ambientes locais de `#sim/oncall/01` até `#sim/oncall/07`. P1 inclui teto do HPA, métricas ausentes, capacidade fixa e uma variante de rede. P2 inclui disputa por conexões. P3 simula vazamento de memória e reversão de versão. P4 combina saturação de CPU e banco. O piloto de P5 permite sortear outro ambiente e analisar o relatório com ChatGPT ou Claude. Fila persistente, falha de zona, restrições adicionais de orçamento e integração ao desempenho seguem em planejamento.
+A [ADR-033](adr/ADR-033-sre-shifts.md) organiza seis grupos de incidentes. Há sete ambientes locais de `#sim/oncall/01` até `#sim/oncall/07`. P1 inclui teto do HPA, métricas ausentes, capacidade fixa e uma variante de rede. P2 inclui disputa por conexões. P3 simula vazamento de memória e reversão de versão. P4 combina saturação de CPU e banco. O piloto de P5 permite sortear outro ambiente e analisar o relatório com ChatGPT ou Claude. O banco conserva a fila entre ciclos. As prévias 08 a 11 cobrem falha de zona, exceção de orçamento, falha regional com banco e agendamento por memória. A prévia 12 começa com o serviço saudável e oferece nove variantes temporizadas. A integração ao desempenho depende de validação com alunos.
 
 ### Fase 5 — Plataforma educacional
 
@@ -119,7 +119,7 @@ A [ADR-033](adr/ADR-033-sre-shifts.md) organiza seis grupos de incidentes. Há s
 | ID | Entregue | Próximo resultado verificável |
 |---|---|---|
 | E1 | Páginas, dicas e checklist CKA, CKAD e CKS. | Organizar Fundamentos, CKA, CKAD, Redes, Troubleshooting e Operações avançadas com pré-requisitos, objetivos e navegação por trilha. Preservar CKS e os vínculos com KCNA/KCSA. |
-| E2 | Perguntas por lição, revisão de módulo, simulados e revisão espaçada de erros. | Filtrar revisão por certificação, começando pelos vínculos KCNA/KCSA existentes. Preservar prazos e itens dos outros filtros. |
+| E2 | Perguntas por lição, revisão de módulo, simulados e revisão espaçada de erros. | Implementado localmente. A revisão filtra por KCNA e KCSA sem duplicar respostas ou alterar prazos de itens ocultos. |
 | E3 | Progresso, checklist, revisão, histórico de respostas, backup e restauração com prévia. | Retomar o passo após reabrir, guardar favoritos e oferecer opção explícita de zerar progresso. |
 | E4 | Busca de lições. | Integrar glossário com definição, lição e fonte oficial nos dois idiomas. |
 
@@ -128,8 +128,8 @@ A [ADR-008](adr/ADR-008-retrieval-and-spaced-review.md) tem as etapas implementa
 ### Fase 6 — Consolidação
 
 - **C1 · Acessibilidade.** Testar teclado, foco, contraste e equivalência textual desde o piloto. Para a auditoria WCAG 2.2 AA, combinar axe e revisão manual. O [teste de movimento](../tests/e2e/motion.spec.mjs) preserva a animação didática com pausa manual. Rever a antiga meta de parar pacotes automaticamente antes de alterar esse comportamento.
-- **C2 · Desempenho.** Idioma da lição sob demanda entregue. Medir o custo dos bancos de revisão, verificar deslocamentos no celular e hospedar a fonte localmente. Executar `make lighthouse NAME=after` nas mesmas condições da [medição inicial](lighthouse/README.md). Registrar diferenças mobile e desktop e justificar desvios da meta de 90 em desempenho.
-- **C3 · Páginas por lição.** Páginas e sitemap entregues. Corrigir a [data fixa de modificação](../scripts/gen-lesson-pages.mjs) ou omiti-la quando não houver data confiável. Preservar links antigos.
+- **C2 · Desempenho.** Idioma da lição sob demanda entregue. Medir o custo dos bancos de revisão, verificar deslocamentos no celular e conferir o carregamento da fonte já hospedada localmente. Executar `make lighthouse NAME=after` nas mesmas condições da [medição inicial](lighthouse/README.md). Registrar diferenças mobile e desktop e justificar desvios da meta de 90 em desempenho.
+- **C3 · Páginas por lição.** Páginas e sitemap entregues. O [gerador](../scripts/gen-lesson-pages.mjs) omite a data de modificação sem fonte confiável e mantém as 69 URLs.
 
 ## Validação e publicação
 

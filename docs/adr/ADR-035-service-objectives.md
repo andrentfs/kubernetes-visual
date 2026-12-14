@@ -12,11 +12,17 @@ No [primeiro cenário](../../js/sim/shift.js), cada requisição é uma compra. 
 
 A cada 15 s, contabilizar as compras recusadas e o intervalo fora da meta com os valores anteriores à decisão. A meta de serviço usa sucesso de pelo menos 99% e p95 de até 500 ms. A estabilidade exige também métricas presentes, CPU de até 80% e nenhuma pendência em quatro amostras consecutivas. Recomeçar a contagem na mudança de fase. Exigir uma compra de teste em cada fase.
 
+### Contagem de compras
+
+O painel e o relatório acumulam as solicitações dos intervalos já transcorridos. Em cada ciclo, o número oferecido é o volume da amostra anterior. As recusas são arredondadas uma vez por ciclo e as conclusões são a diferença. O modelo resolve cada compra no próprio intervalo. A fila representa reconexões internas, sem criar compras adicionais. No instante inicial os totais são zero, mesmo com carga instantânea visível. Sem tráfego ou sem métricas a janela de estabilidade não pode ser completada.
+
 ### Conexões simuladas no ambiente 02
 
 A demanda simultânea é o menor valor entre a capacidade dos pools dos pods prontos e metade das req/s, arredondada para cima. Até 96 conexões ficam ativas. O excesso representa espera instantânea. A capacidade didática é `max(0, 6 × ativas − 7 × espera)` em req/s. Usar a maior carga entre CPU e `req/s ÷ capacidade + espera ÷ 50`. Com capacidade zero e demanda positiva, nenhuma compra é atendida. Os coeficientes são fictícios.
 
-Com nove pods e 16 conexões por pod, 48 aguardam e a capacidade cai para 240 req/s. Reduzir o pool a oito dá 72 conexões e 432 req/s de capacidade. Reduzir a quatro limita a capacidade a 216 req/s. O modelo não acumula fila entre ciclos.
+Com nove pods e 16 conexões por pod, 48 aguardam e a capacidade cai para 240 req/s. Reduzir o pool a oito dá 72 conexões e 432 req/s de capacidade. Reduzir a quatro limita a capacidade a 216 req/s.
+
+Nos ambientes 02, 07 e 10, a fila de reconexões começa vazia. Cada ciclo acumula uma tentativa por conexão em espera e drena `floor(max(0, capacidade − req/s) × 15 / 6)` tentativas. A fila fica entre 0 e 96. Enquanto houver fila, a carga mínima é `1 + fila / 96`. O relatório registra o pico da fila. Esse contador didático representa reconexões e fica separado do total de compras recusadas.
 
 ### Novas verificações de recuperação
 

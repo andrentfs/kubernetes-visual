@@ -15,3 +15,9 @@ Para o relatório, acumular a tarifa das máquinas ativas no intervalo anterior 
 ## Consequências e aceite
 
 Testar a diferença entre custo previsto, tarifa corrente e gasto acumulado. Comparar o caminho de 23 pods por US$ 0,58/h com 28 por US$ 0,66/h. Reduzir réplicas deve preservar a tarifa das máquinas ainda ativas. A troca simulada de uma máquina subutilizada reduz a tarifa em US$ 0,08/h. Voltar no tempo restaura o custo. Preços de provedores, faturamento real e aprovação de exceções ficam fora do piloto.
+
+## Prévia 09 · exceção simulada
+
+O teto inicial é US$ 0,40/h. Após investigar, o aluno pode solicitar US$ 0,60/h por 180 segundos simulados para preservar o fluxo de compras. A solicitação é fictícia, tem justificativa predefinida e fica no histórico. O teto vigente e o prazo aparecem junto da decisão.
+
+A tarifa de cada intervalo é comparada ao teto que valia no início dele. A expiração volta a aplicar o teto inicial, preserva a estabilidade técnica e bloqueia o fim do pico se o gasto ainda for alto. O histórico registra atraso mesmo se houver uma nova solicitação. A redução após o pico devolve a exceção assim que a tarifa cabe no orçamento inicial. Encerrar o incidente não apaga um prazo perdido.

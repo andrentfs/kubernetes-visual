@@ -50,3 +50,8 @@ test('main runners cover every browser spec exactly once',()=>{
   assert.deepEqual(Object.keys(partitions).sort(),['course','practice']);
   assert.deepEqual(Object.values(partitions).flat().map(n=>n+'.spec.mjs').sort(),actual);
 });
+
+test('Deployment compartilhado seleciona terminal e simuladores, idiomas afetam todo o curso',()=>{
+  assert.equal(impact(['js/term/deployment.js']).selection,'incidents,layout,scaling,shift,term-commands,terminal,yaml');
+  assert.equal(impact(['js/locales.js']).selection,'all');
+});

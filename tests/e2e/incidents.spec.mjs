@@ -126,3 +126,42 @@ test('Tab, arrow selection, Escape and history in both terminals',async({page})=
  }
  expect(errors).toEqual([]);
 });
+
+for(const lang of ['pt','en'])test('T3.5 · evidence by page and saved files · '+lang,async({page})=>{
+ if(lang==='en')await page.setViewportSize({width:375,height:800});
+ const errors=await open(page,'sim/incident/01',lang);
+ const input=page.locator('#labInput'),facts=page.locator('#labFacts');
+ const run=async command=>{await input.fill(command);await input.press('Enter')};
+ await run('k describe svc web > svc.txt');
+ await run('echo Selector: app=wbe');
+ await run('cat svc.txt | wc -l');
+ await expect(facts.locator('button')).toHaveCount(0);
+ await run('echo linha > linhas');
+ await run('cat linhas linhas linhas linhas linhas linhas linhas linhas svc.txt > tudo');
+ await run('more tudo');
+ await expect(page.locator('#labPager')).toBeVisible();
+ await expect(facts.locator('button')).toHaveCount(0);
+ await input.press('q');
+ await expect(page.locator('#labPager')).toBeHidden();
+ await run('more tudo');
+ await page.click('#labPager [data-page="8"]');
+ await expect(facts).toContainText('app=wbe');
+ await expect(page.locator('#labPager')).toBeVisible();
+ await input.press('Space');
+ await run('k get po --show-labels | tee pods.txt');
+ await page.selectOption('[name=cause]','selector');
+ await page.selectOption('[name=proof]','labels');
+ await page.click('#diagnose button');
+ await page.click('[data-fix=selector]');
+ await run('cat svc.txt');
+ await expect(facts.locator('button')).toHaveCount(0);
+ await run('k get endpointslices > ok.txt');
+ await expect(facts.locator('button')).toHaveCount(0);
+ await run('cat ok.txt');
+ await page.click('[data-act=retry]');
+ await expect(page.locator('#labStatus')).toHaveText('HTTP 200');
+ await page.click('[data-act=reset]');
+ await run('cat ok.txt');
+ await expect(page.locator('#labLog')).toContainText(/inexistente|No such file/);
+ expect(errors).toEqual([]);
+});

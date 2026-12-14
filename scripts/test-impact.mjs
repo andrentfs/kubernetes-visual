@@ -21,6 +21,7 @@ export const partitions = {
     'share','shift','sim','study','term-commands','terminal','training','yaml'],
 };
 const rules = [
+  [/^js\/term\/deployment\.js$/, ['terminal','scaling']],
   [/^css\/app\.css$/, ['layout','lessons']],
   [/^js\/term\/(engine|completion|shell|files|practice|lessons)\.js$/, ['terminal']],
   [/^js\/sim\/scaling(-ui)?\.js$/, ['scaling']],

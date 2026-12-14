@@ -211,6 +211,7 @@
     recordAction(previous,a);
     window.K8SEvidence.incident(previous,state,a);
     if(state.revision!==previous.revision){
+      stopPaging();
       world=M.cluster(state.id,state.revision);
       selected=[];
     }
@@ -222,7 +223,7 @@
     const log=$('#labLog');
     const cmd=document.createElement('strong');
     cmd.textContent='$ '+record.line;
-    log.append(cmd);
+    if(record.line)log.append(cmd);
     record.txt.split('\n').forEach((text,j)=>{
       const line=document.createElement('div');
       line.id='out-'+i+'-'+j; line.tabIndex=-1; line.textContent=text;
@@ -231,9 +232,22 @@
     log.scrollTop=log.scrollHeight;
   }
 
+  function stopPaging(){
+    session.nextPage(0);
+    $('#labPager').hidden=true;
+  }
+
+  function advance(n){
+    const page=session.nextPage(n);
+    if(page)displayResult('',page);
+    else stopPaging();
+    $('#labInput').focus({preventScroll:true});
+  }
+
   function execute(line){
     if(!line)return;
     closeMenu();
+    stopPaging();
     const r=session.execute(line,LANG);
     if(r.clear){
       records.forEach(record=>{record.hidden=true});
@@ -241,6 +255,12 @@
       $('#labInput').value='';
       return;
     }
+    displayResult(line,r);
+  }
+
+  function displayResult(line,r){
+    $('#labPager').hidden=!r.more;
+    $('#labPosition').textContent=r.more?r.position+' / '+r.total:'';
     const record={line,txt:r.txt||''};
     const source=records.push(record)-1;
     print(record,source);
@@ -276,6 +296,10 @@
       <div class="labBar"><b id="labStatus" role="status"></b><button data-act="retry">↻ ${spec.rows?t('Validar','Validate'):'GET /'}</button><button data-act="pause">${U_(paused?'resume':'pause')}</button></div></div>
       <section class="card labTerm"><b>kubectl · ${t('simulado','simulated')}</b> · Tab ↹ · <button type="button" data-act="help">help</button>
       <div id="labLog" role="log" tabindex="0"></div>
+      <div id="labPager" hidden><span id="labPosition" role="status"></span>
+      <button type="button" data-page="8">${t('Página · Espaço','Page · Space')}</button>
+      <button type="button" data-page="1">${t('Linha · Enter','Line · Enter')}</button>
+      <button type="button" data-page="0">${t('Sair · Q','Quit · Q')}</button></div>
       <form id="labCommand"><span>$</span><input id="labInput" aria-label="kubectl" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="kubectl …"><button>↵ ${t('Executar','Run')}</button></form>
       <div class="labQueries">${commands.map((c,i)=>'<button data-query="'+i+'">'+c+'</button>').join('')}</div></section></div>
       <aside class="card"><h2>${t('Evidências','Evidence')}</h2><p>${spec.rows?t('Selecione um dado para rever sua origem.','Select a finding to see its source.'):t('Saúde da aplicação','Application health')+' · <b>GET /ready</b>'}</p>
@@ -284,21 +308,28 @@
     $('#labDiagram').append(viewer);
     records.forEach((r,i)=>{if(!r.hidden)print(r,i)});
     const lab=root.querySelector('.lab');
-    closeMenu=window.K8SCOMPLETE.bind($('#labInput'),()=>world);
+    stopPaging();
+    closeMenu=window.K8SCOMPLETE.bind($('#labInput'),()=>world,session.names);
     if(challenge) {
       tick();
       if(!challenge.end) clock=setInterval(tick,1000);
     } else $('#labCase').onchange=e=>{location.hash='sim/incident/'+e.target.value};
-    let index=records.length;
+    let index=session.history().length;
+    $('#labInput').oninput=()=>{if(!$('#labPager').hidden)stopPaging();};
     $('#labInput').onkeydown=e=>{
+      if(!$('#labPager').hidden){
+        const lines={' ':8,Enter:1,q:0,Q:0,Escape:0}[e.key];
+        if(lines!=null){e.preventDefault();e.stopPropagation();advance(lines);return;}
+        if(e.key.length===1||e.key.startsWith('Arrow'))stopPaging();
+      }
       if(!['ArrowUp','ArrowDown'].includes(e.key))return;
-      index=Math.max(0,Math.min(records.length,index+(e.key==='ArrowUp'?-1:1)));
-      e.target.value=records[index]?.line||'';
+      index=Math.max(0,Math.min(session.history().length,index+(e.key==='ArrowUp'?-1:1)));
+      e.target.value=session.history()[index]||'';
       e.preventDefault();
     };
     lab.onsubmit=e=>{
       e.preventDefault();
-      if(e.target.id==='labCommand'){execute($('#labInput').value.trim());index=records.length}
+      if(e.target.id==='labCommand'){execute($('#labInput').value.trim());index=session.history().length}
       else action({type:'diagnose',...Object.fromEntries(new FormData(e.target))});
     };
     lab.onchange=e=>{draft[e.target.name]=e.target.value};
@@ -306,7 +337,8 @@
       const b=e.target.closest('button');
       if(!b)return;
       const d=b.dataset;
-      if(d.query!=null){execute(commands[d.query]);index=records.length}
+      if(d.page!=null){advance(Number(d.page));return;}
+      if(d.query!=null){execute(commands[d.query]);index=session.history().length}
       if(d.source){
         if(!$('#out-'+d.source)){
           const i=Number(d.source.split('-')[0]);
@@ -316,7 +348,7 @@
         $('#out-'+d.source).focus();
       }
       if(d.fix)action({type:'fix',choice:d.fix});
-      if(d.act==='help'){execute('help');index=records.length;return}
+      if(d.act==='help'){execute('help');index=session.history().length;return}
       if(d.act==='another'||d.act==='similar'){
         drawCase(route,d.act==='similar');open(route);return;
       }

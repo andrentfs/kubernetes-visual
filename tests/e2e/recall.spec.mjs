@@ -126,3 +126,32 @@ test('inglês: perguntas, selo e Revisão traduzidos', async ({ page }) => {
   await go(page, 'revisao');
   await expect(page.locator('.rv h1')).toHaveText('Today’s review');
 });
+
+test('revisão por certificação preserva respostas compartilhadas e prazos', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 740});
+  await open(page,'intro-1');
+  const card={box:0,seen:1,right:0,due:1,last:1};
+  await page.evaluate(c=>localStorage.setItem('k8s-srs',JSON.stringify({'intro-p1':c,'images-c5':c})),card);
+  await page.reload();
+  await page.waitForFunction(()=>window.__dbg);
+  await go(page,'revisao');
+  const filter=page.locator('.rv-filter');
+  const visible=page.locator('.rv .rqc:visible');
+  await filter.getByText('KCSA').click();
+  await expect(visible).toHaveCount(1);
+  await expect(visible).toHaveAttribute('data-q','images-c5');
+  await page.locator('#study-jump').click();
+  await expect(visible.locator('.rqb').first()).toBeFocused();
+  await visible.locator('.rqb').first().click();
+  await expect(page.locator('.rqsum')).toContainText('KCSA');
+  await expect(page.locator('.rvlink i')).toHaveText('1');
+  await filter.getByText('KCNA').click();
+  await expect(visible).toHaveCount(2);
+  await expect(page.locator('.rqsum')).toBeEmpty();
+  await expect(page.locator('.rv .answered .rqb').first()).toBeDisabled();
+  await filter.getByText('Todas').click();
+  const state=await srs(page);
+  expect(state['intro-p1']).toEqual(card);
+  expect(state['images-c5'].seen).toBe(2);
+  expect(await filter.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+});

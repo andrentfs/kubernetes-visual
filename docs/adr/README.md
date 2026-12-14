@@ -1,0 +1,52 @@
+# Decisões do Kubernetes Visual
+
+Revisão local de 14/12/2026 · [Roteiro para experimentar as mudanças](../VALIDACAO-LOCAL.md) · [Plano](../IMPLEMENTATION_PLAN.md)
+
+O índice resume o estado observado no repositório. A última coluna aponta para a implementação, configuração ou teste que permite conferir cada decisão. O estado de uma publicação anterior e a eficácia pedagógica exigem verificações próprias. Os números 027 a 032 estão reservados conforme a ADR-033.
+
+## Fechamento do ciclo local
+
+- **001–009, 011–026 e 040** · Entregas presentes no repositório. As decisões de publicação das ADRs 001, 005 e 021 são regidas pela 024. As ADRs 011 e 023 ainda pedem observação de alunos para aferir o aprendizado.
+- **033–039** · Pilotos disponíveis para validação. Os seis grupos de plantão têm exemplos, com 7 ambientes no sorteio e 5 prévias. Os 18 exercícios candidatos da 038 não equivalem a 18 exercícios entregues. O terminal cobre as operações modeladas da 039.
+- **010** · Proposta parcial. A preparação técnica permite conferir lacunas. O novo idioma permanece indisponível até a tradução, revisão e decisão de publicação.
+
+Para avaliar os pilotos, use o [roteiro de validação](../VALIDACAO-LOCAL.md). O painel do curso não recebe pontos de plantão. A criação de competências e a deduplicação precisam de validação antes de qualquer integração.
+
+## Inventário
+
+| Decisão | Situação local e pendências | Onde conferir |
+|---|---|---|
+| [001 Docker e site estático](ADR-001-docker-first.md) | Implementada. A publicação segue a 024. | [docker-compose.yml](../../docker-compose.yml) |
+| [002 Separação por responsabilidade](ADR-002-file-structure.md) | Scripts clássicos com ordem explícita. | [index.html](../../index.html) |
+| [003 Idioma sob demanda](ADR-003-lazy-language.md) | O registro local restringe a escolha aos idiomas disponíveis. | [boot.js](../../js/boot.js) |
+| [004 Motor de simulação](ADR-004-simulation-engine.md) | Relógio, ações e retorno no tempo. | [sim.test.mjs](../../tests/unit/sim.test.mjs) |
+| [005 Páginas estáticas](ADR-005-lesson-pages.md) | 34 lições em dois idiomas, mais sitemap. Publicação pela 024. | [pages.test.mjs](../../tests/unit/pages.test.mjs) |
+| [006 Manifestos](ADR-006-kubeconform.md) | Extração e verificações locais. O kubeconform da esteira é uma etapa separada. | [manifests.test.mjs](../../tests/unit/manifests.test.mjs) |
+| [007 Licenças](ADR-007-license.md) | MIT para código e CC BY 4.0 para conteúdo. | [LICENSE](../../LICENSE) · [LICENSE-CONTENT.md](../../LICENSE-CONTENT.md) |
+| [008 Recuperação ativa](ADR-008-retrieval-and-spaced-review.md) | Perguntas, agendamento e revisão com filtros KCNA e KCSA. | [recall.test.mjs](../../tests/unit/recall.test.mjs) · [srs.test.mjs](../../tests/unit/srs.test.mjs) |
+| [009 Extras da comunidade](ADR-009-community-suggestions-mesh-delivery.md) | Conteúdo A–E e changelog presentes. Comunicação externa não verificada. | [extras-references.md](../../docs/extras-references.md) · [CHANGELOG.md](../../CHANGELOG.md) |
+| [010 Birmanês](ADR-010-burmese-locale.md) | Proposta parcial. Registro, leitura por ID, auditoria de lacunas e geração parametrizada em PT e EN. Tradução e aceite pendentes. | [locales.js](../../js/locales.js) · [pages.test.mjs](../../tests/unit/pages.test.mjs) |
+| [011 Incidentes](ADR-011-guided-incidents.md) | 16 casos no catálogo. Validação pedagógica pendente. | [catalog.test.mjs](../../tests/unit/catalog.test.mjs) |
+| [012 Sessões do terminal](ADR-012-terminal-sessions.md) | Isolamento e evidências por linha, revisão e página. | [incidents.test.mjs](../../tests/unit/incidents.test.mjs) |
+| [013 Caminho de rede](ADR-013-packet-path.md) | Seleção de endpoints e rastreamento de requisições. | [packet.spec.mjs](../../tests/e2e/packet.spec.mjs) |
+| [014 Histórico](ADR-014-learning-history.md) | Registro local limitado e arquivo de totais diários. | [evidence.js](../../js/recall/evidence.js) · [activity.js](../../js/recall/activity.js) |
+| [015 Competências](ADR-015-competencies.md) | Questões e etapas de incidentes vinculadas ao catálogo. | [study.test.mjs](../../tests/unit/study.test.mjs) |
+| [016 Prioridades](ADR-016-adaptive-review.md) | Seleção de revisão com base na prática disponível. | [study.js](../../js/recall/study.js) |
+| [017 Estudo com IA](ADR-017-study-prompts.md) | Prompts e compartilhamento opcional. Provedores reais fora da validação. | [share.spec.mjs](../../tests/e2e/share.spec.mjs) |
+| [018 Avaliações](ADR-018-external-feedback.md) | Importação com formato definido, separada das notas locais. | [exchange.js](../../js/recall/exchange.js) · [study.spec.mjs](../../tests/e2e/study.spec.mjs) |
+| [019 Plano diário](ADR-019-daily-plan.md) | Treino com retomada, troca e registro de confiança. | [training.spec.mjs](../../tests/e2e/training.spec.mjs) |
+| [020 Backup](ADR-020-progress-backup.md) | Exportação e restauração locais. | [study.spec.mjs](../../tests/e2e/study.spec.mjs) |
+| [021 Verificação de código](ADR-021-semgrep.md) | Configuração de análise local e CI. Sem execução remota nesta rodada. | [semgrep.py](../../scripts/semgrep.py) · [ci-cd.yml](../../.github/workflows/ci-cd.yml) |
+| [022 Meu desempenho](ADR-022-performance.md) | Filtros de origem, autonomia, foco e reteste. Indicadores de estudo sem garantia de aprovação. | [performance.spec.mjs](../../tests/e2e/performance.spec.mjs) |
+| [023 Personalização](ADR-023-personalized-learning.md) | Treino, mapa, consistência e prontidão. Aferição com alunos permanece aberta. | [knowledge.spec.mjs](../../tests/e2e/knowledge.spec.mjs) · [insights.spec.mjs](../../tests/e2e/insights.spec.mjs) |
+| [024 Publicação](ADR-024-pages-security.md) | Artefato estático selecionado após o CI. Nenhum envio nesta rodada. | [package-pages.sh](../../scripts/package-pages.sh) |
+| [025 YAML](ADR-025-deployment-yaml.md) | Exercícios visuais e distribuição de pods compartilhada com a prática da 039. | [yaml.spec.mjs](../../tests/e2e/yaml.spec.mjs) |
+| [026 Autoscaling](ADR-026-autoscaling.md) | HPA, VPA, KEDA e capacidade em Extras. Tempos e tarifas didáticos. | [scaling.spec.mjs](../../tests/e2e/scaling.spec.mjs) |
+| [033 Plantões](ADR-033-sre-shifts.md) | Sete ambientes no sorteio e cinco prévias opcionais. A prévia 11 inclui agendamento por memória. Falta validação pedagógica. | [shift.js](../../js/sim/shift.js) |
+| [034 Comunicação](ADR-034-simulated-alerts.md) | Canal simulado, destinatários e confirmação de avisos. | [shift.spec.mjs](../../tests/e2e/shift.spec.mjs) |
+| [035 Serviço](ADR-035-service-objectives.md) | Balanço de compras, p95 estimado, estabilidade e fila de reconexões. Valores didáticos. | [shift.test.mjs](../../tests/unit/shift.test.mjs) |
+| [036 Custos](ADR-036-simulated-costs.md) | Custo projetado, acumulado e prévia de exceção com prazo. | [scaling.js](../../js/sim/scaling.js) · [shift.test.mjs](../../tests/unit/shift.test.mjs) |
+| [037 Análise do plantão](ADR-037-shift-review.md) | Relatório, comparação na aba e prévia de IA sem pontuação no painel. Integração depende de critérios validados. | [shift.spec.mjs](../../tests/e2e/shift.spec.mjs) |
+| [038 Surpresas](ADR-038-surprise-shifts.md) | Sorteio sem reposição e causas combinadas. A prévia 12 inclui nove variantes com alertas temporizados. | [shift.test.mjs](../../tests/unit/shift.test.mjs) |
+| [039 Terminal avançado](ADR-039-advanced-terminal.md) | Arquivos, sugestões e piloto de Deployment com diagrama e missões. Tab completa caminhos com espaços entre aspas. Escopo de comandos limitado. | [terminal.spec.mjs](../../tests/e2e/terminal.spec.mjs) · [incidents.spec.mjs](../../tests/e2e/incidents.spec.mjs) |
+| [040 Testes por impacto](ADR-040-selective-tests.md) | Grupos seletivos e duas partições disjuntas. A validação local usa dois processos no mesmo host. | [test-impact.test.mjs](../../tests/unit/test-impact.test.mjs) |

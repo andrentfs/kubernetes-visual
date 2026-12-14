@@ -1,6 +1,6 @@
 # ADR-039 — Terminal de prática com kubectl e Bash básico
 
-**T3.1 publicada · T3.2 implementada · T3.3 em andamento · T3.4 e T3.5 propostas** · [Sessões isoladas](ADR-012-terminal-sessions.md) · [Laboratório YAML](ADR-025-deployment-yaml.md) · [Plano de implementação](../IMPLEMENTATION_PLAN.md#fase-3--troubleshooting)
+**T3.1 e T3.2 disponíveis · T3.3 a T3.5 implementadas no escopo do piloto local** · [Sessões isoladas](ADR-012-terminal-sessions.md) · [Laboratório YAML](ADR-025-deployment-yaml.md) · [Plano de implementação](../IMPLEMENTATION_PLAN.md#fase-3--troubleshooting)
 
 ## Contexto
 
@@ -15,9 +15,29 @@ O [interpretador de prática](../../js/term/shell.js) funciona nas aulas interat
 - O paginador avança oito linhas por página. Há sugestões de nomes e filtros por Tab. Também estão disponíveis filtros simples com `grep`, `head`, `tail`, `sort`, `uniq`, `wc -l` e `tee`.
 - A raiz virtual é `/`. Os exemplos da aula também ficam em `/examples`. Experimente `mkdir treino`, `cd treino` e `cp /examples/deployment.yaml .` na lição de Pods. A cópia pode ser sobrescrita. A prática admite até 32 diretórios adicionais, sem remoção recursiva.
 - Compare `k get pod ausente > tudo.txt 2>&1` com `k get pod ausente 2>&1 > saida.txt`. No primeiro, leia o erro com `cat tudo.txt`. No segundo, o erro aparece no terminal e o arquivo fica vazio. Use `2>>` para acumular erros. Para manter a saída visível, use `k get pods | tee pods.txt`.
-- Tab completa caminhos, filtros e listas de verbos e recursos de uma Role. Ainda faltam ampliar a validação de opções, integrar mudanças com o diagrama e avaliar missões. O terminal de incidentes mantém as regras de evidência da ADR-012.
+- Tab completa caminhos, inclusive arquivos com espaços entre aspas simples ou duplas, filtros e listas de verbos e recursos de uma Role. A lista depende da cena e do argumento. O suporte a opções é parcial. O terminal de incidentes mantém as regras de evidência da ADR-012.
 
-## Decisão proposta
+### Prática local em validação
+
+Em `#escala-1` ou `#pods-7`, use `help` e experimente os comandos abaixo. Aguarde a prontidão antes de conferir o resultado. A missão aceita a tabela de pods ou a de Deployments exibida diretamente no terminal. Ela não concede pontos.
+
+```sh
+k get deploy api -o yaml > antes.yaml
+k scale deploy/api --replicas=4
+k get pods
+k get deploy api
+k set image deploy/api api=loja/api:2
+k rollout history deploy/api
+k rollout undo deploy/api
+k patch deploy/api -p '{"spec":{"replicas":3}}'
+k apply -f antes.yaml
+```
+
+A simulação altera apenas o Deployment `api` no namespace `default` das cenas compatíveis de Pods e Escala. O limite é de 12 réplicas, distribuídas em três nodes. O modelo troca a imagem de uma vez e mantém revisões na memória do passo. O `apply` reconhece o formato do exemplo exportado. O `patch` trata apenas `spec.replicas` em JSON. A mudança de passo encerra a cena editada. **Restaurar cena** mantém arquivos e histórico. **Reiniciar** pede confirmação para apagar a prática da lição.
+
+No laboratório, as linhas guardam as observações da consulta e a revisão do caso. Ao salvar, filtrar e reler um arquivo, só as linhas exibidas podem servir de evidência. `echo`, totais, páginas não abertas e dados anteriores à intervenção não comprovam a recuperação. Cada tentativa tem seus próprios arquivos.
+
+## Decisão do piloto
 
 Ampliar o terminal existente com um subconjunto de Bash executado em memória no navegador. Manter a publicação estática no GitHub Pages. A aula continua disponível por link direto. O aluno pode experimentar comandos, consultar `help` e reiniciar a prática sem mudar o progresso do curso.
 
@@ -93,9 +113,9 @@ Ficam fora do escopo inicial scripts, laços, expansão de variáveis, substitui
 |---|---|---|
 | T3.1 · publicada | Análise de linha, arquivos em memória, `echo`, `cat`, `tac`, `>`, `>>`, `<`, pipes e `more` | Gravar duas linhas, anexar uma terceira, inverter a ordem, paginar e reler o arquivo original intacto. Testar aspas e operadores sem espaços. |
 | T3.2 · implementada | Filtros, navegação, cópias, erros e `tee` | Comparar saída na tela e em arquivo, validar os dois sentidos de `2>&1` e proteger os exemplos originais. |
-| T3.3 | Autocomplete contextual, ajuda e erros | Completar `--verb=get,list,wa`, um nome após `cat` e um filtro após pipe. Garantir que Tab não altere recursos nem evidências. |
-| T3.4 | Alterações simuladas e diagrama | Escalar, consultar, mudar a imagem, observar o resultado e restaurar a cena sem perder o arquivo salvo. |
-| T3.5 | Missões de terminal e integração com incidentes | Resolver uma tarefa por dois caminhos equivalentes. Verificar que arquivos antigos, texto inventado e páginas não vistas não concluem a missão. |
+| T3.3 · piloto local | Autocomplete contextual, ajuda e erros | Completar `--verb=get,list,wa`, um nome após `cat` e um filtro após pipe. Garantir que Tab não altere recursos nem evidências. |
+| T3.4 · piloto local | Alterações simuladas e diagrama | Escalar, consultar, mudar a imagem, observar o resultado e restaurar a cena sem perder o arquivo salvo. |
+| T3.5 · piloto local | Missões de terminal e integração com incidentes | Resolver uma tarefa por dois caminhos equivalentes. Verificar que arquivos antigos, texto inventado e páginas não vistas não concluem a missão. |
 
 Em cada entrega, testar o motor isoladamente e o fluxo no navegador em PT e EN, com teclado e tela estreita. Manter funcionando os comandos das aulas, as três abas de prova e os 16 casos de incidentes. Validar que duas sessões simultâneas não compartilham arquivos ou ações.
 

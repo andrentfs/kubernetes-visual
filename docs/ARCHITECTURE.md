@@ -15,8 +15,10 @@ index.html ─┬─ css/app.css
             ├─ js/term/files.js    ├─ simulated terminal (data → window.K8STERM_DATA; engine → window.K8STERM)
             ├─ js/term/completion.js  context-aware suggestions and keyboard handling
             ├─ js/term/shell.js    │ lesson-local files, pipes and redirection
+            ├─ js/term/deployment.js │ optional editable scene and shared pod placement
             ├─ js/term/engine.js   ┘
             ├─ js/geometry.js      isometric projection, colours, icons, scene helpers
+            ├─ js/locales.js       released languages and selection rules shared with the static page generator
             └─ js/boot.js          picks the language, then loads in order (ADR-003):
                  ├─ i18n/pt.js or en.js   UI texts, lessons, captions (only the active language)
                  ├─ js/content.js         active language, builds the lesson list L
@@ -35,6 +37,8 @@ Simulators ([ADR-004](adr/ADR-004-simulation-engine.md)) live in `js/sim/` and a
 - `#sim/compare` also loads `disruptions.js` and `compare.js`. Two workload copies share a single clock and the lesson renderer. The [comparison guide](disruptions.md) documents the timeline and assumptions.
 
 The route `#sim/packet` loads `packet.js` and `packet-ui.js`. The model filters ready endpoints with `K8STERM.targets`. The diagram, address display and history read the same sequence of events. See [ADR-013](adr/ADR-013-packet-path.md) and the [request path guide](packet-path.md).
+
+[ADR-039](adr/ADR-039-advanced-terminal.md) binds a lesson terminal to one scene. Restore rebuilds that scene while retaining virtual files. Incident terminals keep provenance on individual lines. Only displayed lines from the current revision can verify recovery.
 
 The incident routes `#sim/incident/01` through `#sim/incident/16` load `js/sim/incidents.js`, `js/sim/catalog.js` and `js/sim/incident-ui.js`. Each attempt has a private terminal session and an in-memory cluster snapshot. The renderer and the terminal share the same ready targets. Only observations from visible output lines advance the investigation. See [ADR-011](adr/ADR-011-guided-incidents.md) and [ADR-012](adr/ADR-012-terminal-sessions.md).
 

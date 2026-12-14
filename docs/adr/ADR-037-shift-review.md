@@ -17,3 +17,11 @@ O [compartilhamento usado pelo curso](../../js/ai-share.js) pede confirmação a
 ## Consequências e aceite
 
 A tentativa fica na memória da aba. Reiniciar descarta o relatório. A navegação pelo tempo recompõe a sequência válida. Testar comunicação prematura, encerramento correto, relatório parcial e geração de prompt em PT e EN. A integração com Meu desempenho depende de competências e regras de deduplicação validadas. O piloto não registra pontos nem retenção.
+
+## Comparação local de tentativas · 14/12/2026
+
+Ao repetir um plantão concluído, guardar na memória da aba apenas os valores de reconhecimento, primeira estabilidade, tempo fora do SLO, compras recusadas, gasto acumulado, tempo acima do teto e atualizações inconsistentes. O botão **Repetir e comparar** reinicia o ambiente e leva ao início do exercício. O controle **Repetir ambiente** também preserva essa referência quando o chamado já foi encerrado.
+
+A chave combina ambiente, versão e semente. Uma tentativa parcial não substitui a referência. Na próxima conclusão, apresentar o resultado anterior, o atual e a diferença com sinal. O gasto usa quatro casas decimais em dólares para distinguir intervalos curtos. A comparação não atribui nota geral. Um custo menor pode vir acompanhado de mais compras recusadas.
+
+Recarregar a página descarta as referências. O comparativo fica fora do prompt de IA, do backup e do histórico de aprendizagem. A tentativa atual continua com o relatório independente.

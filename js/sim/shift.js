@@ -12,30 +12,70 @@
     '04':{cause:'scheduling',peak:640,pods:16,max:20,nodes:1},
     '05':{cause:'leak',peak:400,pods:10,max:16,nodes:3},
     '06':{cause:'routing',peak:560,pods:4,max:18,nodes:1},
-    '07':{cause:'compound',peak:480,pods:6,max:6,nodes:2}
+    '07':{cause:'compound',peak:480,pods:6,max:6,nodes:2},
+    '08':{cause:'zone',peak:640,pods:16,max:20,nodes:1,zonal:true,preview:true},
+    '09':{cause:'capacity',peak:900,pods:12,max:12,nodes:3,budget:40,preview:true},
+    '10':{cause:'regional',peak:480,pods:12,max:16,nodes:1,zonal:true,preview:true},
+    '11':{cause:'ramCapacity',peak:480,pods:12,max:20,nodes:1,ramRequest:512,preview:true}
   };
-  const causes=c=>c.cause==='compound'?['capacity','database']:[c.cause];
-  const hypotheses=['capacity','telemetry','scheduling','database','leak','routing'];
+  const causes=c=>c.cause==='regional'?['zone','database']:c.cause==='compound'?['capacity','database']:[c.cause];
+  const hypotheses=['capacity','telemetry','scheduling','database','leak','routing','zone','ramCapacity'];
   // Shuffle without replacement. Keep the current case out of the next draw.
   let bag=[];
   function next(id){
     bag=bag.filter(key=>key!==id);
-    if(!bag.length)bag=Object.keys(cases).filter(key=>key!==id);
+    if(!bag.length)bag=Object.keys(cases).filter(key=>!cases[key].preview&&key!==id);
     return bag.splice(Math.floor(Math.random()*bag.length),1)[0];
   }
   function configure(s,id){
-    const c=cases[id];
-    const ready=Math.min(c.pods,4*c.nodes);
+    const delayed=/^12(?:\/[1-9])?$/.test(id);
+    const seed=delayed?Number(id.split('/')[1]||1):0;
+    const c=delayed?{
+      seed,version:1,at:30+15*((seed-1)%3),peak:[480,640,720][Math.floor((seed-1)/3)],
+      cause:seed%2?'capacity':'telemetry',pods:4,max:seed%2?4:24,nodes:1
+    }:cases[id];
+    if(c.zonal)s.zone='B';
+    if(c.budget)s.limit=c.budget;
+    if(c.ramRequest)s.ramRequest=c.ramRequest;
+    const ready=Math.min(c.pods,window.K8SScaling.slots(s,1000)*c.nodes);
     const available=c.cause!=='telemetry';
     Object.assign(s,{scenario:{...c,id},rps:c.peak,delivered:c.peak,demand:c.peak*5,
       desired:c.pods,max:c.max,nodes:Array(c.nodes).fill(1000),metrics:available,
-      policy:c.cause==='scheduling'?'fixed':'karpenter',pool:16,
+      policy:(c.cause==='scheduling'||c.ramRequest)?'fixed':'karpenter',pool:16,
       measured:ready,sample:available?c.peak*2/ready:null,raw:available?Math.ceil(c.peak/40):null,
       recs:[{t:0,n:c.pods}]});
+    if(delayed)Object.assign(s,{standby:true,rps:120,delivered:120,demand:600,metrics:true,sample:60,raw:3});
     if(c.cause==='routing')Object.assign(s,{route:'port',targetPort:8080,delivered:0,demand:0,sample:0,raw:0});
     if(c.cause==='leak')Object.assign(s,{release:'v2',memory:272,ooms:1});
   }
-  function beforeSchedule(s){
+  function beforeSchedule(s,now){
+    const d=s.shift;
+    if(s.standby&&now===s.scenario.at){
+      s.standby=false;
+      s.rps=s.scenario.peak;
+      s.metrics=s.scenario.cause!=='telemetry';
+    }
+    if(s.scenario.zonal){
+      if(s.response==='reserve'||s.response==='primary'){
+        s.zone=s.response==='reserve'?'C':'B';
+        d.log.push({at:now,id:s.response});
+      }
+      // A remains available. The other nodes belong to the selected pool.
+      if(s.zone==='B'&&s.rps!==60){
+        s.nodes=[1000];s.provision=[];
+      }
+    }
+    if(s.scenario.budget){
+      if(d.until&&now>=d.until){
+        d.log.push({at:now,id:'expired',value:d.lastRate>s.scenario.budget});
+        delete d.until;
+      }
+      if(s.response==='exception'&&!d.until&&s.rps===s.scenario.peak&&d.inspected){
+        d.until=now+180;
+        d.log.push({at:now,id:'exception',value:d.until});
+      }
+      s.limit=d.until?60:s.scenario.budget;
+    }
     if(s.scenario.cause==='routing')s.route=s.targetPort===80?'open':'port';
     if(s.scenario.cause!=='leak')return;
     // Model one representative container. A restart buys time but v2 keeps growing.
@@ -74,32 +114,53 @@
     if(causes(s.scenario).includes('database')){
       const db=database(s);
       load=Math.max(load,s.rps/db.capacity+db.contention/50);
+      if(s.shift?.backlog)load=Math.max(load,1+s.shift.backlog/96);
     }
     const ok=s.route==='open'&&s.ready?Math.min(1,1/Math.max(1,load)):0;
     const latency=Math.round(200+Math.max(0,Math.min(load,2)-0.8)*3700);
     return {ok,latency,good:ok>=0.99&&latency<=500,volume:s.rps*step};
   }
   const serviceOK=s=>sample(s).good;
+  function afterSchedule(s){
+    if(!causes(s.scenario).includes('database'))return;
+    // One interval of spare capacity clears queued retries, even at full pool use.
+    const db=database(s),d=s.shift;
+    const spare=Math.floor(Math.max(0,db.capacity-s.rps)*step/6);
+    d.backlog=Math.min(96,Math.max(0,d.backlog+db.contention-spare));
+    d.maxQueue=Math.max(d.maxQueue,d.backlog);
+  }
   function start(s){
-    s.shift={nodeCount:s.nodes.length,lastRate:rate(s.nodes),log:[{at:0,id:'page'}],sample:sample(s),stable:0,outside:0,over:0,failed:0,
+    s.shift={backlog:0,maxQueue:0,lastLimit:s.limit??60,nodeCount:s.nodes.length,lastRate:rate(s.nodes),log:[{at:0,id:s.standby?'baseline':'page'}],sample:sample(s),stable:0,outside:0,over:0,offered:0,failed:0,
       peak:rate(s.nodes),ack:null,restored:null,wrong:0,checked:false,closed:false,confirmed:[],lastRelease:s.release??null};
   }
   function advance(s,now){
     const d=s.shift,previous=d.sample;
     const log=(id,value)=>d.log.push({at:now,id,value});
     // Count the elapsed interval before sampling the new state.
+    d.offered+=previous.volume;
     d.failed+=Math.round(previous.volume*(1-previous.ok));
     if(!previous.good)d.outside+=step;
-    if(d.lastRate>60)d.over+=step;
+    if(d.lastRate>d.lastLimit)d.over+=step;
+    d.lastLimit=s.limit??60;
+    if(d.until&&s.rps===60&&rate(s.nodes)<=s.scenario.budget){
+      delete d.until;
+      d.lastLimit=s.limit=s.scenario.budget;
+      log('released');
+    }
     d.lastRate=rate(s.nodes);
     d.peak=Math.max(d.peak,d.lastRate);
 
+    const elapsed=now-(s.scenario.at||0);
+    if(s.standby){d.sample=sample(s);return;}
+    if(!elapsed)log('page');
     const action=s.response;
     delete s.response;
-    if(action==='ack'&&d.ack===null){d.ack=now;log('ack');}
+    if(action==='ack'&&d.ack===null){d.ack=elapsed;log('ack');}
     if(action==='inspect'){
       d.inspected=true;
       log('inspect',s.raw);
+      if(s.ramRequest)log('reservations',[s.ready*s.request,s.ready*s.ramRequest]);
+      if(s.zone)log('zoneCheck',s.zone);
       if(s.release)log('ram',[s.release,s.memory,s.ooms]);
       if(s.targetPort)log('portCheck',s.targetPort);
       if(causes(s.scenario).includes('database')){
@@ -141,11 +202,11 @@
     d.pending=s.pending;
     if(d.nodeCount!==s.nodes.length)log('nodes',s.nodes.length);
     d.nodeCount=s.nodes.length;
-    if(d.lastRate>60&&!d.expensive)log('budget');
-    d.expensive=d.lastRate>60;
+    if(d.lastRate>d.lastLimit&&!d.expensive)log('budget');
+    d.expensive=d.lastRate>d.lastLimit;
     const current=sample(s);
     d.sample=current;
-    const healthy=current.good&&s.cpu!==null&&s.cpu<=80&&s.pending===0;
+    const healthy=current.volume>0&&current.good&&s.cpu!==null&&s.cpu<=80&&s.pending===0;
     const phase=s.rps===s.scenario.peak?'peak':'normal';
     if(d.phase!==phase){
       d.stable=0;d.phase=phase;
@@ -156,7 +217,7 @@
     if(!healthy){
       d.checked=false;d.verified=false;d.notified=[];
     }
-    if(d.stable===4&&!d.restored){d.restored=now;log('stable');}
+    if(d.stable===4&&!d.restored){d.restored=elapsed;log('stable');}
     if(!s.complete)d.verified=false;
     if(action==='verify'){
       if(d.stable<4)log('early');
@@ -166,8 +227,8 @@
       }else if(s.complete){d.verified=true;log('finalTest');}
       else log('cleanup');
     }
-    if(now===15)log('product');
-    if(now===30)log('finance');
+    if(elapsed===15)log('product');
+    if(elapsed===30)log('finance',s.scenario.budget??60);
     if(action==='finish'&&canFinish(s)){d.closed=true;d.end=now;log('closed');}
   }
   function canFinish(s){
@@ -177,9 +238,19 @@
 
   function message({id,value:v,to}){
     const phrases={
+      baseline:['Serviço saudável · 120 req/s. Inicie o relógio para acompanhar a campanha.','Service healthy · 120 req/s. Start the clock to monitor the campaign.'],
       page:['P1 · Compras lentas. Há clientes sem conseguir finalizar o pedido.','P1 · Slow checkout. Some customers cannot complete their orders.'],
       product:['A campanha começou. O que está acontecendo com as compras?','The campaign is live. What is happening at checkout?'],
-      finance:['Temos US$ 0,60/h para manter a campanha. Qual é a situação?','We have US$ 0.60/h to sustain the campaign. What is the status?'],
+      finance:[`Temos ${usd(v)}/h para a campanha. Qual é a situação?`,`We have ${usd(v)}/h for the campaign. What is the status?`],
+      ramCapacity:['Hipótese · memória insuficiente para agendar pods.','Hypothesis · insufficient memory for scheduling.'],
+      reservations:[`Reservas · ${v?.[0]}m de CPU e ${v?.[1]} Mi de memória.`,`Requests · ${v?.[0]}m CPU and ${v?.[1]} Mi memory.`],
+      zone:['Hipótese · indisponibilidade de zona.','Hypothesis · zone outage.'],
+      zoneCheck:[`Pool configurado · A + ${v}`,`Configured pool · A + ${v}`],
+      reserve:['Reserva C habilitada.','Standby C enabled.'],
+      primary:['Pool original selecionado · A + B.','Original pool selected · A + B.'],
+      exception:[`Compras em risco · teto temporário de US$ 0,60/h até ${clock(v)}.`,`Checkout at risk · temporary US$ 0.60/h limit until ${clock(v)}.`],
+      expired:v?['Prazo vencido acima do teto. Revise o custo.','Deadline missed above budget. Review costs.']:['Exceção encerrada no prazo.','Exception ended on time.'],
+      released:['Custo normalizado. Exceção devolvida.','Costs normalized. Exception released.'],
       ack:['Assumi o chamado.','I have the incident.'],
       inspect:[`Consulta ao HPA · recomendação ${v??'—'}`,`HPA query · recommendation ${v??'—'}`],
       ram:[`${v?.[0]} · ${v?.[1]} Mi / 256 Mi · OOMKilled × ${v?.[2]}`,`${v?.[0]} · ${v?.[1]} Mi / 256 Mi · OOMKilled × ${v?.[2]}`],
@@ -225,18 +296,60 @@
   const sender=id=>id==='product'?t('Mariana · Produto','Mariana · Product'):
     ['finance','budget','traffic'].includes(id)?'Ricardo · Infra':
     ['ack','investigating','monitoring','resolved'].includes(id)?t('Você','You'):t('Monitoramento','Monitoring');
-  function summary(s){
+  function purchases(d){
+    return t('Compras recebidas','Incoming purchases')+' · '+d.offered+' · '+
+      t('Concluídas','Completed')+' '+(d.offered-d.failed)+' · '+t('Recusadas','Rejected')+' '+d.failed;
+  }
+  function summary(s,guide){
     const d=s.shift,c=s.scenario;
     return [
       t('Plantão · Loja simulada','Shift · Simulated store')+' · '+c.id,
-      t('Início','Start')+` · ${c.peak} req/s · ${s.series[0].ready}/${c.pods} pods · CPU ${s.series[0].cpu==null?'—':s.series[0].cpu+'%'} · HPA max ${c.max} · US$ 0.60/h`,
+      t('Início','Start')+` · ${c.at?120:c.peak} req/s · ${s.series[0].ready}/${c.pods} pods · CPU ${s.series[0].cpu==null?'—':s.series[0].cpu+'%'} · HPA max ${c.max} · ${usd(c.budget??60)}/h`,
+      ...(c.at?[`v${c.version} · ${t('Semente','Seed')} ${c.seed} · P1 ${clock(c.at)} · ${c.peak} req/s`]:[]),
+      purchases(d),
+      t('Orientação','Guidance')+' · '+(guide.level==='Medium'?t('Médio','Medium'):guide.level)+' · '+t('Dicas abertas','Hints opened')+' '+guide.hints.size,
       t('Estado final','Last sample')+` · ${s.rps} req/s · ${s.ready}/${s.desired} pods · ${s.nodes.length} nodes · p95 ${d.sample.latency} ms · ${(d.sample.ok*100).toFixed(1)}%`,
       t('Reconhecimento','Acknowledgement')+' '+clock(d.ack)+' · '+t('Estabilidade inicial','First stability')+' '+clock(d.restored),
       t('Fora do SLO','Outside SLO')+' '+clock(d.outside)+' · '+t('Compras recusadas','Rejected purchases')+' '+d.failed,
       t('Custo acumulado','Accumulated cost')+' '+usd(s.spend)+' · '+t('Pico','Peak')+' '+usd(d.peak)+'/h',
       t('Acima do orçamento','Over budget')+' '+clock(d.over)+' · '+t('Atualizações inconsistentes','Inaccurate updates')+' '+d.wrong,
+      ...(causes(c).includes('database')?[t('Fila máxima de reconexões','Peak retry queue')+' · '+d.maxQueue]:[]),
       ...d.log.map(e=>clock(e.at)+' · '+message(e))
     ].join('\n');
+  }
+  // Only a completed, explicitly repeated attempt becomes a reference.
+  const references=new Map();
+  const referenceKey=c=>[c.id.split('/')[0],c.version,c.seed].join(':');
+  function metrics(s){
+    const d=s.shift;
+    return {ack:d.ack,stable:d.restored,outside:d.outside,failed:d.failed,
+      spent:Math.round(s.spend*100),over:d.over,wrong:d.wrong};
+  }
+  function remember(s){
+    if(s.shift.closed)references.set(referenceKey(s.scenario),metrics(s));
+  }
+  function comparison(s){
+    const previous=references.get(referenceKey(s.scenario));
+    if(!s.shift.closed||!previous)return '';
+    const current=metrics(s);
+    const money=n=>'US$ '+(n/10000).toFixed(4);
+    const rows=[
+      ['ack',t('Reconhecimento','Acknowledgement'),clock],
+      ['stable',t('Estabilidade','Stability'),clock],
+      ['outside',t('Fora do SLO','Outside SLO'),clock],
+      ['failed',t('Compras recusadas','Rejected checkouts'),String],
+      ['spent',t('Gasto','Spend'),money],
+      ['over',t('Acima do teto','Over budget'),clock],
+      ['wrong',t('Avisos imprecisos','Inaccurate updates'),String]
+    ];
+    return `<h2>${t('Mesmo plantão, outra tentativa','Same shift, another attempt')}</h2>
+      <table><thead><tr><th>${t('Indicador','Metric')}</th><th>${t('Anterior','Previous')}</th><th>${t('Atual','Current')}</th></tr></thead>
+      <tbody>${rows.map(([key,label,format])=>{
+        const delta=current[key]-previous[key];
+        return `<tr data-metric="${key}"><th scope="row">${label}</th><td>${format(previous[key])}</td>
+          <td><strong>${format(current[key])}</strong><br><small>${delta?(delta>0?'+':'−')+format(Math.abs(delta)):t('igual','same')}</small></td></tr>`;
+      }).join('')}</tbody></table>
+      <small>${t('Valores simulados. Os tempos usam minutos e segundos. Compare o impacto nas compras com o gasto.','Simulated values. Times use minutes and seconds. Compare checkout impact with spending.')}</small>`;
   }
   function mount(root,edit,scenario,another){
     const find=selector=>root.querySelector(selector);
@@ -247,6 +360,8 @@
       <div class="shift-facts" hidden>
         <div id="shift-hpa"></div>
         <label>${t('Hipótese','Hypothesis')}<select id="shift-cause">
+          ${scenario.ramRequest?`<option value="ramCapacity">${t('Memória para agendamento','Memory for scheduling')}</option>`:''}
+          ${scenario.zonal?`<option value="zone">${t('Zona indisponível','Zone outage')}</option>`:''}
           <option value="capacity">${t('Teto de réplicas','Replica cap')}</option>
           <option value="telemetry">${t('Métricas ausentes','Missing metrics')}</option>
           <option value="scheduling">${t('Falta de nodes','Insufficient nodes')}</option>
@@ -256,6 +371,8 @@
         </select></label>
         <button id="shift-record">${t('Registrar hipótese','Record hypothesis')}</button>
         <div id="shift-diagnosis" role="status"></div>
+        ${scenario.zonal?`<div class="shift-buttons">${btn('reserve','Ativar reserva C','Activate standby C')}${btn('primary','Restaurar A + B','Restore A + B')}</div>`:''}
+        ${scenario.budget?`<p id="shift-limit" role="status"></p>${btn('exception','Solicitar US$ 0,60/h por 3 min · compras em risco','Request US$ 0.60/h for 3 min · checkout at risk')}`:''}
         ${causes(scenario).includes('database')?`<label>${t('Conexões por pod','Connections per pod')}
           <select id="shift-pool">${[4,8,10,12,16,20].map(n=>`<option>${n}</option>`).join('')}</select></label>`:''}
         ${scenario.cause==='leak'?`<label>${t('Versão da aplicação','Application release')}
@@ -265,10 +382,21 @@
           <select id="shift-port"><option>8080</option><option>443</option><option>80</option></select></label>`:''}
       </div>`;
     find('#sc-alert').tabIndex=-1;
+    find('#sc-alert').insertAdjacentHTML('afterend',`<div class="shift-guide">
+      <label>${t('Nível de orientação','Guidance level')}
+        <select id="shift-level">
+          <option value="Soft">${t('Soft · passo a passo','Soft · step by step')}</option>
+          <option value="Medium">${t('Médio · pistas','Medium · clues')}</option>
+          <option value="Hard">${t('Hard · sem orientação automática','Hard · no automatic guidance')}</option>
+        </select>
+      </label>
+      <button id="shift-hint" type="button">${t('Pedir dica','Get a hint')}</button>
+      <div id="shift-clue" role="status"></div></div>`);
     const newCase=`<button class="shift-new">${t('Novo plantão','New shift')} ↻</button>`;
     find('.sc-layout').insertAdjacentHTML('beforebegin',`
       <div class="shift-head"><div class="shift-strip" role="status"></div>${btn('ack','Reconhecer alerta','Acknowledge alert')}${newCase}</div>
       <div class="shift-impact"></div>
+      <div id="shift-volume"></div>
       <section id="shift-comms" class="card">
         <div>
           <h2>${t('Canal do plantão','On-call channel')}</h2>
@@ -301,7 +429,9 @@
         ${btn('finish','Encerrar plantão','Close shift')}</div>
       <section class="shift-report" hidden>
         <h2>${t('Relatório do plantão','Shift report')}</h2>
-        <p></p><pre></pre>
+        <p></p><div id="shift-compare"></div><pre></pre>
+        <div class="shift-buttons"><button id="shift-repeat">${t('Repetir e comparar','Retry and compare')}</button></div>
+        <small id="shift-repeat-hint">${t('Guarda só os indicadores desta tentativa na aba até a próxima comparação ou recarga.','Only the metrics from this attempt stay in this tab until the next comparison or reload.')}</small>
         <h2>${t('Análise com IA','AI review')}</h2>
         <small>${t('A prévia inclui decisões e destinatários. Suas mensagens livres ficam nesta aba.','The preview includes decisions and recipients. Your free text stays in this tab.')}</small>
         <div class="shift-buttons"><button id="shift-ai">${t('Preparar análise com IA','Prepare AI review')}</button>
@@ -339,6 +469,12 @@
       note.value='';
     };
     const report=find('.shift-report');
+    find('#shift-repeat').onclick=()=>{
+      find('#sc-reset').click();
+      const target=scenario.at?find('#shift-start'):find('[data-reply=ack]');
+      target.scrollIntoView({block:'center'});
+      target.focus({preventScroll:true});
+    };
     find('[data-reply=finish]').addEventListener('click',()=>{
       if(!report.hidden)report.scrollIntoView({block:'nearest'});
     });
@@ -347,7 +483,7 @@
     toast.hidden=true;
     root.querySelector('.scaling').append(toast);
     let hide;
-    find('#shift-comms').onfocusin=()=>{toast.hidden=true;};
+    root.querySelector('.scaling').addEventListener('focusin',()=>{toast.hidden=true;});
 
     const prompt=report.querySelector('textarea'),feedback=find('#shift-feedback');
     const prepare=()=>{
@@ -383,9 +519,13 @@
       ['stable','tested','finalTest','closed'].includes(e.id)?'success':
       ['product','finance','traffic'].includes(e.id)?'team':'info';
     const lessons={
+      ramCapacity:['Dois pods já reservavam os 1024 Mi do node, apesar dos 500m de CPU livres. Compare o custo de seis nodes pequenos com o de dois pequenos e dois grandes.','Two pods reserved all 1024 Mi even with 500m CPU free. Compare six small nodes with two small and two large nodes.'],
+      zone:['A zona B caiu. A reserva C permitiu agendar os pods pendentes durante o pico. Depois, a distribuição voltou a A e B.','Zone B failed. Standby C hosted pending pods during the spike. Placement then returned to A and B.'],
+      regional:['A reserva C liberou os pods, mas a soma dos pools podia saturar o banco. Confira a fila antes de anunciar a recuperação.','Standby C unblocked pods, but combined pools could saturate the database. Check the queue before announcing recovery.'],
       leak:['Na v2, cada reinício liberava memória por pouco tempo. O retorno à v1 manteve o uso em 128 Mi por contêiner durante o pico e depois dele.','In v2 each restart freed memory briefly. Rolling back to v1 kept usage at 128 Mi per container during and after the spike.'],
       routing:['Os pods estavam prontos, mas o Service encaminhava para 8080 e a aplicação escutava em 80. Ao corrigir a porta, o tráfego voltou e o HPA pôde reagir à demanda.','Pods were ready but the Service forwarded to 8080 while the application listened on 80. Fixing the port restored traffic and let the HPA react to demand.'],
       compound:['Com seis pods, a CPU estava em 160%. Com doze, manter 16 conexões por pod sobrecarregava o banco. Doze pools de oito conexões cabem nas 96 vagas e atendem o pico.','At six pods CPU was at 160%. At twelve pods, keeping 16 connections per pod overloaded the database. Twelve pools of eight fit into 96 slots and sustain the spike.'],
+      delayed:['Compare o teto do HPA com a presença de métricas no instante do alerta. A mesma alta de tráfego pode exigir decisões diferentes.','Compare the HPA maximum and metric availability at alert time. The same traffic spike can require different decisions.'],
       capacity:['O teto impedia novos pods. Sem pods pendentes, o Karpenter não recebia sinal para criar nodes. Compare sua decisão com 23 pods em cinco nodes por US$ 0,58/h.','The cap prevented new pods. Without pending pods Karpenter had no reason to provision nodes. Compare with 23 pods on five nodes at US$ 0.58/h.'],
       database:['A CPU estava na meta, mas 9 pools de 16 conexões disputavam 96 vagas. Com 8 por pod, 72 conexões sustentam o pico neste modelo.','CPU was on target but 9 pools of 16 competed for 96 slots. With 8 per pod, 72 connections sustain peak demand in this model.'],
       telemetry:['Sem métricas de CPU, o HPA não tinha como calcular a demanda. Com a medição restaurada, o teto já comportava os 18 pods.','Without CPU metrics the HPA could not calculate demand. With metrics restored, the cap already allowed 18 pods.'],
@@ -410,7 +550,8 @@
       }
       feed.scrollTop=feed.scrollHeight;
     }
-    return (s,done)=>{
+    const level=find('#shift-level'),hint=find('#shift-hint'),clue=find('#shift-clue');
+    return (s,done,guide)=>{
       const d=s.shift;
       const entry=d.log.at(-1);
       const strip=find('.shift-strip');
@@ -421,6 +562,10 @@
         if(last&&entry.at>0&&feed.getBoundingClientRect().bottom<100&&!find('#shift-comms').contains(document.activeElement)){
           toast.textContent=latest;
           toast.dataset.tone=tone(entry);
+          const control=document.activeElement.getBoundingClientRect();
+          const header=document.querySelector('.bar')?.getBoundingClientRect().bottom||0;
+          toast.style.setProperty('--shift-header',Math.max(0,header)+'px');
+          toast.classList.toggle('above',control.top>header+130);
           toast.hidden=false;
           hide=setTimeout(()=>{toast.hidden=true;},4500);
         }
@@ -429,11 +574,14 @@
         conversation(d.log);
         last=latest;
       }
+      find('#shift-volume').textContent=purchases(d);
       find('.shift-impact').innerHTML=[
         [t('Compras concluídas','Checkout success'),(d.sample.ok*100).toFixed(1)+'%'],
         ['p95',d.sample.latency+' ms'],[t('Fora do SLO','Outside SLO'),clock(d.outside)],
         [t('Estabilidade','Stability'),d.stable+'/4']
       ].map(([k,v])=>`<div>${k}<strong>${v}</strong></div>`).join('');
+      for(const button of root.querySelectorAll('[data-reply]'))button.disabled=done;
+      find('#shift-record').disabled=done;
       if(!entry.at){
         to.selectedIndex=status.selectedIndex=find('#shift-cause').selectedIndex=0;
         note.value='';
@@ -441,6 +589,15 @@
       for(const el of [to,status,note,find('#shift-send'),find('#shift-contact'),find('#shift-cause')])el.disabled=done;
       find('[data-reply=ack]').hidden=!!d.ack||done;
       find('.shift-facts').hidden=!d.inspected;
+      if(s.zone){
+        find('[data-reply=reserve]').disabled=done||s.zone==='C';
+        find('[data-reply=primary]').disabled=done||s.zone==='B';
+      }
+      if(scenario.budget){
+        find('[data-reply=exception]').disabled=done||!!d.until||s.rps===60;
+        find('#shift-limit').textContent=t('Teto vigente','Current limit')+' · '+usd(s.limit)+'/h'+
+          (d.until?t(' até ',' until ')+clock(d.until):'');
+      }
       if(pool){pool.value=s.pool;pool.disabled=done;}
       if(port){port.value=s.targetPort;port.disabled=done;}
       if(release){release.value=s.release;release.disabled=done;}
@@ -450,6 +607,12 @@
         t('Recomendação','Recommendation')+' · '+(s.raw??'—')+' / '+s.max,
         t('Pods pendentes','Pending pods')+' · '+s.pending,
         t('Métricas','Metrics')+' · '+(s.metrics?'OK':t('ausentes','missing')),
+        ...(s.ramRequest?[t('Pedido por pod','Per-pod request')+' · '+s.request+'m / '+s.ramRequest+' Mi',
+          t('CPU e memória livres por node','Free CPU and memory per node'),
+          ...s.nodes.map((cpu,i)=>`node-${i+1} · ${cpu-s.placement[i]*s.request}m / ${window.K8SScaling.ram(cpu)-s.placement[i]*s.ramRequest} Mi`)]:[]),
+        ...(s.zone?[t('Zonas permitidas','Allowed zones')+' · A + '+s.zone,
+          s.rps===60?t('B recuperada. Restaure A + B.','B recovered. Restore A + B.'):t('A está cheia. B indisponível. C em reserva.','A full. B unavailable. C on standby.')]:[]),
+        ...(pool?[t('Fila de reconexões','Retry queue')+' · '+d.backlog+'/96']:[]),
         ...(release?[`${s.release} · ${s.memory} Mi / 256 Mi · OOMKilled × ${s.ooms}`,
           t('Memória (Mi) a cada 15 s','Memory (Mi) every 15 s')+' · '+history,
           t('v1 antes da campanha · 128 Mi por contêiner.','v1 before campaign · 128 Mi per container.')]:[]),
@@ -458,7 +621,7 @@
         pool?t(`Banco · ${db.active}/96 conexões em uso, ${db.contention} em espera. Capacidade estimada de ${db.capacity} req/s.`,
           `Database · ${db.active}/96 connections in use, ${db.contention} waiting. Estimated capacity of ${db.capacity} req/s.`):t('Banco · sem fila','Database · no queue')
       ].join('\n');
-      const partial=scenario.cause==='compound'&&d.confirmed.length===1;
+      const partial=causes(scenario).length===2&&d.confirmed.length===1;
       const confirmed=d.confirmed.map(id=>find('#shift-cause option[value="'+id+'"]').textContent);
       find('#shift-diagnosis').textContent=partial?'✓ '+confirmed[0]+t(' · investigue a outra causa.',' · investigate the other cause.'):
         d.diagnosed==null?'':d.diagnosed?'✓ '+confirmed.join(' + '):t('Confira os sinais e tente novamente.','Review the evidence and try again.');
@@ -483,29 +646,58 @@
         s.route==='port'?t('Os pods estão prontos. Compare a porta de destino com a da aplicação.','Pods are ready. Compare the target port with the application port.'):
         s.release==='v2'?t('Observe a memória por quatro ciclos e compare as versões.','Watch memory for four cycles and compare releases.'):
         !s.metrics?t('Recupere as métricas de CPU.','Restore CPU metrics.'):
+        s.zone==='B'&&s.rps!==60?t('Compare as zonas permitidas com as disponíveis.','Compare allowed and available zones.'):
         s.pending&&s.policy==='fixed'?t('Há pods sem espaço no node fixo. Confira a capacidade.','Pods cannot fit on the fixed node. Check capacity.'):
         s.pending?t('Há pods pendentes. Confira a capacidade e avance o relógio.','Pending pods. Check capacity and advance time.'):
         s.cpu>80?t('CPU acima da meta. Compare estratégias e custos.','CPU above target. Compare strategies and costs.'):
-        rate(s.nodes)>60?t('Custo acima do teto. Revise a capacidade.','Over budget. Review capacity.'):
+        s.zone==='C'&&s.rps===60?t('Zona B recuperada. Restaure A + B.','Zone B recovered. Restore A + B.'):
+        rate(s.nodes)>(s.limit??60)?t('Custo acima do teto. Revise a capacidade.','Over budget. Review capacity.'):
         !d.sample.good?t('Confira o p95 e as conexões do banco.','Check p95 and database connections.'):
         d.stable<4?t('Observe quatro ciclos saudáveis.','Observe four healthy cycles.'):
         s.rps===s.scenario.peak?(d.checked?t('Encerre o pico.','End the spike.'):t('Teste uma compra antes de reduzir a carga.','Test checkout before reducing traffic.')):
+        s.zone&&!s.complete?t('Reative o HPA e aguarde um pod por zona.','Resume HPA and wait for one pod per zone.'):
         !s.complete?t('Restaure o HPA e aguarde 2 pods em um node.','Restore HPA and wait for 2 pods on one node.'):
         !d.verified?t('Repita o teste de compra.','Test checkout again.'):
         !canFinish(s)?pending:t('Encerre o plantão.','Close the shift.');
       find('#sc-alert').textContent=d.closed?t('Plantão encerrado.','Shift closed.'):done?t('Tempo esgotado. Veja o relatório parcial.','Time expired. Review your partial report.'):next;
-      find('.sc-why').textContent=t('Meta · 99% de sucesso e p95 até 500 ms. Cada ação consome 15 s simulados.','Goal · 99% success and p95 at most 500 ms. Each action takes 15 simulated seconds.');
+      find('.sc-why').textContent=t('Meta · 99% de sucesso e p95 até 500 ms. Quatro ciclos de 15 s simulados.','Goal · 99% success and p95 at most 500 ms. Four simulated 15 s intervals.')+
+        (!s.metrics||!d.sample.volume?t(' Evidência insuficiente para confirmar estabilidade.',' Insufficient evidence to verify stability.'):'');
+      if(s.standby){
+        find('#sc-alert').dataset.level='ok';
+        find('#sc-alert').textContent=t('Clique em Rodar. O relógio pausa quando o alerta chegar.','Press Play. The clock pauses when the alert arrives.');
+        back.dataset.target='#sc-play';
+        back.textContent=t('Ir ao relógio ↓','Go to clock ↓');
+      }
+      level.value=guide.level;
+      level.disabled=done;
+      const automatic=find('#sc-alert').textContent;
+      const key=[s.series.at(-1).t,d.log.length,s.rps,s.ready,d.stable].join('/');
+      const updateGuide=()=>{
+        const manual=guide.level!=='Soft'&&!done&&!s.standby;
+        hint.hidden=!manual;
+        clue.textContent=manual&&guide.visible===key?automatic:'';
+        find('#sc-alert').textContent=!manual?automatic:guide.level==='Hard'?
+          t('Use os sinais do serviço e as mensagens da equipe.','Use service metrics and team messages.'):
+          !d.diagnosed?t('Compare a demanda com os recursos disponíveis.','Compare demand with available resources.'):
+          !d.verified?t('Compare a estabilidade e o custo antes de avançar.','Check stability and cost before proceeding.'):
+          t('Confira quem recebeu sua atualização.','Check who received your update.');
+      };
+      level.onchange=()=>{guide.level=level.value;guide.visible=null;updateGuide();};
+      hint.onclick=()=>{guide.visible=key;guide.hints.add(key);updateGuide();};
+      updateGuide();
       report.hidden=!done;
+      find('#shift-repeat').hidden=find('#shift-repeat-hint').hidden=!d.closed;
+      find('#shift-compare').innerHTML=done?comparison(s):'';
       if(done){
-        const updated=summary(s);
+        const updated=summary(s,guide);
         if(report.querySelector('pre').textContent!==updated){
           report.querySelector('pre').textContent=updated;
           prompt.hidden=true;
           feedback.textContent='';
         }
-        report.querySelector('p').textContent=d.closed?t(...lessons[scenario.cause]):t('Tentativa parcial. Amplie a duração ou volte no tempo para continuar.','Partial attempt. Extend the duration or rewind to continue.');
+        report.querySelector('p').textContent=d.closed&&scenario.budget?t('A exceção protegeu as compras. Confira na linha do tempo se o custo voltou ao teto dentro do prazo.','The exception protected checkout. Check the timeline for a return to budget before expiry.'):d.closed?t(...lessons[scenario.at?'delayed':scenario.cause]):t('Tentativa parcial. Amplie a duração ou volte no tempo para continuar.','Partial attempt. Extend the duration or rewind to continue.');
       }else{prompt.hidden=true;feedback.textContent='';}
     };
   }
-  window.SREShift={configure,beforeSchedule,start,advance,mount,canFinish,serviceOK,next};
+  window.SREShift={remember,configure,beforeSchedule,afterSchedule,start,advance,mount,canFinish,serviceOK,next};
 })();

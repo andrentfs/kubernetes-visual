@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadSite } from '../tools/load.mjs';
 
-const { K8STERM, K8S_REF } = loadSite(['data/meta.js', 'js/term/lessons.js','js/term/practice.js', 'js/term/files.js','js/term/shell.js', 'js/term/engine.js']);
+const { K8STERM, K8S_REF } = loadSite(['data/meta.js', 'js/term/lessons.js','js/term/practice.js', 'js/term/files.js','js/term/shell.js', 'js/term/deployment.js','js/term/engine.js']);
 
 // Cena mínima: 3 nodes e pods apoiados neles (host = id do slab).
 const slab = (id, lb, st) => ({ t: 'slab', id, lb, st });
@@ -275,4 +275,66 @@ test('T3.3 · can-i reports missing arguments and unsupported options',()=>{
   assert.equal(run('k auth can-i get pods --oops').err,1);
   assert.equal(run('k auth can-i get pods -n loja --as=ana').txt,'yes');
   assert.equal(run('k auth can-i get pods -n loja --as=ana --subresource=log').txt,'no');
+});
+
+test('T3.4 · scale, change image, undo and reapply a saved Deployment',()=>{
+  load([pod('a0','api','n0'),pod('a1','api','n1')],{lesson:'escala',step:0});
+  const mission=K8STERM._practice();
+  assert.ok(mission);
+  assert.equal(mission.snapshot().goal,4);
+  const before=mission.snapshot();
+  run('k get deploy api -o yaml > antes.yaml');
+  assert.match(run('cat antes.yaml').txt,/replicas: 2/);
+  for(const cmd of ['k scale deploy/api --replicas=500','k scale deploy/api --replicas=-1','k set image deploy/api foo=x','k patch deploy/api -p invalid','k apply -f ausente']){
+   assert.equal(run(cmd).err,1,cmd);
+   assert.deepEqual(mission.snapshot(),before);
+  }
+  assert.match(run('k scale deploy/api --replicas=4').txt,/scaled/);
+  assert.match(run('k get pods').txt,/ContainerCreating/);
+  assert.equal(run('k get deploy api').confirmation,undefined);
+  mission.settle();
+  assert.equal(run('k get po --no-headers | wc -l').txt,'4');
+  assert.match(run('k get deploy api').txt,/4\/4/);
+  assert.equal(run('echo "api 4/4"').confirmation,undefined);
+  assert.equal(run('k get deploy api > oculto').confirmation,undefined);
+  assert.equal(run('k get pods | head -1').confirmation,undefined);
+  assert.ok(run('k get deployment api').confirmation);
+  mission.confirm(run('k get pods').confirmation);
+  assert.equal(mission.snapshot().done,true);
+  assert.match(run('k set image deployment api api=loja/api:2.0').txt,/updated/);
+  assert.match(run('k get deploy api -o wide').txt,/loja\/api:2.0/);
+  assert.match(run('k get pods -o yaml').txt,/loja\/api:2.0/);
+  assert.equal(mission.snapshot().done,false);
+  assert.match(run('k rollout undo deployment/api').txt,/rolled back/);
+  assert.equal(mission.snapshot().image,before.image);
+  assert.match(run("k patch deployment/api -p '{\"spec\":{\"replicas\":0}}'").txt,/patched/);
+  assert.match(run('k get pods').txt,/No resources/);
+  assert.match(run('k apply -f antes.yaml').txt,/configured/);
+  mission.settle();
+  assert.equal(mission.snapshot().ready,2);
+  assert.equal(mission.snapshot().image,before.image);
+});
+
+test('T3.3 · sugestões no contexto da prática não executam mudanças',()=>{
+  const {K8SCOMPLETE:C}=loadSite(['js/term/completion.js']);
+  const s=load([pod('a0','api','n0')],{lesson:'escala',step:0});
+  for(const [line,value] of [
+   ['k set image deploy/api a','api='],['k patch deploy/api -','-p'],
+   ['k get pods --namespace=ku','--namespace=kube-system'],
+   ['k --namespace=default get deploy a','api'],['k get deploy api -o y','yaml'],
+   ['k scale deploy/api --r','--replicas='],['k apply -','-f']
+  ])assert.ok(C.suggestions(line,s).includes(value),line);
+  assert.equal(K8STERM._practice().snapshot().active,false);
+  assert.match(run('help').txt,/k set image deploy/);
+});
+
+test('T3.3 · opções inválidas não produzem evidências de recuperação',()=>{
+  load([pod('a0','api','n0')]);
+  run('k scale deploy/api --replicas=4');
+  K8STERM._practice().settle();
+  for(const cmd of ['k get pods -n','k get pods -o','k get deploy api --replica=4','k get pods --watchh','k logs api -c','k describe pod -l']){
+    const result=run(cmd);
+    assert.equal(result.err,1,cmd);
+    assert.equal(result.confirmation,undefined);
+  }
 });

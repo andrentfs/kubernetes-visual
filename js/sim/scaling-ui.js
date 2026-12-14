@@ -103,6 +103,10 @@
     model.duration(minutes);
     const drill=mode==='drill',queue=mode==='queue',oncall=mode==='oncall'||drill,hpa=mode==='hpa'||oncall;
     const scenario=drill?model.sim.get().state.scenario:null;
+    const budget=money(scenario?.budget??60);
+    const goal=scenario?.at?t(`Ambiente 12 · Semente ${scenario.seed} · Observe o serviço e responda ao alerta. CPU até 80% e teto de US$ 0,60/h.`,
+      `Environment 12 · Seed ${scenario.seed} · Monitor the service and respond to the alert. CPU up to 80% and US$ 0.60/h.`):drill?t(`Ambiente ${variant} · Sustente ${scenario.peak} req/s com CPU até 80% e teto de ${budget.replace('.',',')}/h. Verifique as compras durante e após o pico.`,
+      `Environment ${variant} · Sustain ${scenario.peak} req/s at up to 80% CPU and ${budget}/h. Verify checkout during and after the spike.`):'';
     const field=(id,title,options)=>`<label>${title}<select data-setting="${id}">${options.map(([v,name])=>`<option value="${v}">${name}</option>`).join('')}</select></label>`;
     const choices=(id,title,values,unit='')=>field(id,title,values.map(v=>[v,v+unit]));
     document.title='Autoscaling · Kubernetes Visual';
@@ -111,7 +115,16 @@
       <h1>Playground · Autoscaling</h1>
       <nav class="yaml-actions">${[['hpa','HPA · Pods'],['oncall',t('Treino SRE','SRE practice')],['drill',t('Plantão SRE','SRE on call')],['vpa','VPA · CPU / RAM'],['queue','KEDA · RabbitMQ']].map(([id,label])=>
         `<a href="#sim/${id==='drill'?'oncall/'+activeCase:'scaling'+(id==='hpa'?'':'/'+id)}" ${mode===id?'aria-current="page"':''}>${label}</a>`).join('')}</nav>
-      <p>${drill?t(`Ambiente ${variant} · Sustente ${scenario.peak} req/s com CPU até 80% e custo até US$ 0,60/h. Verifique o serviço antes de encerrar.`,`Environment ${variant} · Sustain ${scenario.peak} req/s at up to 80% CPU and US$ 0.60/h. Verify service before closing.`):oncall?t('Plantão SRE · Mantenha 900 req/s com CPU de até 80% e custo de até US$ 0,60/h. Depois do pico, volte a 2 pods e 1 node com o HPA ativo.','SRE on call · Sustain 900 req/s at up to 80% CPU and US$ 0.60/h. After the spike, restore 2 pods and 1 node with HPA active.'):queue?t('Adicione 100 mensagens. Acompanhe os consumidores até a fila esvaziar e a escala voltar a zero.','Add 100 messages. Watch consumers drain the queue and scale back to zero.')
+      ${drill?`<details class="sc-help"><summary>${t('Prévias · fora do sorteio','Previews · outside the random draw')}</summary>
+        <div class="yaml-actions"><a href="#sim/oncall/08">08 · ${t('Duas zonas','Two zones')}</a>
+        <a href="#sim/oncall/09">09 · ${t('Orçamento restrito','Tight budget')}</a>
+        <a href="#sim/oncall/10">10 · ${t('Falha em cadeia','Cascading failure')}</a>
+        <a href="#sim/oncall/11">11 · ${t('Pods sem destino','Unscheduled pods')}</a>
+        <a href="#sim/oncall/12">12 · ${t('Campanha surpresa','Surprise campaign')}</a></div>
+      </details>`:''}
+      ${scenario?.at?`<div class="yaml-actions"><button id="shift-start">${t('Iniciar monitoramento','Start monitoring')}</button>
+        <a href="#sim/oncall/12/${scenario.seed%9+1}">${t('Outra variante','Another variant')} →</a></div>`:''}
+      <p>${drill?goal:oncall?t('Plantão SRE · Mantenha 900 req/s com CPU de até 80% e custo de até US$ 0,60/h. Depois do pico, volte a 2 pods e 1 node com o HPA ativo.','SRE on call · Sustain 900 req/s at up to 80% CPU and US$ 0.60/h. After the spike, restore 2 pods and 1 node with HPA active.'):queue?t('Adicione 100 mensagens. Acompanhe os consumidores até a fila esvaziar e a escala voltar a zero.','Add 100 messages. Watch consumers drain the queue and scale back to zero.')
         :hpa?t('Gere um pico de tráfego. Veja quais pods aguardam espaço e avance 15 s para observar os novos nodes.','Trigger a traffic spike. Find the pods waiting for capacity and advance 15 s to see new nodes.')
         :t('Gere um pico e compare os recursos pedidos por pod. O número de réplicas fica fixo.','Trigger a spike and compare resource requests per pod. The replica count stays fixed.')}</p>
       <div class="sc-layout">
@@ -171,10 +184,10 @@
       </div>
       <details class="card sc-help"><summary>${t('Como funciona a simulação','How this simulation works')}</summary>
         ${drill?`<p>${t('O relógio pausa ao receber mensagens. O canal é fictício e funciona só nesta aba. As compras e o p95 são estimativas didáticas baseadas na carga. A compra de teste confere quatro amostras consecutivas.','The clock pauses on messages. The fictional channel is local to this tab. Purchase success and p95 are teaching estimates based on load. The checkout test checks four consecutive samples.')}</p>`:''}
-        <p>${oncall?t('Plantão SRE · Mantenha 900 req/s com CPU de até 80% e custo de até US$ 0,60/h. Depois do pico, volte a 2 pods e 1 node com o HPA ativo.','SRE on call · Sustain 900 req/s at up to 80% CPU and US$ 0.60/h. After the spike, restore 2 pods and 1 node with HPA active.'):queue?t('KEDA ativa de zero para um. Depois usamos o tamanho da fila dividido pela meta, arredondado para cima. Cada consumidor pronto retira até 5 mensagens por ciclo.','KEDA activates from zero to one. Then we divide queue length by the target and round up. Each ready consumer takes up to 5 messages per cycle.')
+        <p>${drill?goal:oncall?t('Plantão SRE · Mantenha 900 req/s com CPU de até 80% e custo de até US$ 0,60/h. Depois do pico, volte a 2 pods e 1 node com o HPA ativo.','SRE on call · Sustain 900 req/s at up to 80% CPU and US$ 0.60/h. After the spike, restore 2 pods and 1 node with HPA active.'):queue?t('KEDA ativa de zero para um. Depois usamos o tamanho da fila dividido pela meta, arredondado para cima. Cada consumidor pronto retira até 5 mensagens por ciclo.','KEDA activates from zero to one. Then we divide queue length by the target and round up. Each ready consumer takes up to 5 messages per cycle.')
           :hpa?t('Cada req/s exige 5m de CPU. Cada pod pede 250m. A fórmula usa a utilização dos pods prontos antes da mudança, com tolerância de 10%. A CPU do painel mostra o resultado depois do agendamento. A redução respeita a maior recomendação recente.','Each req/s requires 5m CPU. Each pod requests 250m. The formula uses ready pods before scaling, with 10% tolerance. The CPU panel shows utilization after scheduling. Scale-down respects the highest recent recommendation.')
           :t('Exemplo de VPA com aplicação imediata. Usamos 20% de margem, CPU de 100m a 1000m e memória estimada de 64 Mi mais 1 Mi por req/s por pod.','Example VPA with immediate updates. We use 20% headroom, CPU from 100m to 1000m and estimated memory of 64 Mi plus 1 Mi per req/s per pod.')}</p>
-        <p>${t('Modelo didático. O agendamento considera apenas pedidos de CPU. O grupo do Cluster Autoscaler usa nodes de 1000m. Karpenter pode escolher 2000m. Nodes extras vazios saem após dois ciclos. Mudar para capacidade fixa remove os extras. Tempos, tamanhos e políticas são ilustrativos.','Teaching model. Scheduling uses CPU requests only. The Cluster Autoscaler group uses 1000m nodes. Karpenter can choose 2000m. Empty extra nodes leave after two cycles. Fixed capacity removes extra nodes. Timing, sizes and policies are illustrative.')}</p>
+        <p>${scenario?.ramRequest?t('Cada node oferece 1024 Mi por 1000m de CPU. O agendamento considera os pedidos de ambos os recursos. A CPU do painel indica uso em relação ao pedido.','Each node provides 1024 Mi per 1000m CPU. Scheduling considers both requests. Dashboard CPU shows usage relative to requests.'):t('Modelo didático. O agendamento considera apenas pedidos de CPU. O grupo do Cluster Autoscaler usa nodes de 1000m. Karpenter pode escolher 2000m. Nodes extras vazios saem após dois ciclos. Mudar para capacidade fixa remove os extras. Tempos, tamanhos e políticas são ilustrativos.','Teaching model. Scheduling uses CPU requests only. The Cluster Autoscaler group uses 1000m nodes. Karpenter can choose 2000m. Empty extra nodes leave after two cycles. Fixed capacity removes extra nodes. Timing, sizes and policies are illustrative.')}</p>
       </details></article>`;
     const controls=root.querySelectorAll('[data-setting]');
     const count=find('#sc-count'),strategy=find('#sc-strategy');
@@ -202,10 +215,10 @@
       const plan=model.preview(decision());
       const projected=plan.rate;
       const delta=projected-window.K8SScaling.rate(s.nodes);
-      output.classList.toggle('over',!!s.oncall&&projected>60);
+      output.classList.toggle('over',!!s.oncall&&projected>plan.limit);
       output.textContent=t('Previsão','Forecast')+` · ${plan.pods} pods · ${plan.nodes} nodes · ${money(projected)}/h (${delta<0?'−':'+'}${money(Math.abs(delta))}/h)`+
-        (s.policy==='fixed'&&plan.pending?` · ${plan.pending} Pending`:'')+
-        (s.oncall&&projected>60?t(' · acima do orçamento',' · over budget'):'')+
+        ((s.policy==='fixed'||s.zone==='B')&&plan.pending?` · ${plan.pending} Pending`:'')+
+        (s.oncall&&projected>plan.limit?t(' · acima do orçamento',' · over budget'):'')+
         (manual?t(' · pausa o HPA',' · pauses HPA'):'');
     }
     if(drill){
@@ -268,15 +281,25 @@
       let id=0;
       find('.yaml-nodes').innerHTML=s.nodes.map((cpu,i)=>{
         const count=s.placement[i],used=count*s.request;
-        return `<div><b>node-${i+1}</b><meter min="0" max="${cpu}" value="${used}" aria-label="CPU node-${i+1}"></meter>
-          <small>${used}/${cpu}m</small><div class="sc-pods">${Array.from({length:count},()=>`<span class="${s.route==='probe'?'unready':''}">${queue?'worker':'web'}-${++id} · ${s.request}m</span>`).join('')}</div></div>`;
+        return `<div><b>node-${i+1}${s.zone?' · '+(i?s.zone:'A'):''}</b><meter min="0" max="${cpu}" value="${used}" aria-label="CPU node-${i+1}"></meter>
+          <small>${used}/${cpu}m</small>
+          ${s.ramRequest?`<meter min="0" max="${window.K8SScaling.ram(cpu)}" value="${count*s.ramRequest}" aria-label="RAM node-${i+1}"></meter>
+          <small>${count*s.ramRequest}/${window.K8SScaling.ram(cpu)} Mi</small>`:''}<div class="sc-pods">${Array.from({length:count},()=>`<span class="${s.route==='probe'?'unready':''}">${queue?'worker':'web'}-${++id} · ${s.request}m</span>`).join('')}</div></div>`;
       }).join('');
-      find('.yaml-pending').textContent=s.pending?s.pending+' Pending · '+s.pending*s.request+'m':'';
+      find('.yaml-pending').textContent=s.pending?s.pending+' Pending · '+s.pending*s.request+'m'+(s.ramRequest?' · '+s.pending*s.ramRequest+' Mi':''):'';
       if(!drill)find('.sc-why').innerHTML=(s.route==='open'?'':t('O tráfego não chega aos pods. ','Traffic does not reach the pods. '))+explain(s);
       find('.sc-chart').innerHTML=chart(s);
       if(drill){
-        showShift(s,done);
-        if(done)find('#sc-apply').disabled=true;
+        model.guide??={level:'Soft',hints:new Set()};
+        showShift(s,done,model.guide);
+        if(scenario.at){
+          const start=find('#shift-start');
+          start.hidden=!s.standby||!!timer;
+          start.onclick=()=>find('#sc-play').click();
+          for(const el of root.querySelectorAll('#sc-count,#sc-strategy'))el.disabled=done||s.standby;
+          if(s.standby)for(const el of root.querySelectorAll('[data-setting],[data-reply],#shift-send,#shift-note,#shift-status,#shift-to,#shift-contact'))el.disabled=true;
+        }
+        if(done||s.standby)find('#sc-apply').disabled=true;
         find('#sc-seek').max=s.shift.end??minutes*60;
       }
     }
@@ -312,7 +335,14 @@
       find('#sc-seek').max=minutes*60;
       draw();
     };
-    find('#sc-reset').onclick=()=>{close();drafting=false;model=create(mode,variant);model.duration(minutes);sessions.set(key,model);draw();};
+    find('#sc-reset').onclick=()=>{
+      close();drafting=false;
+      if(drill)window.SREShift.remember(model.sim.get().state);
+      const level=model.guide?.level;
+      model=create(mode,variant);
+      if(level)model.guide={level,hints:new Set()};
+      model.duration(minutes);sessions.set(key,model);draw();
+    };
     find('#sc-seek').oninput=e=>{close();model.sim.seek(Number(e.target.value));draw();};
     find('#sc-play').onclick=()=>{
       if(timer)close();

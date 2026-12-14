@@ -661,6 +661,10 @@ section.stage{container-type:inline-size}
 .lab .labTerm{background:#1d2026;color:#f5efe6;font-size:13px;padding:14px}
 .labTerm strong,.labTerm span{color:#b4de9d;display:block}
 #labLog{white-space:pre;overflow:auto;height:144px;line-height:1.55;margin:8px 0}
+#labPager:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0 10px}
+#labPager button{min-height:36px}
+#labPager span{font-variant-numeric:tabular-nums;margin-right:auto}
+.labTerm:has(#labPager:not([hidden])) #labLog{height:190px}
 #labLog div:focus{background:#384d79}
 #labCommand{border-top:1px solid #494c52;padding-top:9px}
 #labInput{flex:1;min-width:60px;background:transparent;font:inherit;color:inherit;border:none}
@@ -1112,6 +1116,10 @@ html[data-k8s=dark] .study-share img[src$="/openai.svg"]{filter:invert(1)}
 .shift-buttons{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .shift-facts{border-left:3px solid var(--green3);padding-left:10px;margin:12px 0}
 .shift-report{border-top:1px solid var(--line2);margin:14px 0;padding-top:14px}
+#shift-compare table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+#shift-compare :is(th,td){border-bottom:1px solid var(--line);padding:7px 4px;text-align:right}
+#shift-compare th:first-child{text-align:left;overflow-wrap:anywhere}
+@media(max-width:520px){#shift-compare table{font-size:11px;table-layout:fixed}#shift-compare td{overflow-wrap:anywhere}}
 .shift-report pre,.shift-report textarea{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;width:100%;border-radius:10px;background:var(--paper);color:var(--ink);padding:12px}
 .shift-report pre{max-height:330px;overflow:auto}
 @media(max-width:600px){.shift-impact{grid-template-columns:1fr 1fr}.shift-impact div{padding:8px}}
@@ -1141,6 +1149,8 @@ html[data-k8s=dark] .study-share img[src$="/openai.svg"]{filter:invert(1)}
   #shift-comms{grid-template-columns:1fr;gap:14px}
   .shift-compose{border-left:none;border-top:1px solid var(--line);padding:12px 0 0}
   .shift-feed{height:160px}
+  .shift-notice{font-size:12px;padding:10px 12px;line-height:1.4}
+  .shift-notice.above{top:calc(var(--shift-header,120px) + 8px);bottom:auto}
   .shift-head .shift-strip{flex-basis:100%}
   .shift-actions button{flex:auto;font-size:12px}
   #shift-comms :is(button,select),.shift-head button,.shift-buttons button{min-height:42px}
@@ -1158,7 +1168,24 @@ html[data-k8s=dark] .study-share img[src$="/openai.svg"]{filter:invert(1)}
 
 /* ADR-039 · terminal pager */
 .term .thd{flex-wrap:wrap}
-.term .treset,.term .tpage button{font:inherit;color:#efe7da;background:#303742;border:1px solid #555f6d;border-radius:6px;padding:5px 8px;cursor:pointer}
+.term .tdisc.verified,.term .tscene{color:#bce6a6;background:#20291f}
+.term .tscene{padding:7px 12px;font-size:12px;overflow-wrap:anywhere}
+.term .tdisc span{flex:1}
+.term .trestore{margin-left:auto;font-size:12px;min-height:34px}
+@media(max-width:560px){
+ .term .thd{gap:6px;padding:8px 10px}
+ .term .tdots{display:none}
+ .term .tclr{padding:6px}
+ .term .tdisc{flex-wrap:wrap}
+ .term .tdisc span{flex-basis:80%}
+ .term .tchips button{box-sizing:border-box}
+}
+@media(max-width:360px){
+ .term .thd{gap:4px;font-size:11px;padding-inline:7px}
+ .term .tsim{padding-inline:4px}
+ .term .tclr{padding-inline:3px}
+}
+.term .treset,.term .tpage button,.term .trestore{font:inherit;color:#efe7da;background:#303742;border:1px solid #555f6d;border-radius:6px;padding:5px 8px;cursor:pointer}
 .term .treset{font-size:11px}
 .term .tpage:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;background:#222b37;font:12px "JetBrains Mono",monospace}
 .term .tpage span{margin-right:auto;color:#9fc8ff}
@@ -1167,3 +1194,14 @@ html[data-k8s=dark] .study-share img[src$="/openai.svg"]{filter:invert(1)}
  .term .tpage button{min-height:40px;flex:auto;padding-inline:4px}
  .term .tpage span{width:100%}
 }
+
+/* ADR-033 · optional coaching and interval totals */
+.shift-guide{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:10px 0}
+.shift-guide label{flex:1 1 215px;min-width:0}
+.shift-guide select{display:block;width:100%;margin-top:4px;text-overflow:ellipsis}
+#shift-clue:not(:empty){flex-basis:100%;border-left:3px solid var(--ink);padding-left:10px}
+#shift-volume{font-size:12px;font-variant-numeric:tabular-nums;margin-bottom:12px;color:var(--muted)}
+
+.rv-filter{width:fit-content;max-width:100%;flex-wrap:wrap;margin-bottom:12px;font-size:13px}
+.rv-filter button{padding:9px 8px;font-variant-numeric:tabular-nums}
+.rv .rqc[hidden]{display:none}

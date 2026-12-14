@@ -93,8 +93,8 @@
         <div id="study-panel"></div><div id="study-status" role="status"></div></section></div>`;
       if (el('#study-jump')) el('#study-jump').onclick=e=>{
         e.preventDefault();
-        const q=document.querySelector('.rv .rqc:not(.answered) .rqb');
-        if (q) q.focus();
+        const q=document.querySelector('.rv .rqc:not([hidden]):not(.answered) .rqb');
+        (q || document.querySelector('.rv-filter [aria-pressed=true]'))?.focus();
       };
       const additional=ranked.filter(x=>x.kind!=='lesson');
       el('#study-topic').innerHTML=`<option value=""></option>

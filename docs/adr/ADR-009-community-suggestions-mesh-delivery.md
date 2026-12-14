@@ -1,6 +1,6 @@
 # ADR-009: Sugestões da comunidade: gRPC, JWT e entrega progressiva
 
-- **Status:** aceito e em andamento (05/12/2026): A, B, C, D e E prontos; falta publicar E, CHANGELOG e responder ao Joaquin.
+- **Status local em 14/12/2026** · Etapas A a E e [changelog](../../CHANGELOG.md) presentes. A resposta à comunidade cabe ao autor.
 - **Data:** 04/12/2026
 - **Decide:** André Luiz
 - **Origem:** comentário de Joaquin Menchaca (Senior DevOps Lead) no post do LinkedIn sobre as lições Extras, em 04/12/2026

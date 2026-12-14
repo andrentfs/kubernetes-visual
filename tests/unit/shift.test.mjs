@@ -175,3 +175,169 @@ test('07 · uma única intervenção não sustenta o pico, as duas funcionam nas
     assert.ok(state().recovered);
   }
 });
+
+for(const id of ['08','09','10'])test('Prévia '+id+' · recuperação sob carga, retorno e replay',()=>{
+  const {sim,change}=K8SScaling.create('drill',id);
+  const state=()=>sim.get().state;
+  const send=response=>change({response});
+  const advance=n=>{for(let i=0;i<n;i++)sim.stepForward();};
+  send('ack');send('inspect');
+  if(id==='09'){
+    send('capacity');change({max:23});advance(5);
+    assert.equal(state().shift.stable,4);
+    assert.equal(state().recovered,undefined);
+    send('exception');
+  }else{
+    send('zone');advance(3);
+    assert.equal(state().nodes.length,1);
+    assert.equal(state().provision.length,0);
+    assert.ok(state().pending>0);
+    send('reserve');advance(2);
+    assert.equal(state().zone,'C');
+    if(id==='10'){
+      assert.ok(state().shift.backlog>0);
+      assert.equal(state().shift.diagnosed,false);
+      assert.equal(state().recovered,undefined);
+      send('database');change({pool:8});
+      assert.equal(state().shift.backlog,0);
+    }
+  }
+  advance(4);send('verify');
+  assert.ok(state().recovered);
+  assert.equal(state().shift.checked,true);
+  change({rps:60});advance(6);
+  if(id!=='09'){
+    assert.equal(state().complete,false);
+    send('primary');
+    assert.deepEqual([...state().placement],[1,1]);
+  }else{
+    assert.equal(state().limit,40);
+    assert.equal(state().shift.until,undefined);
+    assert.ok(state().shift.log.some(e=>e.id==='released'));
+  }
+  send('verify');send('resolved');send('finish');
+  assert.equal(state().shift.closed,true);
+  const end=sim.get();
+  sim.seek(0);assert.deepEqual(sim.seek(end.t),end);
+});
+
+test('09 · expirar a exceção preserva o SLO e exige nova decisão financeira',()=>{
+  const {sim,change}=K8SScaling.create('drill','09');
+  change({response:'inspect'});change({response:'exception'});change({max:23});
+  const state=()=>sim.get().state;
+  const deadline=state().shift.until;
+  sim.seek(deadline-15);
+  assert.ok(state().recovered);
+  sim.stepForward();
+  assert.equal(state().limit,40);
+  assert.equal(state().shift.stable,4);
+  assert.equal(state().recovered,undefined);
+  assert.ok(state().shift.log.some(e=>e.id==='expired'&&e.value));
+  assert.equal(state().shift.over,0);
+  sim.stepForward();assert.equal(state().shift.over,15);
+  sim.stepBack();sim.stepBack();
+  assert.equal(state().limit,60);
+});
+
+test('10 · preparar o pool evita a fila e perder a reserva invalida a compra',()=>{
+  const {sim,change}=K8SScaling.create('drill','10');
+  const state=()=>sim.get().state;
+  change({pool:8});
+  change({response:'reserve'});
+  sim.seek(120);
+  change({response:'verify'});
+  assert.equal(state().shift.maxQueue,0);
+  assert.equal(state().shift.checked,true);
+  change({response:'primary'});
+  assert.equal(state().pending,8);
+  assert.equal(state().shift.checked,false);
+  assert.equal(state().shift.stable,0);
+  assert.equal(state().recovered,undefined);
+  sim.stepBack();
+  assert.equal(state().shift.checked,true);
+});
+
+test('09 · a previsão no limite do prazo antecipa a expiração sem mudar o relógio',()=>{
+  const {sim,change,preview}=K8SScaling.create('drill','09');
+  change({response:'inspect'});
+  change({response:'exception'});
+  const {until}=sim.get().state.shift;
+  const before=sim.seek(until-15);
+  const plan=preview({max:23});
+  assert.equal(plan.limit,40);
+  assert.equal(plan.rate,58);
+  assert.deepEqual(sim.get(),before);
+  assert.equal(sim.get().state.limit,60);
+});
+
+for(const [policy,nodes,cost] of [['ca',6,60],['karpenter',4,56]]){
+  test('11 · memória limita agendamento e previsão corresponde à tarifa · '+policy,()=>{
+    const {sim,change,preview}=K8SScaling.create('drill','11');
+    const state=()=>sim.get().state;
+    const start=sim.get();
+    assert.equal(state().pending,10);
+    assert.equal(state().ready,2);
+    assert.equal(state().measured,2);
+    assert.equal(state().nodes[0]-state().ready*state().request,500);
+    assert.equal(state().ready*state().ramRequest,1024);
+    change({max:30});
+    assert.equal(state().pending,10);
+    const plan=preview({policy});
+    assert.equal(plan.nodes,nodes);
+    assert.equal(plan.rate,cost);
+    assert.equal(state().nodes.length,1);
+    change({policy});
+    assert.equal(state().pending,10);
+    sim.stepForward();
+    assert.equal(state().ready,12);
+    assert.equal(state().shift.lastRate,cost);
+    for(const [i,n] of state().placement.entries()){
+      assert.ok(n*state().ramRequest<=K8SScaling.ram(state().nodes[i]));
+    }
+    assert.deepEqual(sim.seek(0),start);
+  });
+}
+
+test('12 · nove variantes reproduzíveis sem antecipar evidências ou duplicar alertas',()=>{
+  const unique=new Set();
+  for(let i=1;i<=9;i++){
+    const {sim,change}=K8SScaling.create('drill','12/'+i);
+    const state=()=>sim.get().state;
+    const {at,cause,peak}=state().scenario;
+    unique.add([at,cause,peak].join());
+    assert.equal(state().shift.sample.good,true);
+    change({response:'ack',max:40});
+    assert.equal(state().shift.ack,null);
+    const alert=sim.seek(at);
+    assert.equal(state().shift.sample.good,false);
+    assert.equal(state().shift.failed,0);
+    assert.equal(state().shift.restored,null);
+    sim.stepBack();
+    assert.deepEqual(sim.stepForward(),alert);
+    const send=response=>change({response});
+    send('ack');send('inspect');send(cause);
+    assert.equal(state().shift.ack,15);
+    change(cause==='capacity'?{max:24}:{metrics:true});
+    sim.seek(at+165);send('verify');
+    assert.ok(state().shift.checked);
+    change({rps:60});
+    sim.seek(at+315);send('verify');send('resolved');send('finish');
+    assert.ok(state().shift.closed);
+    assert.equal(state().shift.log.filter(e=>e.id==='page').length,1);
+  }
+  assert.equal(unique.size,9);
+});
+
+test('Compras contam uma vez por intervalo, mesmo com reconexões e retorno no tempo',()=>{
+  const {sim,change}=K8SScaling.create('drill','02');
+  sim.stepForward();
+  const before=sim.get();
+  assert.ok(before.state.shift.backlog>0);
+  assert.equal(before.state.shift.offered,360*15);
+  change({pool:8});
+  assert.equal(sim.get().state.shift.offered,360*30);
+  sim.stepBack();
+  assert.deepEqual(sim.get(),before);
+  change({pool:4});
+  assert.equal(sim.get().state.shift.offered,360*30);
+});

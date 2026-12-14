@@ -53,6 +53,14 @@ O código supõe dois idiomas em vários pontos:
 - Mais difícil: cada lição nova passa a ter três textos. Enquanto não houver revisão, o aviso "tradução em revisão" deixa isso claro para quem lê.
 - A rever: se a revisão não acontecer (sem resposta da issue), decidir com o André se o birmanês fica publicado com o aviso ou sai do seletor de idiomas.
 
+## Preparação local em 14/12/2026
+
+O [registro de idiomas](../../js/locales.js) alimenta o seletor, a escolha inicial, as datas e o [gerador de páginas](../../scripts/gen-lesson-pages.mjs). Somente PT e EN estão habilitados. A revisão usa inglês como reserva quando falta um texto. Um código desconhecido na URL ou no armazenamento não seleciona scripts arbitrários. A segunda etapa permanece parcial. Faltam o conteúdo traduzido, as adaptações da interface, a fonte e as páginas do novo idioma.
+
+A [conferência do rascunho](../../tests/tools/locale-audit.mjs) usa o inglês de referência para listar lacunas da interface, lições e perguntas. Execute `npm run test:i18n -- --missing` para ver cada campo. A contagem inclui strings técnicas. Ela mede presença e preservação de variáveis, sem avaliar qualidade linguística. Uma lacuna em MY não reprova PT ou EN.
+
+Quando houver tradução, `i18n/my-data.js` definirá `window.RECALL_MY` com uma entrada por identificador. O leitor aceita `q` e `why` textuais e uma lista `opts` na ordem original. Alternativas parciais, vazias ou duplicadas mantêm a lista de origem. Campos de gabarito, destino e certificação são ignorados. Os simulados permanecem fora desse catálogo.
+
 ## Plano
 
 1. [ ] André responde a issue #1 (convite para revisar e pergunta sobre o crédito).

@@ -75,7 +75,7 @@ spec:
     const tag=mode==='image'?value:'1.29-alpine';
     const pods=Array.from({length:count},(_,i)=>({
       name:'web-'+(mode==='image'?'r'+history.length:'demo')+'-'+(i+1),
-      node:i<scheduled?i%2+1:0,ready:i<ready
+      node:i<scheduled?window.K8SPodLayout.slot(i,2).node:0,ready:i<ready
     }));
     const targets=mode==='service' && value==='web'?ready:0;
     const queries={

@@ -3,11 +3,14 @@
   'use strict';
   const step=15, durations=Array.from({length:16},(_,i)=>15+i*5);
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
-  const slots=(s,cpu)=>Math.floor(cpu/s.request);
+  // Only memory-aware scenarios reserve RAM. Both node types use the same ratio.
+  const ram=cpu=>cpu*1024/1000;
+  const slots=(s,cpu)=>Math.min(Math.floor(cpu/s.request),
+    s.ramRequest?Math.floor(ram(cpu)/s.ramRequest):Infinity);
   // Fictional cents per hour. Only active nodes accrue cost.
   const rate=nodes=>nodes.reduce((sum,cpu)=>sum+(cpu===2000?18:10),0);
   const canShrink=s=>s.policy==='karpenter'&&!s.pending&&s.nodes.at(-1)===2000&&
-    s.placement.at(-1)>0&&s.placement.at(-1)*s.request<=1000;
+    s.placement.at(-1)>0&&s.placement.at(-1)<=slots(s,1000);
   function schedule(s){
     let left=s.desired;
     s.placement=s.nodes.map(cpu=>{
@@ -59,7 +62,7 @@
   function tick(s,t){
     if(s.shift?.closed)return;
     s.spend+=rate(s.nodes)*step/3600;
-    if(s.shift)window.SREShift.beforeSchedule(s);
+    if(s.shift)window.SREShift.beforeSchedule(s,t);
     // Re-evaluate readiness when a previously failed probe recovers.
     schedule(s);
     s.delivered=s.route==='open'&&(s.manual??s.ready)>0?s.rps:0;
@@ -91,9 +94,10 @@
       while(s.nodes.length>1&&!s.placement.at(-1)){s.nodes.pop();s.placement.pop();}
       s.idleNode=0;
     }
-    if(s.policy!=='fixed'){
+    if(s.policy!=='fixed'&&!(s.zone==='B'&&s.rps!==60)){
       for(let left=s.pending;left>0;){
-        const cpu=s.policy==='karpenter'&&left*s.request>1000?2000:1000;
+        const cpu=s.policy==='karpenter'&&left>slots(s,1000)?2000:1000;
+        if(!slots(s,cpu))break;
         s.provision.push(cpu);
         left-=slots(s,cpu);
       }
@@ -102,11 +106,16 @@
       s.processed=Math.min(s.queue,s.ready*5);
       s.queue-=s.processed;
     }
+    if(s.zone==='B'&&s.rps===60&&s.policy!=='fixed'&&s.desired===2){
+      s.nodes=[1000,1000];s.placement=[1,1];s.idleNode=0;
+    }
+    if(s.shift)window.SREShift.afterSchedule(s);
     if(s.oncall){
       const healthy=s.route==='open'&&s.cpu!==null&&s.cpu<=80&&!s.pending&&s.ready>0;
       const environmentOK=!s.shift||window.SREShift.serviceOK(s);
-      if(s.rps===(s.scenario?.peak??900))s.recovered=healthy&&environmentOK&&rate(s.nodes)<=60?(s.recovered||t):undefined;
-      s.complete=!!s.recovered&&s.rps===60&&healthy&&environmentOK&&s.desired===2&&s.nodes.length===1&&s.pinned==null;
+      if(s.rps===(s.scenario?.peak??900))s.recovered=healthy&&environmentOK&&rate(s.nodes)<=(s.limit??60)?(s.recovered||t):undefined;
+      s.complete=!!s.recovered&&s.rps===60&&healthy&&environmentOK&&s.desired===2&&s.pinned==null&&
+        (s.zone?s.zone==='B'&&s.nodes.length===2:s.nodes.length===1);
     }
     if(s.shift)window.SREShift.advance(s,t);
     s.series.push(point(s,t));
@@ -120,6 +129,7 @@
   const controls=['rps','route','target','min','max','window','policy','metrics','manual',
     'pinned','consolidate','add','batch','pool','targetPort','release','restart','response','to','note','operation'];
   function applyControls(state,patch){
+    if(state.standby)return;
     for(const key of controls){
       if(Object.hasOwn(patch,key))state[key]=patch[key];
     }
@@ -147,7 +157,7 @@
       applyControls(next,patch);
       tick(next,t+step);
       const nodes=next.nodes.concat(next.provision);
-      return {pods:next.desired,nodes:nodes.length,rate:rate(nodes),pending:next.pending};
+      return {pods:next.desired,nodes:nodes.length,rate:rate(nodes),limit:next.limit??60,pending:next.pending};
     }
     function change(patch){
       if(sim.get().done)return;
@@ -163,5 +173,5 @@
     }
     return {sim,change,duration,preview};
   }
-  window.K8SScaling={create,step,durations,rate,canShrink};
+  window.K8SScaling={create,step,durations,rate,ram,slots,canShrink};
 })();

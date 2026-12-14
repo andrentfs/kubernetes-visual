@@ -1,9 +1,23 @@
-// ADR-039. Lesson-only virtual files. No shell, network or host filesystem access.
+// ADR-039. Session-local virtual files. No shell, network or host filesystem access.
 (function(){
 'use strict';
 const MAX_CHARS=65536,MAX_FILES=32,MAX_STAGES=16;
 const filters=['cat','tac','more','less','head','tail','grep','wc','sort','uniq','base64','tee'];
 const lines=text=>text===''?[]:text.split('\n');
+// A stored line carries only the observations from its original command.
+// Synthetic lines (echo, totals and errors) are plain strings.
+const text=row=>typeof row==='string'?row:row.text;
+const join=rows=>rows.map(text).join('\n');
+function fromCommand(result){
+ const rows=lines(result.txt||'');
+ for(const fact of result.observations||[]){
+  if(!Number.isInteger(fact.row)||fact.row<0||fact.row>=rows.length)continue;
+  const row=rows[fact.row];
+  if(typeof row==='string')rows[fact.row]={text:row,facts:[fact]};
+  else row.facts.push(fact);
+ }
+ return rows;
+}
 const explain=(pt,en,lang)=>lang==='pt'?pt:en;
 class InputError extends Error{}
 class LimitError extends InputError{}
@@ -108,8 +122,8 @@ function create({example,names,command,filter,readonly}){
   const save=(name,rows,append,move)=>{
    const key=writable(name);
    const next=append?[...(files.get(key)||[]),...rows]:rows.slice();
-   let size=next.join('\n').length+next.length;
-   for(const [file,data] of files)if(file!==key&&file!==move)size+=data.join('\n').length+data.length;
+   let size=join(next).length+next.length;
+   for(const [file,data] of files)if(file!==key&&file!==move)size+=join(data).length+data.length;
    if(size>MAX_CHARS||(!move&&!files.has(key)&&files.size>=MAX_FILES))limit();
    if(move&&move!==key)files.delete(move);
    files.set(key,next);
@@ -177,7 +191,7 @@ function create({example,names,command,filter,readonly}){
       let size=0;
       for(const file of sources){
        const data=file==='-'?rows:read(file);
-       size+=data.join('\n').length+data.length;
+       size+=join(data).length+data.length;
        if(size>MAX_CHARS)limit();
        combined.push(...(cmd==='tac'?data.slice().reverse():data));
        if(file!=='-'&&!files.has(path(file)))result.note=readonly();
@@ -199,13 +213,13 @@ function create({example,names,command,filter,readonly}){
       if(file)rows=read(file);
       else if(!piped)fail('Informe um arquivo ou use um pipe.','Provide a file or use a pipe.');
       if(cmd==='wc'&&flags.join(' ')==='-l')rows=[String(rows.length)+(file?' '+file:'')];
-      else if(cmd==='sort')rows=rows.slice().sort();
+      else if(cmd==='sort')rows=rows.slice().sort((a,b)=>text(a)<text(b)?-1:text(a)>text(b)?1:0);
       else if(cmd==='uniq'){
        const unique=[];
        for(let i=0;i<rows.length;){
         const start=i++;
-        while(i<rows.length&&rows[i]===rows[start])i++;
-        unique.push((flags.includes('-c')?(i-start)+' ':'')+rows[start]);
+        while(i<rows.length&&text(rows[i])===text(rows[start]))i++;
+        unique.push(flags.includes('-c')?(i-start)+' '+text(rows[start]):rows[start]);
        }
        rows=unique;
       }else if(['head','tail','grep','base64'].includes(cmd)){
@@ -213,12 +227,12 @@ function create({example,names,command,filter,readonly}){
       }else fail('Opções não simuladas.','Unsupported options.');
      }else{
       if(piped)fail('Este comando não aceita entrada de arquivo.','This command does not support file input.');
-      result=command(source);
+      result=command(source,name=>join(read(name)));
       if(result.clear)return result;
       if(result.err)throw new InputError(result.txt);
-      rows=lines(result.txt||'');
+      rows=fromCommand(result);
      }
-     if(rows.length>10000||rows.join('\n').length>MAX_CHARS)limit();
+     if(rows.length>10000||join(rows).length>MAX_CHARS)limit();
     }catch(e){
      if(e instanceof LimitError||!(e instanceof InputError))throw e;
      rows=[];
@@ -229,8 +243,9 @@ function create({example,names,command,filter,readonly}){
     }
     if(output){save(output,rows,true);rows=[];result={code:result.code};}
    }
-   const txt=[...errors,...rows].join('\n');
-   return {...result,txt,...(errors.length?{err:1}:{})};
+   const visible=[...errors.flatMap(lines),...rows];
+   const observations=visible.flatMap((line,row)=>(line.facts||[]).map(f=>({...f,row})));
+   return {...result,txt:join(visible),observations,...(errors.length?{err:1}:{})};
   }catch(e){
    if(!(e instanceof InputError))throw e;
    if(e instanceof LimitError){

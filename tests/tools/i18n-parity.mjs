@@ -37,3 +37,14 @@ for (const id of lessons) {
 const total = lessons.reduce((n, id) => n + (pt.les[id]?.steps.length || 0), 0);
 if (errors.length) { console.error(`✗ Paridade PT/EN: ${errors.length} problema(s)\n  ` + errors.join('\n  ')); process.exit(1); }
 console.log(`✓ Paridade PT/EN: ${lessons.length} lições, ${total} passos em cada idioma`);
+
+// A missing draft is informational. PT/EN errors above remain blocking.
+try{
+  const {draftCoverage}=await import('./locale-audit.mjs');
+  const groups=Object.entries(draftCoverage()).filter(([,missing])=>missing.length);
+  console.log('MY · rascunho fora do site · campos pendentes por seção');
+  console.log(groups.map(([id,list])=>id+' '+list.length).join(' · ')||'Nenhum campo ausente');
+  if(process.argv.includes('--missing'))for(const [,list] of groups)console.log(list.join('\n'));
+}catch(e){
+  console.warn('MY · não foi possível conferir o rascunho',e.message);
+}

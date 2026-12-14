@@ -28,9 +28,9 @@
       lesRev: 'Lesson review', skipRev: 'Skip review', result: 'See result', nextLes: 'Go to the next lesson', nextMod: 'Go to the next module', toMod: 'Review the module', stay: 'Revisit the lesson', closeT: 'Close', perLes: 'By lesson', redo: 'revisit',
       startBtn: n => `Review this lesson · ${n} questions`, startLede: 'Questions about the whole lesson. They open on their own when you move on to the next lesson.' },
   };
-  const lang = () => (typeof LANG !== 'undefined' && LANG === 'en') ? 'en' : 'pt';
-  const t = () => T[lang()];
-  const tx = o => o ? (o[lang()] ?? o.pt) : '';
+  const lang = () => typeof LANG === 'undefined' ? 'pt' : LANG;
+  const t = () => T[lang()] || T.en;
+  const tx = o => o ? (o[lang()] ?? o.en ?? o.pt) : '';
   const E = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // Questões dos simulados (data/quiz) entram na Revisão com o prefixo qz: (ADR-008: o simulado alimenta a Revisão).
   // Os arquivos do simulado vêm sob demanda; enquanto não chegam, essas questões só contam no total.
@@ -42,7 +42,11 @@
       q: { pt: q.pt.q, en: q.en.q }, opts: q.pt.o.map((o, i) => ({ pt: o, en: q.en.o[i] })), ans: q.ok, why: { pt: q.pt.e, en: q.en.e } })); }
     return bankL;
   };
-  const Q = () => (window.RECALL || []).concat(bank());
+  const Q = () => {
+    const questions=window.RECALL||[];
+    const localized=lang()==='my'?window.K8SLocales.translateQuestions(questions,window.RECALL_MY,'my'):questions;
+    return localized.concat(bank());
+  };
   const byId = id => Q().find(q => q.id === id);
   const known = () => new Set([...Q().map(q => q.id), ...S().ids().filter(id => id.startsWith(QZ))]);
   let srs = null; const S = () => (srs = srs || window.K8SSRS.create());
@@ -285,6 +289,49 @@
     if (ban) { const show = n > 0 && !sessionStorage.getItem('k8s-rv-later'); ban.hidden = !show; if (show) ban.querySelector('b').textContent = t().due(n); }
   }
   function localStorageHas() { try { return !!localStorage.getItem(window.K8SSRS.KEY); } catch (e) { return false; } }
+  // One card per question, even when both certifications include it.
+  function reviewFilter(root,list) {
+    const pt=lang()==='pt', count=root.querySelector('.rvn'), summary=root.querySelector('.rqsum');
+    const cards=[...root.querySelectorAll('.rqc')];
+    const group=document.createElement('div');
+    group.className='pf-filter rv-filter';
+    group.setAttribute('role','group');
+    group.setAttribute('aria-label',pt?'Certificação':'Certification');
+    count.before(group);
+    count.setAttribute('role','status');
+    let selected='';
+    const filters=['','kcna','kcsa'].map(exam=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.onclick=()=>{ selected=exam; refresh(); };
+      group.append(button);
+      const boxes=cards.filter((_,i)=>!exam || list[i].exam?.some(([id])=>id===exam));
+      return {exam,button,boxes};
+    });
+    function refresh(){
+      for(const {exam,button,boxes} of filters){
+        const active=selected===exam, label=exam.toUpperCase() || (pt?'Todas':'All');
+        const pending=boxes.filter(box=>!box.classList.contains('answered')).length;
+        button.textContent=label+' · '+pending;
+        button.setAttribute('aria-pressed',String(active));
+        if(!active) continue;
+        const visible=new Set(boxes);
+        for(const card of cards) card.hidden=!visible.has(card);
+        count.textContent=boxes.length?t().due(pending):t().rvEmpty;
+        summary.replaceChildren();
+        if(boxes.length && !pending){
+          const done=document.createElement('span'), score=document.createElement('b');
+          done.className='rvdone';
+          done.textContent='✓ '+(exam?label+' · ':'')+t().rvDone;
+          score.textContent=t().score(boxes.filter(box=>box.dataset.correct==='true').length,boxes.length);
+          summary.append(done,' ',score);
+        }
+      }
+    }
+    refresh();
+    return refresh;
+  }
+
   function renderReview(root,route) {
     const [page,mode,...ids]=route.split("/");
     const retry=page==="reteste" && byId(mode);
@@ -339,7 +386,7 @@
         `<strong>${pt?'Treino encerrado':'Training finished'} · ${step.done}/${step.total}</strong> <a href="#revisao">${pt?'Ver treino':'View plan'} →</a>`;
       history.replaceState(null,'','#reteste/'+mode);
     }
-    let n = 0, okN = 0;
+    const refresh=!retry && list.length ? reviewFilter(root,list) : null;
     root.querySelectorAll('.rqc').forEach(box => {
       const q = byId(box.dataset.q);
       const confidence=document.createElement('select');
@@ -352,9 +399,9 @@
         box.querySelectorAll('.rqb').forEach(x => { const k = +x.dataset.i; x.disabled = true; if (q.opts && k === q.ans) x.classList.add('ok'); if (k === i && !ok) x.classList.add('bad'); if (k === i) x.classList.add('pick'); });
         box.querySelector('.rqf').innerHTML = `<b class="${ok ? 'ok' : 'bad'}">${ok ? '✓ ' + t().right : '✗ ' + t().wrong}</b> ${E(tx(q.why))} <small>${t().next}: ${when(answer(q.id, ok,confidence.value).due - Date.now())}</small>`;
         confidence.disabled=true;
-        box.classList.add('answered'); n++; if (ok) okN++; badge(); updatePlan?.();
+        box.classList.add('answered'); box.dataset.correct=String(ok); badge(); updatePlan?.();
         if (training) advance(box);
-        if (!retry && n === list.length) { const s = root.querySelector('.rqsum'); s.innerHTML = `<span class="rvdone">✓ ${t().rvDone}</span> <b>${t().score(okN, n)}</b>`; }
+        refresh?.();
       });
     });
   }

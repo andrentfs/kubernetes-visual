@@ -1,6 +1,6 @@
 # ADR-008: Perguntas durante a lição, revisão espaçada e treino para KCNA/KCSA
 
-- **Status:** aceito (04/12/2026); implementação começando pelo piloto do módulo 01
+- **Status local em 14/12/2026** · Implementada nos sete módulos, com revisão e simulados. O plano abaixo preserva as decisões iniciais.
 - **Data:** 04/12/2026
 - **Decide:** André Luiz
 - **Relacionados:** [ADR-002](ADR-002-file-structure.md) (scripts clássicos, sem build), [ADR-005](ADR-005-lesson-pages.md) (páginas por lição), revisão espaçada já usada no WSO2 MI Visual (andrentfs/wso2-mi)
@@ -226,3 +226,9 @@ Os currículos serão reconferidos antes de cada módulo.
 6. [x] Reconferir os currículos KCNA/KCSA (com data) e fazer o mapa de lacunas currículo × lições; preencher as lacunas com conteúdo e fonte. Feito em 04/12/2026: duas lições novas e passos em quatro lições (`docs/exam-coverage.md`). O passo sobre Storage entrou em 05/12/2026.
 7. [x] Banco de questões em lotes por domínio até 200+ por prova, com selo, “rever no passo X” e ligação com a Revisão. Cada lote passa pelos testes e pela sua revisão. Feito em 05/12/2026: 200 questões por prova (6 lotes, cada um com os testes), tentativa de 60 sorteadas pelos pesos em 90 min, link para o passo na correção e erros indo para a Revisão. **Aguarda a revisão do André antes de publicar.**
 8. [x] CHANGELOG e publicação (autorizada pelo André em 04/12/2026). README fica para quando o banco 200+ existir.
+
+## E2 · Revisão por certificação · 14/12/2026
+
+A revisão espaçada abre em **Todas**. KCNA e KCSA usam os vínculos das perguntas e dos simulados. Cada contador mostra quantas perguntas ainda faltam naquela seleção. Uma pergunta comum entra nos dois contadores e só uma vez no total. Perguntas sem vínculo continuam em Todas.
+
+Trocar o filtro mantém a ordem, a confiança e as respostas. Só responder altera o prazo da pergunta. O placar reflete a seleção e o contador lateral continua global. Treinos e retestes seguem seus próprios roteiros.

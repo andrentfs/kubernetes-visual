@@ -4,11 +4,18 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Spaced review
+- Filter due questions by KCNA or KCSA. Shared questions count once and keep the same answer across filters.
+
 ### Simulated terminal
+- Practice changing replicas and images in supported Pods and Scaling scenes. Restore the diagram without deleting saved files.
+- Verify a fix from saved command output in incident labs. Only displayed lines from the current revision count.
 - Save lesson snapshots in virtual files, filter them with pipes and page through results with `more`. Type `help` for examples.
 - Practice in all 34 interactive lessons. Compare permissions across RBAC steps and explore simulated Helm releases, audit entries and runtime alerts.
 
 ### Autoscaling playground
+- Choose guided steps, general clues or manual hints. Compare completed shifts and track incoming, completed and rejected purchases separately from connection retries.
+- Try five optional shifts outside the original seven-case rotation. Recover a zone, negotiate a temporary budget increase, handle a zone outage alongside database contention schedule pods under memory pressure or respond to a delayed incident.
 - Open the playground from Extras without affecting lesson progress. Draw a different checkout incident or replay one of seven environments. Investigate a memory leak, a mismatched Service port or two bottlenecks in the same shift. Update Product and Infrastructure together or individually. Review the shift with ChatGPT or Claude after confirmation. Free-text messages stay in the simulator.
 - Practice an SRE shift with a fictional hourly budget, preview node costs, choose HPA or manual replica counts and release excess capacity after a traffic spike.
 - Trace traffic, CPU, replicas and node capacity on a reversible timeline. Compare HPA and VPA, try fixed nodes, Cluster Autoscaler or Karpenter, and drain a RabbitMQ queue with KEDA. Import replica and routing settings from the YAML labs.

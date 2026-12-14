@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {loadSite} from '../tools/load.mjs';
 
-const {K8STERM:T,INCIDENTS:M,K8SCOMPLETE:C,TXT}=loadSite(['i18n/labels.js','i18n/pt.js','i18n/en.js','js/term/lessons.js','js/term/files.js','js/term/completion.js','js/term/engine.js','js/sim/incidents.js','js/sim/catalog.js']);
+const {K8STERM:T,INCIDENTS:M,K8SCOMPLETE:C,TXT}=loadSite(['i18n/labels.js','i18n/pt.js','i18n/en.js','js/term/lessons.js','js/term/files.js','js/term/completion.js','js/term/shell.js','js/term/engine.js','js/sim/incidents.js','js/sim/catalog.js']);
 const shell=/^(crictl|journalctl|systemctl|curl) /;
 const query=(q,k='k')=>shell.test(q)?q:k+' '+q;
 

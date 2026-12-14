@@ -1,6 +1,6 @@
 # ADR-033 — Plantões SRE progressivos
 
-**Sete ambientes locais em 14/12/2026 · expansão proposta** · [Plano de implementação](../IMPLEMENTATION_PLAN.md#plantões-sre-progressivos) · [Roadmap](../../ROADMAP.md)
+**Sete ambientes e cinco prévias locais · 14/12/2026** · [Plano de implementação](../IMPLEMENTATION_PLAN.md#plantões-sre-progressivos) · [Roadmap](../../ROADMAP.md)
 
 A numeração 027 a 032 fica reservada para as propostas anteriores. As etapas após o piloto dependem de validação com alunos. O ponto de partida implementado localmente é o [plantão de autoscaling da ADR-026](ADR-026-autoscaling.md#plantão-sre-e-orçamento).
 
@@ -20,7 +20,23 @@ Os números dos ambientes identificam variações reproduzíveis. A tabela do ca
 | `#sim/oncall/06` | 01 · rede | 560 req/s, 4 pods prontos, porta do Service divergente |
 | `#sim/oncall/07` | 06 · variante | 480 req/s, teto de 6 réplicas e banco com 96 conexões |
 
-P1 está disponível. O piloto de P2 usa [estimativas de ocupação](ADR-035-service-objectives.md) e o de P5 inclui sorteio e análise opcional. P3 inclui o primeiro modelo de vazamento. P4 oferece um incidente composto de CPU e banco. Fila persistente, agendamento por memória, falha de zona, exceções de orçamento e histórico de desempenho continuam em planejamento.
+P1 está disponível. O piloto de P2 usa [estimativas de ocupação](ADR-035-service-objectives.md) e o de P5 inclui sorteio e análise opcional. P3 inclui o primeiro modelo de vazamento. P4 oferece um incidente composto de CPU e banco. O banco passou a acompanhar a fila de reconexões. O histórico de desempenho segue em planejamento.
+
+### Prévias opcionais
+
+Abra **Prévias · fora do sorteio** no Plantão SRE. Os exercícios 08 a 11 têm parâmetros fixos. O 12 tem nove variantes. Permanecem fora do sorteio e das notas enquanto aguardam validação pedagógica.
+
+| Link local | Grupo | Decisão a avaliar |
+|---|---|---|
+| `#sim/oncall/08` | 04 | Com 640 req/s, B indisponível e A limitada a quatro pods, habilitar a reserva C. Após o pico, restaurar A e B com um pod por zona. |
+| `#sim/oncall/09` | 05 | Sustentar 900 req/s sob teto de US$ 0,40/h. Solicitar uma exceção de três minutos para preservar as compras e devolver a capacidade. |
+| `#sim/oncall/10` | 06 | Resolver a queda de B e a pressão no banco a 480 req/s. Registrar duas hipóteses, testar sob carga, restaurar a distribuição e repetir o teste. |
+| `#sim/oncall/11` | 03 · variante | A 480 req/s, compare pedidos de memória e CPU antes de provisionar nodes. |
+| `#sim/oncall/12` | 01 · surpresa | Começar com tráfego normal e reagir ao chamado da campanha. |
+
+No ambiente 11, um pod reserva 250m e 512 Mi. O número de pods por node é o menor entre os dois quocientes inteiros de capacidade por pedido. O node de 1000m oferece 1024 Mi e o de 2000m oferece 2048 Mi. O painel separa o uso relativo de CPU das reservas para agendamento. O caso não modela consumo real de RAM, pressão no sistema ou expulsão de pods. O Cluster Autoscaler simulado chega a seis nodes pequenos por US$ 0,60/h. O Karpenter simulado mantém o node inicial e adiciona dois grandes e um pequeno, totalizando US$ 0,56/h.
+
+O modelo zonal representa um node em A e um único pool adicional em B ou C. Selecionar B durante o pico remove o pool alternativo e impede provisionamento em B. O fim do pico marca a volta de B. A distribuição final simula a reposição dos dois pods em dois nodes. O modelo abstrai migração, latência entre zonas e os detalhes de escalonamento de um cluster real.
 
 Decisões complementares sobre [mensagens](ADR-034-simulated-alerts.md), [objetivos de serviço](ADR-035-service-objectives.md), [custos](ADR-036-simulated-costs.md), [relatório e IA](ADR-037-shift-review.md) e [variantes futuras](ADR-038-surprise-shifts.md).
 
@@ -80,7 +96,13 @@ Cada caso precisa de pelo menos duas intervenções plausíveis e uma ação que
 - **Orçamento.** Mostrar custo atual por hora, projeção após a ação, diferença por hora e gasto acumulado. Manter preços fictícios explícitos. Somar, por ciclo, a tarifa dos nodes ativos multiplicada por 15/3600. Registrar pico de custo e duração acima do teto. Uma exceção tem teto, prazo e motivo próprios. A restauração do serviço continua visível mesmo se o orçamento ficar pendente.
 - **Fim do tempo.** Preservar o estado para análise e permitir continuar dentro dos limites da [ADR-026](ADR-026-autoscaling.md). Ao atingir o limite máximo, oferecer resumo parcial ou nova tentativa. Expiração não comprova recuperação.
 
-### Dificuldade e revisão
+### Níveis disponíveis no piloto
+
+O seletor de orientação atua na tentativa em andamento. Soft exibe o próximo passo. Médio mostra uma pista geral da fase. Hard deixa o diagnóstico a cargo do aluno. Médio e Hard oferecem **Pedir dica**. O nível muda o apoio pedagógico e preserva a carga, os preços e as condições de recuperação. A complexidade técnica depende do ambiente escolhido.
+
+O relógio permanece parado ao pedir ajuda durante uma pausa. O relatório conta uma dica por estado observado na tentativa. Voltar a um estado não apaga uma dica já lida. Ao repetir, a contagem volta a zero e o nível é preservado. A comparação da [ADR-037](ADR-037-shift-review.md) fica na aba. O registro de notas e o backup dos plantões continuam condicionados à validação pedagógica de P5.
+
+### Dificuldade e revisão planejadas
 
 **Soft** apresenta sinais explicados e dicas opcionais. **Médio** oferece sintomas semelhantes e exige comparar evidências. **Hard** combina restrições e atrasos, com menos orientações. O aluno pode escolher o nível. O relógio é simulado, com pausa, avanço e retorno. A interface distingue o tempo simulado do tempo real de estudo.
 

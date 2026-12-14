@@ -32,3 +32,43 @@ test('sitemap lista a raiz e as 2 versões de cada lição', () => {
   const n = (files['sitemap.xml'].match(/<loc>/g) || []).length;
   assert.equal(n, 1 + LESSON_ORDER.length * 2);
 });
+
+test('ADR-010 · somente idiomas disponíveis participam da escolha e das páginas',()=>{
+  const {K8SLocales:{choose,supports,codes,languages}}=loadSite(['js/locales.js']);
+  assert.deepEqual([...codes],['pt','en']);
+  assert.equal(choose('pt','en','en-GB'),'pt');
+  assert.equal(choose('my','pt','en-US'),'pt');
+  assert.equal(choose('','xx','pt-BR'),'pt');
+  assert.equal(choose(null,null,'my-MM'),'en');
+  for(const invalid of ['my','constructor','../pt','__proto__'])assert.equal(supports(invalid),false);
+  for(const code of codes){
+    const locale=languages[code];
+    assert.ok(files[locale.path+'intro/index.html'].includes('lang="'+locale.html+'"'));
+  }
+});
+
+test('ADR-010 · lista lacunas por questão e detecta variáveis perdidas no rascunho',async()=>{
+  const {untranslated,draftCoverage}=await import('../tools/locale-audit.mjs');
+  assert.deepEqual(untranslated({a:'{v} on {d}',b:['ok','why']},{a:'{d} {v}',b:['ok',' ']}),['b.1']);
+  assert.deepEqual(untranslated({a:'{v}'},{a:'texto'}),['a']);
+  const groups=draftCoverage();
+  assert.ok(groups.intro&&groups.interface);
+  assert.equal(Object.keys(groups).length,LESSON_ORDER.length+1);
+});
+
+test('ADR-010 · catálogo por ID preserva gabarito e usa opção original se a lista for parcial',()=>{
+  const {K8SLocales:L}=loadSite(['js/locales.js']);
+  const source=[{id:'a',q:{en:'question'},why:{en:'why'},opts:[{en:'one'},{en:'two'}],ans:1}];
+  const [draft]=L.translateQuestions(source,{a:{q:'texto',ans:0,opts:['a','b']}},'my');
+  assert.equal(draft.ans,1);
+  assert.equal(draft.q.my,'texto');
+  assert.equal(draft.opts[1].my,'b');
+  assert.equal(source[0].q.my,undefined);
+  for(const opts of [['a'],['a','a'],['a',' ']]){
+    assert.equal(L.translateQuestions(source,{a:{opts}},'my')[0].opts,source[0].opts);
+  }
+});
+
+test('ADR-005 · omite a última alteração quando não há data por página',()=>{
+  assert.equal(files['sitemap.xml'].includes('<lastmod>'),false);
+});

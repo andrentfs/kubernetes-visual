@@ -313,3 +313,14 @@ test('carrega os quatro pesos de JetBrains Mono em uma única requisição local
   expect(new URL(fonts[0]).origin).toBe(new URL(page.url()).origin);
   expect(errors).toEqual([]);
 });
+
+test('ADR-010 · idioma indisponível não carrega scripts nem troca a preferência',async({page})=>{
+  const requests=[];
+  page.on('request',r=>{if(r.url().includes('/i18n/'))requests.push(r.url())});
+  await open(page,'intro-1','pt');
+  await page.goto('/?lang=my#intro-1');
+  await expect(page.locator('#langB b')).toHaveText('PT');
+  await page.evaluate(()=>new Promise(resolve=>window.K8S_loadLang('../my',resolve)));
+  await expect(page.locator('#langM button')).toHaveCount(2);
+  expect(requests.some(url=>url.includes('/my.js'))).toBe(false);
+});

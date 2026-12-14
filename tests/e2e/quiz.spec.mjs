@@ -75,6 +75,10 @@ test('erros do simulado aparecem na Revisão, com link para o passo da lição',
   await expect(page.locator('.rv .rqc')).toHaveCount(1);
   await expect(page.locator('.rv .rqc .rvl')).toHaveAttribute('href', '#cluster-4');
   await expect(page.locator('.rv .rqc .seal')).toContainText('KCNA');
+  await page.locator('.rv-filter').getByText('KCSA').click();
+  await expect(page.locator('.rv .rqc')).toBeHidden();
+  await expect(page.locator('.rvn')).toContainText('Nada para revisar');
+  await page.locator('.rv-filter').getByText('KCNA').click();
   await page.locator('.rv .rqc .rqb').first().click();
   await expect(page.locator('.rv .rqc .rqf b')).toBeVisible();
   expect(errors).toEqual([]);
