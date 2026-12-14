@@ -610,7 +610,7 @@ E1126 17:02:01.311 run.go:72] "command failed" err="unknown flag: --etcd-servrs"
  if(/^ssh /.test(line))return{txt:`Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)\n# ${LANG==='pt'?'(simulado: os comandos continuam aqui mesmo)':'(simulated: commands keep running here)'}`};
  return null}
 
-function fileOf(lesson,name){let v=(FILEV[lesson]||{})[name];if(v==null){const ls=LS[lesson]||[];v=ls.includes(name)?FILES[name]:null}if(v!=null&&LANG==='en')CMT_EN.forEach(([a,b])=>{v=v.split(a).join(b)});return v}
+function fileOf(lesson,name){let v=Object.hasOwn(FILEV[lesson]||{},name)?FILEV[lesson][name]:null;if(v==null){const ls=LS[lesson]||[];v=ls.includes(name)?FILES[name]:null}if(v!=null&&LANG==='en')CMT_EN.forEach(([a,b])=>{v=v.split(a).join(b)});return v}
 function ro(){return LANG==='pt'?'# Somente leitura: este arquivo é só para visualizar. Por ser uma simulação, não é possível alterá-lo.':'# Read-only: this file is just for viewing. Since this is a simulation, it can’t be changed.'}
 function fileCmd(s,line){const a=tok(line);const c=a[0];
  if(c==='ls'){const L=LS[s.lesson]||[];if(!L.length)return{txt:''};return{txt:a.includes('-l')?L.map(f=>`-rw-r--r-- 1 aluno aluno ${String(fileOf(s.lesson,f).length).padStart(5)} Nov 27 09:00 ${f}`).join('\n'):L.join('  ')}}
@@ -657,11 +657,13 @@ function caseQuery(s,verb,f,argv){
 function canI(s,f){
  if(f.rest[1]!=='can-i'||!f.rest[3])return {txt:'Usage: kubectl auth can-i VERB RESOURCE',err:1};
  const user=f.kv.as,resource=RT[f.rest[3]]||f.rest[3];
+ if(f.kv.subresource&&(resource!=='pods'||f.kv.subresource!=='log'))
+  return {err:1,txt:LANG==='pt'?'Sub-recurso não simulado.':'Unsupported subresource.'};
  if(s.lesson==='rbac'&&user==='ana'){
-  const reader=s.step>=5&&f.ns==='loja'&&!f.all&&resource==='pods'&&['get','list','watch'].includes(f.rest[2]);
+  const reader=!f.kv.subresource&&s.step>=5&&f.ns==='loja'&&!f.all&&resource==='pods'&&['get','list','watch'].includes(f.rest[2]);
   return {txt:s.step<2||reader?'yes':'no'};
  }
- const allowed=!user || (user==='report' && s.id==='15' && s.revision &&
+ const allowed=!user || (user==='report' && !f.kv.subresource && s.id==='15' && s.revision &&
   f.rest[2]==='list'&&resource==='pods'&&(f.ns||'default')==='default'&&!f.all);
  const result={txt:allowed?'yes':'no'};
  if(!user&&s.lesson==='rbac')result.note=LANG==='pt'
@@ -784,14 +786,16 @@ function exec(line){
  const raw=line.trim();
  if(!workspace||!raw)return single(raw);
  // Keep authored compound examples, placeholders and simulated system paths.
+ if(/^cp \/etc\/kubernetes\/manifests\/kube-apiserver\.yaml \/root\/(?:kube-apiserver\.yaml\.bak)?$/.test(raw))
+  return {txt:'',note:LANG==='pt'?'# Exemplo de backup simulado. /root não faz parte da área de prática.':'# Simulated backup example. /root is outside the practice area.'};
  if(Object.hasOwn(ST.so.examples||{},raw)&&!raw.startsWith('helm template '))return single(raw);
- if(/^(?:sudo )?(?:ls|grep|cat|tail|head)\b[^<>]* (?:~?\/)/.test(raw)||
+ if(/^(?:sudo )?(?:ls|grep|cat|tail|head)\b[^<>]* (?:~\/|\/(?:etc|var|root|home|proc|sys|opt)\/)/.test(raw)||
     /<(?:digest|id|contexto-da-tarefa|task-context)>/.test(raw)||
     /^(kubectl|k) get secrets -A -o json \| (kubectl|k) replace -f -$/.test(raw))return single(raw);
  if(/^(?:help|\?|kubectl help|k help)$/.test(raw)){
   const r=single(raw);
   r.txt+='\n'+(LANG==='pt'?'Arquivos da prática · somente nesta lição':'Practice files · this lesson only')+
-   '\n  ls · echo · cat · tac · more · grep · head · tail · wc -l · sort · uniq · tee\n  >  >>  <  |\n  k get pods -A > pods.txt\n  tac pods.txt | more';
+   '\n  pwd · ls · cd · mkdir · touch · cp · mv · rm\n  echo · cat · tac · more · grep · head · tail · wc -l · sort · uniq · tee\n  >  >>  <  |  2>  2>>  2>&1\n  k get pods -A > pods.txt\n  tac pods.txt | more';
   return r;
  }
  return workspace.execute(raw,LANG);
@@ -827,6 +831,12 @@ function single(line,parsed=false){const s=ST,so=s.so;let raw=line.trim().replac
  if(so.apiDown)return{txt:'The connection to the server 192.168.1.10:6443 was refused - did you specify the right host or port?',err:1,hiE:['api','kc']};
  const verb=argv[1],f=parseArgs(argv.slice(1));
  if(read)return pipe(incidentQuery(s,verb,f,argv),parts);
+ if(verb==='auth'&&f.rest[1]==='can-i'){
+  const invalid=Object.keys(f.kv).find(key=>!['as','subresource'].includes(key));
+  if(invalid||f.unknown)return {err:1,txt:LANG==='pt'?'Opção não simulada para auth can-i. Use help.':'Unsupported option for auth can-i. Use help.'};
+  if(!f.rest[3]||f.ns===undefined||f.kv.as===''||f.kv.subresource==='')
+   return {err:1,txt:LANG==='pt'?'Informe verbo, recurso e valores das opções. Ex.: k auth can-i get pods':'Provide verb, resource and option values. Example: k auth can-i get pods'};
+ }
  let r=dispatch(s,verb,f,argv);
  // Comandos de exemplo da lição (caixa “Na prova”) que citam um recurso fora do diagrama: cria o recurso e roda de novo.
  if(r&&r.err&&so.fx){for(const[re,spec]of so.fx){if(re.test(cmd)){const added=fixture(s,spec);r=dispatch(s,verb,parseArgs(argv.slice(1)),argv);if(spec.tmp)unfix(s,added);break}}}
@@ -1035,7 +1045,7 @@ function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;
   if(!confirm(LANG==='pt'?'Apagar os arquivos da prática e o histórico desta lição?':'Clear practice files and history for this lesson?'))return;
   cancelOutput();workspace.reset();HIST=[];HI=0;out.replaceChildren();inp.value='';inp.focus();
  };
- window.K8SCOMPLETE?.bind(inp,()=>ST,()=>workspace.names());
+ window.K8SCOMPLETE?.bind(inp,()=>ST,fragment=>workspace.names(fragment));
  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=inp.value;inp.value='';run(v)}else if(e.key==='ArrowUp'){if(HI>0){HI--;inp.value=HIST[HI];e.preventDefault()}}else if(e.key==='ArrowDown'){if(HI<HIST.length-1){HI++;inp.value=HIST[HI]}else{HI=HIST.length;inp.value=''}e.preventDefault()}else if(e.key==='l'&&e.ctrlKey){out.replaceChildren();e.preventDefault()}e.stopPropagation()});
  root.querySelector('.tclr').addEventListener('click',()=>{cancelOutput();out.replaceChildren();inp.focus()});
  chipsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;inp.value='';run(b.dataset.c);inp.focus({preventScroll:true})});

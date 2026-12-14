@@ -1,6 +1,6 @@
 # ADR-039 — Terminal de prática com kubectl e Bash básico
 
-**T3.1 implementada localmente em 14/12/2026 · T3.2 a T3.5 em andamento ou propostas** · [Sessões isoladas](ADR-012-terminal-sessions.md) · [Laboratório YAML](ADR-025-deployment-yaml.md) · [Plano de implementação](../IMPLEMENTATION_PLAN.md#fase-3--troubleshooting)
+**T3.1 publicada · T3.2 implementada localmente · T3.3 em andamento · T3.4 e T3.5 propostas** · [Sessões isoladas](ADR-012-terminal-sessions.md) · [Laboratório YAML](ADR-025-deployment-yaml.md) · [Plano de implementação](../IMPLEMENTATION_PLAN.md#fase-3--troubleshooting)
 
 ## Contexto
 
@@ -13,7 +13,9 @@ O [interpretador de prática](../../js/term/shell.js) funciona nas aulas interat
 - Os arquivos ficam na memória da lição. Avançar um passo, trocar o idioma e limpar a tela preservam as cópias. **Reiniciar** pede confirmação antes de apagar a prática. Os YAMLs originais são protegidos.
 - Cada linha aceita até 16 etapas. O diretório virtual comporta 32 arquivos e até 65.536 unidades de texto no total. A prática usa linhas de texto. Não há suporte a arquivos binários.
 - O paginador avança oito linhas por página. Há sugestões de nomes e filtros por Tab. Também estão disponíveis filtros simples com `grep`, `head`, `tail`, `sort`, `uniq`, `wc -l` e `tee`.
-- Diretórios, manipulação completa dos arquivos, redirecionamento de erros, alterações persistentes do cluster e missões avaliadas continuam no plano. O terminal de incidentes mantém as regras de evidência da ADR-012.
+- A raiz virtual é `/`. Os exemplos da aula também ficam em `/examples`. Experimente `mkdir treino`, `cd treino` e `cp /examples/deployment.yaml .` na lição de Pods. A cópia pode ser sobrescrita. A prática admite até 32 diretórios adicionais, sem remoção recursiva.
+- Compare `k get pod ausente > tudo.txt 2>&1` com `k get pod ausente 2>&1 > saida.txt`. No primeiro, leia o erro com `cat tudo.txt`. No segundo, o erro aparece no terminal e o arquivo fica vazio. Use `2>>` para acumular erros. Para manter a saída visível, use `k get pods | tee pods.txt`.
+- Tab completa caminhos, filtros e listas de verbos e recursos de uma Role. Ainda faltam ampliar a validação de opções, integrar mudanças com o diagrama e avaliar missões. O terminal de incidentes mantém as regras de evidência da ADR-012.
 
 ## Decisão proposta
 
@@ -89,8 +91,8 @@ Ficam fora do escopo inicial scripts, laços, expansão de variáveis, substitui
 
 | Etapa | Entrega | Teste de aceitação |
 |---|---|---|
-| T3.1 · local | Análise de linha, arquivos em memória, `echo`, `cat`, `tac`, `>`, `>>`, `<`, pipes e `more` | Gravar duas linhas, anexar uma terceira, inverter a ordem, paginar e reler o arquivo original intacto. Testar aspas e operadores sem espaços. |
-| T3.2 | Filtros, navegação, cópias, erros e `tee` | Comparar saída na tela e em arquivo, validar os dois sentidos de `2>&1` e proteger os exemplos originais. |
+| T3.1 · publicada | Análise de linha, arquivos em memória, `echo`, `cat`, `tac`, `>`, `>>`, `<`, pipes e `more` | Gravar duas linhas, anexar uma terceira, inverter a ordem, paginar e reler o arquivo original intacto. Testar aspas e operadores sem espaços. |
+| T3.2 · local | Filtros, navegação, cópias, erros e `tee` | Comparar saída na tela e em arquivo, validar os dois sentidos de `2>&1` e proteger os exemplos originais. |
 | T3.3 | Autocomplete contextual, ajuda e erros | Completar `--verb=get,list,wa`, um nome após `cat` e um filtro após pipe. Garantir que Tab não altere recursos nem evidências. |
 | T3.4 | Alterações simuladas e diagrama | Escalar, consultar, mudar a imagem, observar o resultado e restaurar a cena sem perder o arquivo salvo. |
 | T3.5 | Missões de terminal e integração com incidentes | Resolver uma tarefa por dois caminhos equivalentes. Verificar que arquivos antigos, texto inventado e páginas não vistas não concluem a missão. |

@@ -6,7 +6,7 @@ The [investigation flow](docs/adr/ADR-011-guided-incidents.md) and [isolated ter
 
 ## Terminal practice
 
-[ADR-039](docs/adr/ADR-039-advanced-terminal.md) includes local virtual files, basic Bash pipelines, output redirection and paging. Further work covers error redirection, broader contextual completion, diagram updates and practical missions.
+[ADR-039](docs/adr/ADR-039-advanced-terminal.md) includes local virtual files, basic Bash pipelines, directories, file copies, output and error redirection and paging. Further work covers broader contextual completion, diagram updates and practical missions.
 
 ## SRE shifts · first pilot
 

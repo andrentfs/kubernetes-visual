@@ -149,3 +149,36 @@ for(const lang of ['pt','en']){
   expect(errors).toEqual([]);
  });
 }
+
+for(const lang of ['pt','en']){
+ test('T3.2 e T3.3 · diretórios, erros e Tab sem execução · '+lang,async({page})=>{
+  if(lang==='en')await page.setViewportSize({width:375,height:812});
+  const errors=await open(page,'rbac-6',lang);
+  const input=page.locator('#term input'),output=page.locator('#term .tout');
+  const run=async text=>{await input.fill(text);await input.press('Enter');};
+  const complete=async(text,expected)=>{
+    await input.fill(text);
+    await input.press('Tab');
+    await expect(input).toHaveValue(expected);
+  };
+  await complete('k create role leitor --verb=get,list,wa','k create role leitor --verb=get,list,watch ');
+  await complete('k create role leitor --resource=po','k create role leitor --resource=pods ');
+  const line='k auth can-i get pods --subr -n loja --as=ana';
+  await input.fill(line);
+  await input.evaluate(el=>el.setSelectionRange(el.value.indexOf(' -n'),el.value.indexOf(' -n')));
+  await input.press('Tab');
+  await expect(input).toHaveValue(line.replace('--subr','--subresource=log'));
+  await expect(output.locator('.cm')).toHaveCount(0);
+  await input.press('Enter');
+  await expect(output.locator('div').last()).toHaveText('no');
+  await run('mkdir treino');
+  await run('cd treino');
+  await run('k get pod ausente 2> erros.txt');
+  await run('cd ..');
+  await complete('cat treino/er','cat treino/erros.txt ');
+  await input.press('Enter');
+  await expect(output).toContainText('NotFound');
+  await complete('cat treino/erros.txt|gr','cat treino/erros.txt|grep ');
+  expect(errors).toEqual([]);
+ });
+}

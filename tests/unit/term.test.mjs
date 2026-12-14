@@ -214,3 +214,65 @@ test('T3.1 · o exemplo de prova cria seu próprio YAML e preserva o modelo',()=
   assert.match(run('cat api-demo.yaml').txt,/kind: Pod[\s\S]*image: nginx/);
   assert.equal(run('cat pod.yaml').txt,before);
 });
+
+test('T3.2 · workspaces, editable copies and read-only originals',()=>{
+  load([],{lesson:'config'});
+  load([]);
+  assert.equal(run('pwd').txt,'/');
+  for(const cmd of ['mkdir treino','cd treino','touch a','cp /examples/deployment.yaml .','mv a b']){
+    assert.equal(run(cmd).txt,'',cmd);
+  }
+  assert.equal(run('pwd').txt,'/treino');
+  assert.match(run('ls -l').txt,/deployment.yaml/);
+  assert.match(run('cat deployment.yaml').txt,/kind: Deployment/);
+  assert.equal(run('echo teste | tee b | wc -l').txt,'1');
+  assert.equal(run('echo linha | tee -a b').txt,'linha');
+  assert.equal(run('cat b').txt,'teste\nlinha');
+  assert.equal(run('rm b').txt,'');
+  assert.equal(run('rm -r .').err,1);
+  assert.equal(run('echo editado > deployment.yaml').txt,'');
+  assert.equal(run('cat /treino/deployment.yaml').txt,'editado');
+  run('cd ..');
+  assert.match(run('cat deployment.yaml').txt,/kind: Deployment/);
+  for(const cmd of ['rm deployment.yaml','touch examples/x','mv examples/deployment.yaml x','cd ../../','cat treino/b']){
+    assert.equal(run(cmd).err,1,cmd);
+  }
+});
+
+test('T3.2 · stderr follows descriptors left to right, never enters an ordinary pipe',()=>{
+  load([]);
+  const cmd='k get pod nao-existe';
+  const msg=run(cmd).txt;
+  assert.match(msg,/NotFound/);
+  assert.equal(run(cmd+' 2>errors').txt,'');
+  assert.equal(run(cmd+' 2>>errors').txt,'');
+  assert.equal(run('cat errors').txt,msg+'\n'+msg);
+  assert.equal(run(cmd+' >all 2>&1').txt,'');
+  assert.equal(run('cat all').txt,msg);
+  assert.equal(run(cmd+' 2>&1 >empty').txt,msg);
+  assert.equal(run('cat empty').txt,'');
+  assert.equal(run(cmd+' 2>&1|wc -l').txt,'1');
+  assert.equal(run(cmd+' | wc -l').txt,msg+'\n0');
+  assert.equal(run('cat missing 2>log').txt,'');
+  assert.match(run('cat log').txt,/missing/);
+  assert.equal(run('echo 2 > num').txt,'');
+  assert.equal(run('cat num').txt,'2');
+  for(const op of ['2>','2>&2','2>&1oops','2>bad 2>other'])assert.equal(run('echo x >num '+op).err,1);
+  assert.equal(run('cat num').txt,'2');
+});
+
+test('T3.2 · failed writes at the size limit preserve the original',()=>{
+  load([],{lesson:'config'});
+  run('echo original > salvo');
+  for(let n=0;n<8;n++)run('echo '+ 'x'.repeat(8000)+' >> grande');
+  assert.equal(run('cat grande > salvo').err,1);
+  assert.equal(run('cat salvo').txt,'original');
+});
+
+test('T3.3 · can-i reports missing arguments and unsupported options',()=>{
+  load([],{lesson:'rbac',step:5});
+  assert.match(run('k auth can-i get').txt,/Informe verbo/);
+  assert.equal(run('k auth can-i get pods --oops').err,1);
+  assert.equal(run('k auth can-i get pods -n loja --as=ana').txt,'yes');
+  assert.equal(run('k auth can-i get pods -n loja --as=ana --subresource=log').txt,'no');
+});

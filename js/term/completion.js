@@ -53,6 +53,17 @@
       return [...new Set(namespaces)].filter(ns=>ns.startsWith(fragment)&&ns!==fragment);
     const namespace=nsIndex>=0?tokens.splice(nsIndex,2)[1]:null;
     const normalized=tokens.map((word,i)=>i===0&&word==='k'?'kubectl':i===2&&['get','describe','top'].includes(parts[1])?aliases[word]||word:word);
+    if(s.lesson!=='incident'&&normalized[0]==='kubectl'&&normalized[1]==='create'&&normalized[2]==='role'&&normalized[3]){
+      const fields={'--verb=':authVerbs,'--resource=':authResources};
+      for(const [key,values] of Object.entries(fields)){
+        if(!fragment.startsWith(key))continue;
+        const used=fragment.slice(key.length).split(',');
+        const part=used.pop();
+        const prefix=fragment.slice(0,fragment.length-part.length);
+        return values.filter(v=>v.startsWith(part)&&!used.includes(v)&&v!==part).map(v=>prefix+v);
+      }
+      return Object.keys(fields).filter(key=>key.startsWith(fragment)&&!normalized.some(t=>t.startsWith(key)));
+    }
     // Complete the query independently of which actions the current user may perform.
     if(s.lesson!=='incident'&&normalized.slice(0,3).join(' ')==='kubectl auth can-i'){
       const matches=items=>items.filter(item=>item.startsWith(fragment)&&item!==fragment);
@@ -65,9 +76,28 @@
       if(position===1)return matches(authResources);
       const flags=namespace?[]:['-n','--namespace'];
       if(s.lesson==='rbac'&&as<0&&!args.some(a=>a.startsWith('--as=')))flags.push('--as','--as=ana');
+      if(['pods','pod','po'].includes(args[1])&&!args.some(a=>a.startsWith('--subresource=')))flags.push('--subresource=log');
       return matches(flags);
     }
     const options=new Set();
+    if(s.lesson!=='incident'&&normalized[0]==='kubectl'){
+      const [,verb,kind]=normalized;
+      const suggest=items=>items.forEach(v=>{if(v.startsWith(fragment)&&v!==fragment)options.add(v);});
+      if(normalized.length===1)suggest(['create','patch','set','rollout','scale']);
+      if(normalized.length===2){
+        if(verb==='create')suggest(['role','deployment','namespace','job','cronjob','configmap','serviceaccount']);
+        if(verb==='rollout')suggest(['status','history','undo']);
+        if(verb==='set')suggest(['image']);
+        if(verb==='patch')suggest(['deployment','service']);
+      }
+      const deployments=Object.values(s.deps).filter(d=>(d.ns||'default')===(namespace||'default')).map(d=>d.name);
+      if((['scale','patch'].includes(verb)&&normalized.length===2)||
+         (['set','rollout'].includes(verb)&&normalized.length===3))suggest(deployments.map(name=>'deployment/'+name));
+      if(['get','describe','patch','scale'].includes(verb)&&normalized.length===3&&
+        (aliases[kind]||kind)==='deployments')suggest(deployments);
+      if(verb==='scale'&&kind&&fragment.startsWith('-'))suggest(['--replicas=']);
+      if(verb==='get'&&kind==='pods'&&fragment.startsWith('-'))suggest(['--no-headers','--show-labels','--watch','--output=wide','--output=yaml']);
+    }
     for(const command of commands(s)){
       const words=command.split(' ');
       if(namespace){
@@ -100,19 +130,23 @@
       input.setAttribute('aria-expanded','false');
       input.removeAttribute('aria-activedescendant');
     }
+    let start,end;
     function accept(i){
-      const start=input.value.search(files?/[^\s|]*$/:/\S*$/);
-      input.setRangeText(options[i]+' ',start,input.value.length,'end');
+      const value=options[i];
+      const space=value.endsWith('=')||value.endsWith('/')||/\s/.test(input.value[end]||'')?'':' ';
+      input.setRangeText(value+space,start,end,'end');
       close();input.focus();
     }
     function show(){
       close();
-      if(input.selectionStart!==input.value.length)return;
-      const text=input.value;
+      if(input.selectionStart!==input.selectionEnd)return;
+      const text=input.value.slice(0,input.selectionStart);
       const segment=text.split('|').at(-1).trimStart();
-      const fragment=text.match(/\S*$/)[0];
-      if(files&&(/(?:^|\s)(?:>>?|<)\s+\S*$/.test(text)||/^(?:cat|tac|more|less|head|tail|tee)\s/.test(segment))){
-        options=files().filter(name=>name.startsWith(fragment)&&name!==fragment).map(name=>name.replaceAll(' ','\\ '));
+      const fragment=text.match(/[^\s|<>]*$/)[0];
+      start=text.length-fragment.length;
+      end=text.length+input.value.slice(text.length).match(/^[^\s|<>]*/)[0].length;
+      if(files&&(/(?:>>?|<)\s*[^\s|<>]*$/.test(text)||/^(?:cd|ls|cp|mv|rm|touch|cat|tac|more|less|head|tail|tee)\s/.test(segment))){
+        options=files(fragment).filter(name=>name.startsWith(fragment)&&name!==fragment&&(!segment.startsWith('cd ')||name.endsWith('/'))).map(name=>name.replace(/([\\\s"'|<>;&])/g,'\\$1'));
       }else if(files&&text.includes('|')&&!segment.includes(' ')){
         options=window.K8SPracticeShell.filters.filter(cmd=>cmd.startsWith(segment)&&cmd!==segment);
       }else options=suggestions(text,read());
@@ -131,6 +165,7 @@
     }
     input.addEventListener('input',show);
     input.addEventListener('blur',close);
+    input.addEventListener('click',close);
     input.addEventListener('keydown',e=>{
       if(e.isComposing||e.shiftKey||e.ctrlKey||e.metaKey)return;
       if(e.key==='Tab'&&menu.hidden)show();

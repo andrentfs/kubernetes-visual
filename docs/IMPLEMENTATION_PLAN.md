@@ -21,7 +21,7 @@ A numeração das fases foi preservada para rastrear as decisões anteriores. **
 
 A lição de troubleshooting dá acesso aos 16 casos. A [ADR-011](adr/ADR-011-guided-incidents.md) define a experiência de investigação. A [ADR-012](adr/ADR-012-terminal-sessions.md) define como o terminal pode relatar o que foi exibido sem compartilhar uma tentativa com a aula. T1 e T2 estão disponíveis localmente. A avaliação pedagógica com alunos segue pendente.
 
-A [ADR-039](adr/ADR-039-advanced-terminal.md) propõe as etapas T3.1 a T3.5 para o terminal das aulas. T3.1 está disponível localmente e reúne arquivos virtuais, redirecionamentos, pipes, `cat`, `tac` e paginação com `more`. As seguintes ampliam filtros, autocomplete, integração com o diagrama e missões práticas.
+A [ADR-039](adr/ADR-039-advanced-terminal.md) propõe as etapas T3.1 a T3.5 para o terminal das aulas. T3.1 está publicada. T3.2 acrescenta diretórios virtuais, cópias, filtros e redirecionamento de erros. T3.3 está em andamento com autocomplete de caminhos e opções de RBAC. T3.4 e T3.5 cobrem o diagrama e as missões práticas.
 
 Os dois primeiros casos começam com o mesmo chamado.
 
