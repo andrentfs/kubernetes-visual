@@ -457,5 +457,11 @@
       } else draw();
     };
   }
-  root.K8SStudyUI={mount,checklist,label};
+  function studyNotice(){
+    return `<p class="pf-notice"><strong>${t('Apoio ao estudo','Study guide')}</strong> ${t(
+      'Este material gratuito ajuda você a planejar revisões e reter o que aprendeu. Os indicadores são estimativas baseadas na prática registrada aqui. Eles não medem todo o seu conhecimento nem preveem ou garantem aprovação em provas ou certificações.',
+      'This free resource helps you plan reviews and retain what you learn. Indicators are estimates based on practice recorded here. They cannot measure everything you know or predict or guarantee that you will pass an exam or earn a certification.'
+    )}</p>`;
+  }
+  root.K8SStudyUI={mount,checklist,label,studyNotice};
 })(window);

@@ -1022,13 +1022,6 @@ function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;
  root.innerHTML=`<div class="thd"><span class="tdots"><i></i><i></i><i></i></span><b class="ttl"></b><em class="tsim"></em><button type="button" class="tclr"></button></div><p class="tdisc"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span></span></p><div class="tchips"><span class="ttry"></span><span class="tcl"></span></div><div class="tout" role="log" aria-live="polite"></div><label class="tin"><b>$</b><input type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="kubectl"></label>`;
  out=root.querySelector('.tout');inp=root.querySelector('input');chipsEl=root.querySelector('.tcl');
  root.querySelector('.thd').insertAdjacentHTML('beforeend','<button class="treset" type="button"></button>');
- root.querySelector('.tchips').insertAdjacentHTML('afterend','<details class="tpractice"><summary></summary><p></p><div></div></details>');
- for(const cmd of ['k get pods -A --no-headers > pods.txt','cat pods.txt','grep Running pods.txt | wc -l','tac pods.txt | more']){
-  const b=document.createElement('button');
-  b.type='button';b.textContent=cmd;
-  b.onclick=()=>{inp.value=cmd;inp.focus();inp.scrollIntoView({block:'nearest'});};
-  root.querySelector('.tpractice div').append(b);
- }
  root.querySelector('.tin').insertAdjacentHTML('beforebegin','<div class="tpage" hidden><span role="status"></span><button type="button" data-lines="8"></button><button type="button" data-lines="1"></button><button type="button" data-lines="0"></button></div>');
  root.querySelector('.tpage').onclick=e=>{if(e.target.dataset.lines!=null)pageMore(Number(e.target.dataset.lines));};
  root.addEventListener('keydown',e=>{
@@ -1048,8 +1041,6 @@ function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;
  chipsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;inp.value='';run(b.dataset.c);inp.focus({preventScroll:true})});
  out.addEventListener('click',()=>{if(!getSelection().toString())inp.focus({preventScroll:true})})}
 function ui(){const t=T[LANG];
- root.querySelector('.tpractice summary').textContent=LANG==='pt'?'Praticar no terminal · arquivos e pipes':'Terminal practice · files and pipes';
- root.querySelector('.tpractice p').textContent=LANG==='pt'?'Salve a lista de pods, conte os que estão rodando e leia de baixo para cima. Selecione um comando e pressione Enter. Arquivos duram até trocar de lição, reiniciar ou recarregar.':'Save the pod list, count running pods and read it in reverse. Select a command and press Enter. Files last until you change lessons, reset or reload.';
  root.querySelector('.treset').textContent=LANG==='pt'?'reiniciar':'reset';
  const labels=LANG==='pt'?['Página · Espaço','Linha · Enter','Sair · Q']:['Page · Space','Line · Enter','Quit · Q'];
  root.querySelectorAll('.tpage button').forEach((b,i)=>b.textContent=labels[i]);
@@ -1059,7 +1050,7 @@ function step(c){if(!root)return;LANG=c.lang;const on=LESSONS.includes(c.lesson)
  cancelOutput();
  const newLesson=!lastKey.startsWith(c.lesson+'-');lastKey=key;CTX=c;
  ST=derive(c);
- if(newLesson){out.replaceChildren();root.querySelector('.tpractice').open=false;}
+ if(newLesson)out.replaceChildren();
  else if(out.children.length)out.append(outputRow(`── ${T[LANG].step} ${c.step+1} · ${c.title} ──`,'sep'));
  chipsEl.replaceChildren(...suggest(ST,c.cmd).map(cmd=>{
   const button=document.createElement('button');

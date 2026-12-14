@@ -8,7 +8,7 @@ O terminal aparece nas 34 lições interativas. Hoje o [motor](../../js/term/eng
 
 ## O que já está disponível
 
-O [interpretador de prática](../../js/term/shell.js) funciona nas aulas interativas. Abra **Praticar no terminal · arquivos e pipes**, selecione um exemplo e pressione Enter. Os exemplos usam `-A` para incluir os pods de sistema e exercitar o paginador. Abaixo, a variante sem `-A` consulta o namespace atual.
+O [interpretador de prática](../../js/term/shell.js) funciona nas aulas interativas. Digite `help` para consultar exemplos. Use `-A` para incluir os pods de sistema e exercitar o paginador. Abaixo, a variante sem `-A` consulta o namespace atual.
 
 - Os arquivos ficam na memória da lição. Avançar um passo, trocar o idioma e limpar a tela preservam as cópias. **Reiniciar** pede confirmação antes de apagar a prática. Os YAMLs originais são protegidos.
 - Cada linha aceita até 16 etapas. O diretório virtual comporta 32 arquivos e até 65.536 unidades de texto no total. A prática usa linhas de texto. Não há suporte a arquivos binários.
@@ -21,7 +21,7 @@ Ampliar o terminal existente com um subconjunto de Bash executado em memória no
 
 ### Primeira experiência
 
-Na lição de Pods, oferecer **Praticar no terminal** com a tarefa “Guarde a lista de pods, conte os que estão rodando e leia a lista de baixo para cima”. Mostrar o objetivo primeiro. Revelar dicas e comandos sob demanda.
+Na lição de Pods, propor a tarefa “Guarde a lista de pods, conte os que estão rodando e leia a lista de baixo para cima”. Mostrar o objetivo primeiro. Revelar dicas e comandos sob demanda.
 
 ```bash
 k get pods --no-headers > pods.txt

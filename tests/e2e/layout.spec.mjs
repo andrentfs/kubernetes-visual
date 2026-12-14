@@ -141,3 +141,37 @@ test('cabeçalho mantém trilha legível e atalhos abaixo da descrição',async(
     expect(layout,String(width)).toEqual({lines:1,clear:true,below:true,fits:true});
   }
 });
+
+test('menu recolhido preserva o cabeçalho e o progresso ao rolar',async({page},info)=>{
+  test.skip(info.project.name!=='desktop');
+  await page.setViewportSize({width:1317,height:620});
+  await open(page,'intro-1');
+  await page.locator('#sideH').click();
+  for(const height of [620,640,681,768,800,520]){
+    await page.setViewportSize({width:1317,height});
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+    await page.locator('#rail .ring').scrollIntoViewIfNeeded();
+    const box=await page.evaluate(()=>{
+      const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+      return {gap:rect('#rail').top-rect('.bar').bottom,
+        bottom:rect('#rail .ring').bottom,overflow:document.documentElement.scrollWidth-innerWidth};
+    });
+    expect(box.gap).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(height);
+    expect(box.overflow).toBeLessThanOrEqual(1);
+  }
+});
+
+test('indicadores de estudo explicam os limites antes dos resultados',async({page},info)=>{
+  const mobile=info.project.name==='mobile';
+  const errors=await open(page,'desempenho',mobile?'en':'pt');
+  for(const hash of ['desempenho','mapa','prontidao','consistencia']){
+    await go(page,hash);
+    await expect(page.locator(({desempenho:'#pf-content',mapa:'#km-tree',prontidao:'#exam-report',consistencia:'#activity-summary'})[hash])).toBeVisible();
+    const notice=page.locator('.pf-notice');
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(mobile?'predict or guarantee':'preveem ou garantem aprovação');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),hash).toBeLessThanOrEqual(1);
+  }
+  expect(errors).toEqual([]);
+});

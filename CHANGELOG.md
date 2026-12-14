@@ -5,7 +5,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Simulated terminal
-- Save lesson snapshots in virtual files, filter them with pipes and page through results with `more`. Open Terminal practice for examples.
+- Save lesson snapshots in virtual files, filter them with pipes and page through results with `more`. Type `help` for examples.
 - Practice in all 34 interactive lessons. Compare permissions across RBAC steps and explore simulated Helm releases, audit entries and runtime alerts.
 
 ### Autoscaling playground

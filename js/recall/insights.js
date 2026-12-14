@@ -75,6 +75,7 @@
     host.innerHTML=`<section class="pf insights"><div class="pf-head"><h1>${title}</h1>
       <a href="#desempenho">${t('Meu desempenho','My performance')}</a>
       <a href="#prontidao">${t('Certificações','Certifications')}</a></div>
+      ${root.K8SStudyUI.studyNotice()}
       <div class="pf-head"><div class="pf-filter">${['all','local','ai'].map((k,i)=>`<button data-origin="${k}">${t(['Todos','Local','IA'],['All','Local','AI'])[i]}</button>`).join('')}</div>
       <button class="pop" id="activity-pause"></button></div>
       <div id="activity-summary" aria-live="polite"></div>
@@ -203,6 +204,7 @@
     const exams=['kcna','kcsa','ckad','cka','cks'];
     host.innerHTML=`<section class="pf insights"><div class="pf-head"><h1>${title}</h1>
       <a href="#desempenho">${t('Meu desempenho','My performance')}</a><a href="#consistencia">${t('Consistência','Consistency')}</a></div>
+      ${root.K8SStudyUI.studyNotice()}
       <div class="pf-filter">${exams.map(id=>`<button data-exam-id="${id}">${id.toUpperCase()}</button>`).join('')}</div>
       <div id="exam-report"></div></section>`;
     const buttons=host.querySelectorAll('[data-exam-id]');
@@ -217,7 +219,7 @@
       function item(s){
         const x=topics.get(s.last?.id||s.ids[0]);
         const state=!s.ids.length?t('Falta laboratório','No mapped lab'):!s.last?t('Sem tentativa','No attempt'):
-          s.strong?t('Retenção confirmada','Retention confirmed'):root.K8SStudyUI.label(s.last.result);
+          s.strong?t('Indícios de retenção','Evidence of retention'):root.K8SStudyUI.label(s.last.result);
         const path=practical?s.lesson+'-1':x.link;
         const practice=x?(practical?x.link:'reteste/'+x.id):null;
         return `<li><b>${esc(practical?copy.c[s.key]:s.key)}</b> · ${state}
@@ -226,7 +228,7 @@
           ${practice?`<a href="#${practice}">${t('Praticar','Practice')} →</a>`:''}</div></li>`;
       }
       host.querySelector('#exam-report').innerHTML=`<h2>${id.toUpperCase()} · ${score===null?t('Dados insuficientes','Insufficient data'):score+'% '+t('de retenção ponderada','weighted retention')}</h2>
-        <p>${t('Últimos 90 dias de prática local. Indicador de estudo, sem previsão de aprovação.','Last 90 days of local practice. A study indicator, not a pass prediction.')}</p>
+        <p>${t('Últimos 90 dias de prática local.','Last 90 days of local practice.')}</p>
         <p>${practical?t('Apenas tentativas de correção no simulador contam. Um acerto exige recuperação verificada. Os casos exercitam parte de cada competência.','Only simulated repairs count. Success requires verified recovery. Cases exercise part of each skill.'):
           t('Questões de aula e simulado agrupadas por subtema.','Lesson and mock exam questions grouped by subtopic.')}</p>
         <details><summary>${t('Como interpretar os resultados','How to read the results')}</summary>

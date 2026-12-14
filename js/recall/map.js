@@ -36,8 +36,8 @@
       host.textContent=t('Não foi possível ler o histórico.','Could not read learning history.');return;
     }
     const ranked=new Map(M.rank(topics,data,Date.now()).map(x=>[x.id,x]));
-    const labels=t(['Sem avaliação','Revisão pendente','Erro recente','Em consolidação','Retenção confirmada'],
-      ['Unassessed','Review due','Recent mistake','Developing','Retention confirmed']);
+    const labels=t(['Sem avaliação','Revisão pendente','Erro recente','Em consolidação','Indícios de retenção'],
+      ['Unassessed','Review due','Recent mistake','Developing','Evidence of retention']);
     const icons=['○','◷','!','◐','✓'];
     const status=x=>{
       if (!x || x.reason==='completed') return 0;
@@ -51,6 +51,7 @@
     document.title=title+' · Kubernetes Visual';
     host.innerHTML=`<section class="pf km"><div class="pf-head"><h1>${title}</h1>
       <a href="#desempenho">${t('Meu desempenho','My performance')}</a><a href="#revisao">${t('Revisão','Review')}</a></div>
+      ${root.K8SStudyUI.studyNotice()}
       <p>${t('Cada questão e cada etapa de laboratório contam uma vez. Avaliações da lição inteira aparecem separadamente.','Each question and lab stage counts once. Whole-lesson feedback appears separately.')}</p>
       <div class="pf-filter"><button data-state="all">${t('Todos','All')}</button>
       ${labels.map((_,i)=>`<button data-state="${i}">${badge(i)} · ${rows.filter(x=>x.state===i).length}</button>`).join('')}</div>
@@ -61,7 +62,7 @@
       const n=list.length;
       const assessed=list.filter(x=>x.state).length;
       const retained=list.filter(x=>x.state===4).length;
-      return `<small>${t('Avaliadas','Assessed')} ${assessed}/${n} · ${t('Retenção confirmada','Retention confirmed')} ${retained}/${n}</small>
+      return `<small>${t('Avaliadas','Assessed')} ${assessed}/${n} · ${t('Indícios de retenção','Evidence of retention')} ${retained}/${n}</small>
         <span class="km-meter" aria-hidden="true">${[4,3,1,2,0].map(i=>`<i class="s${i}" style="flex:${list.filter(x=>x.state===i).length}"></i>`).join('')}</span>`;
     }
     function links(text,ids){

@@ -115,9 +115,8 @@ for(const lang of ['pt','en']){
   const errors=await open(page,'pods-1',lang);
   const input=page.locator('#term input'),output=page.locator('#term .tout'),pager=page.locator('#term .tpage');
   const run=async text=>{await input.fill(text);await input.press('Enter');};
-  await page.click('#term .tpractice summary');
-  await page.locator('#term .tpractice button').first().click();
-  await input.press('Enter');
+  await expect(page.locator('#term .tpractice')).toHaveCount(0);
+  await run('k get pods -A --no-headers > pods.txt');
   await run('cat pods.txt');
   await expect(output).toContainText('Running');
   await page.click('#term .tclr');

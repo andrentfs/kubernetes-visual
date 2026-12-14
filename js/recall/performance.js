@@ -82,6 +82,7 @@
       <a href="#consistencia">${t('Consistência','Consistency')}</a>
       <a href="#prontidao">${t('Prontidão','Readiness')}</a>
       <a href="#mapa">${t("Mapa de conhecimento","Knowledge map")}</a><a href="#revisao">${t('Revisão do dia','Daily review')} →</a></div>
+      ${root.K8SStudyUI.studyNotice()}
       <div class="pf-head">${buttons('source',[['all',t('Todos','All')],['local','Local'],['ai',ai]])}
       ${buttons('days',[7,30,90].map(n=>[n,n+t(' dias',' days')]))}</div>
       <div id="pf-content"></div></section>`;
