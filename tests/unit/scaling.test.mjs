@@ -130,3 +130,12 @@ test('preview and change accept only simulator controls',()=>{
   assert.equal(state.fake,undefined);
   assert.equal(state.series.length,2);
 });
+
+test('queue sizing respects messages per consumer',()=>{
+  const {sim,change}=create('queue');
+  change({add:100});
+  change({batch:20});
+  const {observed,desired}=sim.get().state;
+  assert.equal(desired,Math.ceil(observed/20));
+  assert.equal(desired,5);
+});

@@ -118,7 +118,7 @@
   }
   // Only simulator controls may change state. Keep computed values and history private.
   const controls=['rps','route','target','min','max','window','policy','metrics','manual',
-    'pinned','consolidate','add','pool','targetPort','release','restart','response','to','note','operation'];
+    'pinned','consolidate','add','batch','pool','targetPort','release','restart','response','to','note','operation'];
   function applyControls(state,patch){
     for(const key of controls){
       if(Object.hasOwn(patch,key))state[key]=patch[key];
