@@ -1,6 +1,7 @@
 // Todo comando que aparece numa lição com terminal (o do passo, os da caixa “Na prova” nas três abas
 // e as sugestões “Experimente”) precisa funcionar no terminal simulado, inclusive com o atalho k.
 // Só ficam de fora os erros que a própria lição ensina (lista ESPERADOS).
+import { blocks, open, installStepVisitor } from './helpers.mjs';
 import { test, expect } from '@playwright/test';
 
 const ESPERADOS = [
@@ -15,16 +16,25 @@ const ESPERADOS = [
   [/^trouble-(8|9)$/, /^kubectl /], [/^trouble-9$/, /^crictl logs/],
 ];
 
-test('todos os comandos mostrados nas lições funcionam no terminal simulado (com kubectl e com k)', async ({ page }) => {
-  test.setTimeout(240_000);
-  await page.addInitScript(() => { try { localStorage.setItem('k8s-lang', 'pt'); } catch (e) {} });
-  await page.goto('/#pods-1'); await page.waitForFunction(() => window.K8STERM && window.__dbg);
+for(const block of blocks) test('todos os comandos e sugestões · '+block.name, async ({ page }) => {
+  const errors = await open(page,'pods-1','pt');
+  await installStepVisitor(page,block);
   const res = await page.evaluate(async () => {
     const out = [], T = window.K8STERM;
-    for (const id of T._lessons()) {
-      const les = L.find(l => l.id === id);
+    for (const les of window.sweepLessons) {
+      const id=les.id;
+      if (!T._lessons().includes(id)) throw Error('Lição sem terminal: '+id);
       for (let si = 0; si < les.steps.length; si++) {
-        location.hash = '#' + id + '-' + (si + 1); await new Promise(r => setTimeout(r, 80));
+        const hash=await window.visitLessonStep(les, si);
+        const term=document.querySelector('#term');
+        if (!term?.checkVisibility({visibilityProperty:true}) || !term.offsetHeight || !term.offsetWidth)
+          throw Error(hash+' · terminal oculto');
+        const buttons=term.querySelectorAll('.tcl button');
+        if (!buttons.length) throw Error(hash+' · sem sugestões');
+        for (const button of buttons) {
+          const cmd=button.dataset.c;
+          if (typeof T._exec(cmd)?.txt!=='string') throw Error(hash+' · '+cmd+' · sem saída');
+        }
         const st = les.steps[si], cmds = new Set();
         if (st.cmd) cmds.add(st.cmd);
         for (const k of ['exam', 'examD', 'examS']) (les[k]?.c || []).forEach(c => cmds.add(c));
@@ -41,6 +51,7 @@ test('todos os comandos mostrados nas lições funcionam no terminal simulado (c
     }
     return out;
   });
+  expect(errors).toEqual([]);
   const falhas = res.filter(r => !ESPERADOS.some(([a, b]) => a.test(r.at) && b.test(r.c)));
   expect(falhas, falhas.map(f => `${f.at}: ${f.c} → ${f.txt}`).join('\n')).toEqual([]);
 });

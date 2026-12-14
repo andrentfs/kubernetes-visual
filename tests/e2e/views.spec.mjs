@@ -136,9 +136,8 @@ test('escolha da prova persiste entre lições e após recarregar; idioma inglê
   await expect(exam(page).locator('ul li').first()).toContainText('The CKA is hands-on');
 });
 
-test('todas as lições, PT e EN: caixa “Na prova” só onde há dicas e as 3 abas respondem', async ({ page }) => {
-  test.setTimeout(120000);
-  for (const lang of ['pt', 'en']) {
+for (const lang of ['pt', 'en']) {
+  test('todas as lições · caixa “Na prova” e três abas · '+lang, async ({ page }) => {
     const errors = await open(page, 'intro-1', lang);
     const lessons = await page.evaluate(() => L.map(l => ({ id: l.id, tips: { cka: !!l.exam, ckad: !!l.examD, cks: !!l.examS } })));
     expect(lessons).toHaveLength(34); // 29 do curso + 5 extras (Istio, Cilium, GitOps, Entrega progressiva, DevSecOps)
@@ -155,8 +154,8 @@ test('todas as lições, PT e EN: caixa “Na prova” só onde há dicas e as 3
       }
     }
     expect(errors, lang).toEqual([]);
-  }
-});
+  });
+}
 
 // Revisão de layout (28/11/2026): sem rolagem lateral nem texto estourando caixas, do tablet à tela 2560.
 for (const [w, h] of [[1024, 768], [1280, 720], [1366, 768], [1920, 1080], [2560, 1440]]) {

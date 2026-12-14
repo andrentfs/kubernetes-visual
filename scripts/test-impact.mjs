@@ -14,6 +14,12 @@ export const groups = {
   lessons: ['lessons','views','motion','term-commands','layout'],
   security: ['csp'],
 };
+// Main runners are disjoint. Local impact groups intentionally overlap.
+export const partitions = {
+  course: ['csp','layout','lessons','motion','views','quiz','recall'],
+  practice: ['disruptions','incidents','insights','knowledge','packet','performance','scaling',
+    'share','shift','sim','study','term-commands','terminal','training','yaml'],
+};
 const rules = [
   [/^css\/app\.css$/, ['layout','lessons']],
   [/^js\/term\/(engine|completion|shell|files|practice|lessons)\.js$/, ['terminal']],
@@ -64,11 +70,12 @@ function run(selection) {
 if (process.argv[1]===fileURLToPath(import.meta.url)) {
   const [mode,value]=process.argv.slice(2);
   if (mode==='run') run(value || 'all');
+  else if (mode==='partition' && Object.hasOwn(partitions,value)) run(partitions[value].join(','));
   else if (mode==='group' && Object.hasOwn(groups,value)) run(groups[value].join(','));
   else if (mode==='plan'||mode==='changed') {
     const paths=readFileSync(0,'utf8').split('\0').filter(Boolean);
     const plan=impact(paths);
     report(plan);
     if (mode==='changed') run(plan.selection);
-  } else throw Error('Expected plan, changed, run or group NAME');
+  } else throw Error('Expected plan, changed, run, partition NAME or group NAME');
 }

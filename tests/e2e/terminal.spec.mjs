@@ -2,29 +2,6 @@
 import { test, expect } from '@playwright/test';
 import { open, go } from './helpers.mjs';
 
-test('sugestões do terminal executam sem exceção', async ({ page }) => {
-  const errors = await open(page, 'pods-1');
-  const plan = await page.evaluate(() => {
-    const L = window.__dbg.L(), on = window.K8STERM._lessons();
-    if(L.some(l=>!on.includes(l.id)))throw Error('Lição sem terminal');
-    return L.flatMap(l => l.steps.map((_, i) => `${l.id}-${i + 1}`));
-  });
-  expect(plan.length).toBeGreaterThanOrEqual(390);
-  const problems = [];
-  for (const h of plan) {
-    await go(page, h);
-    await expect(page.locator('#term')).toBeVisible();
-    const res = await page.evaluate(() => [...document.querySelectorAll('#term .tcl button')].map(b => {
-      try { const r = window.K8STERM._exec(b.dataset.c); return [b.dataset.c, r && typeof r.txt === 'string' ? '' : 'sem saída']; }
-      catch (e) { return [b.dataset.c, 'exceção: ' + e.message]; }
-    }));
-    if(!res.length)problems.push(h+' · sem sugestões');
-    res.filter(([, p]) => p).forEach(([c, p]) => problems.push(`${h} · ${c} · ${p}`));
-  }
-  expect(problems).toEqual([]);
-  expect(errors).toEqual([]);
-});
-
 test('terminal mostra aviso de simulação e roda comando digitado', async ({ page }) => {
   await open(page, 'trouble-4');
   const term = page.locator('#term');

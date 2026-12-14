@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
-import {groups,impact} from '../../scripts/test-impact.mjs';
+import {groups,impact,partitions} from '../../scripts/test-impact.mjs';
 
 test('every spec belongs to a group and every group points to real specs',()=>{
   const specs=readdirSync('tests/e2e').filter(f=>f.endsWith('.spec.mjs'));
@@ -43,4 +43,10 @@ test('NUL-delimited input treats newlines as filename characters and never emits
   assert.equal(result.status,0);
   assert.match(result.stdout,/term-commands,terminal/);
   assert.doesNotMatch(result.stdout,/selection=none/);
+});
+
+test('main runners cover every browser spec exactly once',()=>{
+  const actual=readdirSync('tests/e2e').filter(f=>f.endsWith('.spec.mjs')).sort();
+  assert.deepEqual(Object.keys(partitions).sort(),['course','practice']);
+  assert.deepEqual(Object.values(partitions).flat().map(n=>n+'.spec.mjs').sort(),actual);
 });

@@ -19,3 +19,33 @@ export async function go(page, hash) {
   await page.evaluate(h => { location.hash = h; }, hash);
   await page.waitForFunction(h => location.hash === '#' + h, hash);
 }
+
+// For exhaustive sweeps, keep navigation and assertions in Chromium. The app
+// handles hashchange synchronously before this listener runs.
+export const blocks = [
+  {name:'Fundamentos e apps',modules:[0,1]},
+  {name:'Operação e administração',modules:[2,3,4]},
+  {name:'CKS e extras',modules:[5,6]},
+];
+export async function installStepVisitor(page, block) {
+  await page.evaluate(({modules,all}) => {
+    const lessons=window.__dbg.L();
+    if (lessons.some(l=>all.filter(n=>n===l.mod).length!==1) ||
+        lessons.reduce((sum,l)=>sum+l.steps.length,0)<390) throw Error('Cobertura incompleta das lições');
+    window.sweepLessons=lessons.filter(l=>modules.includes(l.mod));
+    if (!window.sweepLessons.length) throw Error('Bloco vazio');
+    window.visitLessonStep = async (lesson, index) => {
+      const hash = '#' + lesson.id + '-' + (index + 1);
+      if (location.hash !== hash) {
+        const rendered = new Promise(resolve => addEventListener('hashchange', resolve, {once:true}));
+        location.hash = hash;
+        await rendered;
+      }
+      const title = document.querySelector('#title')?.textContent;
+      const step = document.querySelector('#dots .dot.on button')?.dataset.s;
+      if (!title || title !== lesson.title || step !== String(index))
+        throw Error(hash + ' did not render the expected lesson and step');
+      return hash;
+    };
+  }, {modules:block.modules,all:blocks.flatMap(b=>b.modules)});
+}
