@@ -22,7 +22,7 @@ services:
     ipc: host            # recomendado pelo Playwright para o Chromium
     volumes:
       - ./:/app
-      - node_modules:/app/node_modules
+      - /app/node_modules  # cópia da imagem atual, descartada com o container
     ports:
       - "4173:4173"
     profiles: ["dev"]
@@ -33,6 +33,3 @@ services:
     ports:
       - "8081:8080"
     profiles: ["preview"]
-
-volumes:
-  node_modules:

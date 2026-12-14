@@ -133,7 +133,7 @@ A [ADR-008](adr/ADR-008-retrieval-and-spaced-review.md) tem as etapas implementa
 
 ## Validação e publicação
 
-1. Reproduzir o problema com teste antes da correção. Para cada entrega, rodar `make test` (unitários, paridade PT/EN e Playwright). A CI também verifica links e manifestos.
+1. Reproduzir o problema com teste antes da correção. Para cada entrega, rodar `make test` (unitários, paridade PT/EN e Playwright). A [ADR-040](adr/ADR-040-selective-tests.md) define a seleção de E2E, links e manifestos nos PRs. A main mantém todas as verificações.
 2. Para o laboratório, testar caminhos independente e assistido, hipótese errada, nova verificação, reinício, troca de idioma e navegação durante saída pendente. Conferir teclado, celular e abertura por `file://`. Verificar que `#trouble-5` e `#sim/nodefail` continuam acessíveis.
 3. Demonstrar os dois casos sem revelar qual é qual. Registrar a evidência citada pelo aluno e se conseguiu verificar a recuperação. Se bastar repetir a primeira resposta, ajustar o exercício.
 4. Atualizar este plano e o [roadmap](../ROADMAP.md) com a entrega verificada. Registrar decisões nas [ADRs](adr/) e mudanças do produto no [changelog](../CHANGELOG.md). Prévia local com `make up`. Publicação no GitHub Pages continua sujeita à autorização do autor.

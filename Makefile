@@ -16,6 +16,15 @@ build:       ## Constrói a imagem de desenvolvimento
 test: build  ## Todos os testes: unitários, paridade PT/EN e E2E
 	$(DEV) npm test
 
+.PHONY: test-full test-changed test-plan test-layout test-terminal test-scaling test-sre test-review test-simulations test-quiz test-lessons
+test-full: test
+
+test-changed test-plan: build
+	bash -o pipefail -c 'bash scripts/changed-files.sh | $(COMPOSE) --profile dev run --rm -T dev node scripts/test-impact.mjs $(patsubst test-%,%,$@)'
+
+test-layout test-terminal test-scaling test-sre test-review test-simulations test-quiz test-lessons: build
+	$(DEV) node scripts/test-impact.mjs group $(patsubst test-%,%,$@)
+
 test-unit: build
 	$(DEV) npm run test:unit
 
@@ -91,6 +100,6 @@ lighthouse: build ## Mede o site (mobile e desktop) com Lighthouse; saída em do
 	$(COMPOSE) up -d site
 	$(DEV) bash -c 'export CHROME_PATH=$$(ls -d /ms-playwright/chromium-*/chrome-linux*/chrome | head -1); for f in mobile desktop; do P=""; [ $$f = desktop ] && P="--preset=desktop"; npx -y lighthouse@13.6.0 http://site/ $$P --quiet --chrome-flags="--headless=new --no-sandbox" --output=json --output=html --output-path=docs/lighthouse/$(or $(NAME),latest)-$$f; done'
 
-clean:       ## Remove resultados de testes e o volume de node_modules
+clean:       ## Remove resultados de testes e encerra os containers
 	rm -rf test-results
 	$(COMPOSE) --profile dev down -v

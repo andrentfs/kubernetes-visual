@@ -33,6 +33,10 @@ Development is Docker-first ([ADR-001](docs/adr/ADR-001-docker-first.md)). You o
 
 ```bash
 make up          # site at http://localhost:8082 — serves the folder: edit and reload
+make test-plan     # preview affected browser tests
+make test-changed  # run affected browser tests
+make test-terminal # terminal, commands, incidents and layout
+make test-full     # full suite
 make test        # unit tests + PT/EN parity + end-to-end (Playwright/Chromium)
 make hooks          # enable pre-commit and pre-push in this clone
 make security-fast  # after git add, before committing
@@ -56,6 +60,8 @@ docker compose --profile preview up --build preview       # http://localhost:808
 The site also opens straight from disk (`index.html`), no server needed.
 
 ## Security and testing
+
+[ADR-040](docs/adr/ADR-040-selective-tests.md) describes test selection. With hooks enabled, pushing runs security checks and affected browser tests. Pull requests use the same selection rules. Main runs the full suite.
 
 With Docker running, use **`make security-fast`** after `git add`. Gitleaks scans staged changes. Trivy checks the working tree, including unstaged changes. Actionlint checks workflows. The local `k8s-visual-trivy` volume reuses the database between runs.
 

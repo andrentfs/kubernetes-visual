@@ -1,6 +1,6 @@
 # ADR-039 — Terminal de prática com kubectl e Bash básico
 
-**T3.1 publicada · T3.2 implementada localmente · T3.3 em andamento · T3.4 e T3.5 propostas** · [Sessões isoladas](ADR-012-terminal-sessions.md) · [Laboratório YAML](ADR-025-deployment-yaml.md) · [Plano de implementação](../IMPLEMENTATION_PLAN.md#fase-3--troubleshooting)
+**T3.1 publicada · T3.2 implementada · T3.3 em andamento · T3.4 e T3.5 propostas** · [Sessões isoladas](ADR-012-terminal-sessions.md) · [Laboratório YAML](ADR-025-deployment-yaml.md) · [Plano de implementação](../IMPLEMENTATION_PLAN.md#fase-3--troubleshooting)
 
 ## Contexto
 
@@ -92,7 +92,7 @@ Ficam fora do escopo inicial scripts, laços, expansão de variáveis, substitui
 | Etapa | Entrega | Teste de aceitação |
 |---|---|---|
 | T3.1 · publicada | Análise de linha, arquivos em memória, `echo`, `cat`, `tac`, `>`, `>>`, `<`, pipes e `more` | Gravar duas linhas, anexar uma terceira, inverter a ordem, paginar e reler o arquivo original intacto. Testar aspas e operadores sem espaços. |
-| T3.2 · local | Filtros, navegação, cópias, erros e `tee` | Comparar saída na tela e em arquivo, validar os dois sentidos de `2>&1` e proteger os exemplos originais. |
+| T3.2 · implementada | Filtros, navegação, cópias, erros e `tee` | Comparar saída na tela e em arquivo, validar os dois sentidos de `2>&1` e proteger os exemplos originais. |
 | T3.3 | Autocomplete contextual, ajuda e erros | Completar `--verb=get,list,wa`, um nome após `cat` e um filtro após pipe. Garantir que Tab não altere recursos nem evidências. |
 | T3.4 | Alterações simuladas e diagrama | Escalar, consultar, mudar a imagem, observar o resultado e restaurar a cena sem perder o arquivo salvo. |
 | T3.5 | Missões de terminal e integração com incidentes | Resolver uma tarefa por dois caminhos equivalentes. Verificar que arquivos antigos, texto inventado e páginas não vistas não concluem a missão. |

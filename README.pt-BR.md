@@ -29,6 +29,10 @@ O desenvolvimento é orientado a Docker ([ADR-001](docs/adr/ADR-001-docker-first
 
 ```bash
 make up        # site em http://localhost:8082 — lê os arquivos da pasta: edite e recarregue
+make test-plan     # mostra o impacto sem executar E2E
+make test-changed  # E2E das alterações locais
+make test-terminal # terminal, comandos, incidentes e layout
+make test-full     # suíte completa
 make test      # testes unitários + paridade PT/EN + E2E (Playwright/Chromium)
 make hooks          # ativa pre-commit e pre-push neste clone
 make security-fast  # após git add, antes do commit
@@ -47,7 +51,7 @@ docker compose --profile preview up --build preview       # http://localhost:808
 ```
 
 Também dá para rodar só uma parte: `make test-unit`, `make test-i18n`, `make test-e2e`. `make pages` regera as páginas estáticas por lição e o sitemap. `make manifests` valida os YAMLs das lições com o kubeconform (também roda no CI).
-Se mudar o `package.json`, rode `make clean` para recriar o volume de `node_modules`.
+O container usa as dependências da imagem atual. A [ADR-040](docs/adr/ADR-040-selective-tests.md) explica a seleção local e nos PRs. Com os hooks ativos, o push executa segurança e os E2E impactados. Também há `make test-layout`, `make test-scaling`, `make test-sre`, `make test-review`, `make test-simulations`, `make test-quiz` e `make test-lessons`.
 
 | Container | Imagem | Uso |
 |---|---|---|
