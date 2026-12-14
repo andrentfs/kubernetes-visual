@@ -116,6 +116,14 @@
     if(s.release)row.memory=s.memory;
     return row;
   }
+  // Only simulator controls may change state. Keep computed values and history private.
+  const controls=['rps','route','target','min','max','window','policy','metrics','manual',
+    'pinned','consolidate','add','pool','targetPort','release','restart','response','to','note','operation'];
+  function applyControls(state,patch){
+    for(const key of controls){
+      if(Object.hasOwn(patch,key))state[key]=patch[key];
+    }
+  }
   function create(mode='hpa',variant='01'){
     const drill=mode==='drill';
     const oncall=mode==='oncall'||drill;
@@ -136,7 +144,7 @@
     function preview(patch){
       const {state,t}=sim.get();
       const next=JSON.parse(JSON.stringify(state));
-      Object.assign(next,patch);
+      applyControls(next,patch);
       tick(next,t+step);
       const nodes=next.nodes.concat(next.provision);
       return {pods:next.desired,nodes:nodes.length,rate:rate(nodes),pending:next.pending};
@@ -144,7 +152,7 @@
     function change(patch){
       if(sim.get().done)return;
       sim.act({id:'change',replace:true,apply:s=>{
-        Object.assign(s,patch);
+        applyControls(s,patch);
         if(s.add){s.queue+=s.add;delete s.add;}
       }});
       sim.stepForward();

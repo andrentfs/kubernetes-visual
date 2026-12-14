@@ -118,3 +118,15 @@ test('SRE · manual replicas stay fixed until HPA resumes',()=>{
   change({pinned:null});
   assert.equal(sim.seek(300).state.complete,true);
 });
+
+test('preview and change accept only simulator controls',()=>{
+  const {sim,change,preview}=create();
+  const patch=JSON.parse('{"rps":300,"nodes":null,"series":null,"mode":"queue","__proto__":{"fake":true}}');
+  assert.deepEqual(preview(patch),preview({rps:300}));
+  change(patch);
+  const {state}=sim.get();
+  assert.equal(state.mode,'hpa');
+  assert.equal(state.rps,300);
+  assert.equal(state.fake,undefined);
+  assert.equal(state.series.length,2);
+});
