@@ -122,3 +122,22 @@ test('simulados no celular e no desktop: nada estoura a largura', async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('cabeçalho mantém trilha legível e atalhos abaixo da descrição',async({page})=>{
+  await open(page,'pods-1');
+  await page.waitForSelector('.lesson-tools a');
+  for(const width of [1440,1280,1024,390,360]){
+    await page.setViewportSize({width,height:850});
+    const layout=await page.locator('.head').evaluate(el=>{
+      const rect=sel=>el.querySelector(sel).getBoundingClientRect();
+      const crumb=rect('#crumb'),meta=rect('.lesson-meta');
+      return {
+        lines:crumb.height/parseFloat(getComputedStyle(el.querySelector('#crumb')).lineHeight),
+        clear:crumb.right<=meta.left||crumb.bottom<=meta.top,
+        below:rect('.lesson-tools').top>=rect('#lede').bottom,
+        fits:el.scrollWidth<=el.clientWidth
+      };
+    });
+    expect(layout,String(width)).toEqual({lines:1,clear:true,below:true,fits:true});
+  }
+});

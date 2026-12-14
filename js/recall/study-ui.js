@@ -283,28 +283,12 @@
         }
         return copied;
       }
-      function share(name,base) {
-        const text=area.value;
-        if (!text.trim()) return;
-        const url=new URL(base);
-        url.searchParams.set('q',text);
-        // Same local limits as palacio-ingles. Never truncate the JSON contract.
-        const fits=text.length<=7000 && url.href.length<=12000;
-        const warning=fits?t(
-          `Enviar a prévia ao ${name}? O texto vai no endereço, pode ficar no histórico do navegador e pode ser enviado automaticamente pelo site.`,
-          `Send the preview to ${name}? The URL includes the text, which may remain in browser history and may be submitted automatically by the site.`
-        ):t(`O texto é longo demais para o link. Copiar o prompt completo e abrir o ${name} para você colar?`,
-          `This prompt is too long for a link. Copy it in full and open ${name} so you can paste it?`);
-        if (!confirm(warning)) return;
-        const fresh=M.read(localStorage).external.find(item=>item.id===s.id);
-        if (!fresh || fresh.report || fresh.mode!==s.mode || JSON.stringify(fresh.ids)!==JSON.stringify(s.ids))
-          throw new Error('session');
-        if (!fits) {
-          return copy(text,base,name).then(ok=>{ if (ok) window.open(base,'_blank','noopener,noreferrer'); });
-        }
-        // Open in the original click to preserve browser user activation.
-        copy(text,base,name);
-        window.open(url.href,'_blank','noopener,noreferrer');
+      function share(name) {
+        return window.K8SShareAI(name,area,copy,t,()=>{
+          const fresh=M.read(localStorage).external.find(item=>item.id===s.id);
+          if (!fresh || fresh.report || fresh.mode!==s.mode || JSON.stringify(fresh.ids)!==JSON.stringify(s.ids))
+            throw new Error('session');
+        });
       }
       area.oninput=()=>{
         revision++;
@@ -313,8 +297,8 @@
         hint(empty?t('Digite um prompt para continuar.','Enter a prompt to continue.'):
           t('Você vai compartilhar o texto editado.','You will share the edited text.'));
       };
-      bind('chatgpt',()=>share('ChatGPT','https://chatgpt.com/'));
-      bind('claude',()=>share('Claude','https://claude.ai/new'));
+      bind('chatgpt',()=>share('ChatGPT'));
+      bind('claude',()=>share('Claude'));
       bind('copy',()=>copy(area.value));
       bind('download',()=>download(s.id+'.txt',area.value,'text/plain'));
       area.setSelectionRange(0,0);

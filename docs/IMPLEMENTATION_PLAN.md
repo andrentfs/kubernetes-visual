@@ -9,7 +9,7 @@
 | Área | O que já funciona | Onde conferir |
 |---|---|---|
 | Curso | 29 lições principais com 324 passos e 5 extras com 66 passos. Total de 34 lições e 390 passos em cada idioma. O progresso do curso considera as 29 principais. | [Ordem e cenas](../data/scenes.js) · [Contagem do curso](../js/content.js) · [Paridade PT/EN](../tests/tools/i18n-parity.mjs) |
-| Prática | Terminal em 10 lições, incluindo os 11 passos de `trouble`. Simuladores de falha de node, [interrupções](disruptions.md) e [rede](packet-path.md). | [Terminal](../js/term/lessons.js) · [Simulador](../js/sim/nodefail.js) · [Teste de interface](../tests/e2e/sim.spec.mjs) |
+| Prática | Terminal nas 34 lições interativas, incluindo os 11 passos de `trouble`. Simuladores de falha de node, [interrupções](disruptions.md) e [rede](packet-path.md). | [Terminal](../js/term/lessons.js) · [Simulador](../js/sim/nodefail.js) · [Teste de interface](../tests/e2e/sim.spec.mjs) |
 | Aprendizagem | 337 perguntas de lição e módulo, revisão espaçada, 200 questões de KCNA e 200 de KCSA. Cada tentativa usa 60 questões em 90 minutos. | [Perguntas](../data/recall/) · [Simulados](../data/quiz/) · [Cobertura](exam-coverage.md) |
 | Entrega | Site estático, páginas por lição nos dois idiomas, Docker, testes e CI. As medições disponíveis do Lighthouse são as iniciais. | [Arquitetura](ARCHITECTURE.md) · [CI](../.github/workflows/ci-cd.yml) · [Relatórios](lighthouse/README.md) |
 
@@ -20,6 +20,8 @@ A numeração das fases foi preservada para rastrear as decisões anteriores. **
 ### Fase 3 — Troubleshooting
 
 A lição de troubleshooting dá acesso aos 16 casos. A [ADR-011](adr/ADR-011-guided-incidents.md) define a experiência de investigação. A [ADR-012](adr/ADR-012-terminal-sessions.md) define como o terminal pode relatar o que foi exibido sem compartilhar uma tentativa com a aula. T1 e T2 estão disponíveis localmente. A avaliação pedagógica com alunos segue pendente.
+
+A [ADR-039](adr/ADR-039-advanced-terminal.md) propõe as etapas T3.1 a T3.5 para o terminal das aulas. T3.1 está disponível localmente e reúne arquivos virtuais, redirecionamentos, pipes, `cat`, `tac` e paginação com `more`. As seguintes ampliam filtros, autocomplete, integração com o diagrama e missões práticas.
 
 Os dois primeiros casos começam com o mesmo chamado.
 
@@ -38,7 +40,7 @@ O segundo caso testa se o aluno aprendeu a distinguir causas. Reaplicar a corre�
 
 | Entrega | Mudança observável | Critério para avançar |
 |---|---|---|
-| **T1.1 · Consultas confiáveis** | Corrigir namespace, seletores e a resposta de sucesso indevida quando não há destinos no terminal existente. Criar testes de regressão para `trouble-5`. | As três falhas da [ADR-012](adr/ADR-012-terminal-sessions.md#falhas-reproduzidas) deixam de ocorrer. Alias e filtros equivalentes devolvem os mesmos recursos. As sugestões das 10 lições continuam funcionando. |
+| **T1.1 · Consultas confiáveis** | Corrigir namespace, seletores e a resposta de sucesso indevida quando não há destinos no terminal existente. Criar testes de regressão para `trouble-5`. | As três falhas da [ADR-012](adr/ADR-012-terminal-sessions.md#falhas-reproduzidas) deixam de ocorrer. Alias e filtros equivalentes devolvem os mesmos recursos. As sugestões de todas as lições continuam funcionando. |
 | **T1.2 · Tentativa isolada** | Uma tentativa lê o estado do caso e devolve observações vinculadas à saída exibida. | Ao intercalar uma aula e duas tentativas, cada uma mantém seus recursos e histórico. Nenhuma recebe a saída pendente de outra. Filtros que ocultam um fato impedem seu registro. |
 | **T1.3 · Caso 01 completo** | Abrir o laboratório diretamente ou pela aula, investigar, testar uma hipótese, corrigir, verificar e reiniciar. | Em PT e EN, testar tanto o diagnóstico com duas consultas quanto o caminho com dica. Um palpite incorreto não altera os recursos. Exigir uma nova consulta e um teste de acesso para concluir. |
 | **T2.1 · Caso 02** | Resolver o mesmo chamado com causa diferente usando os mesmos controles. | A solução anterior falha. O caso é definido por dados e regras próprias, sem duplicar o terminal, a navegação ou a interface. O relatório final identifica a evidência que distinguiu os casos. |
@@ -104,7 +106,11 @@ S1, S2, [S3](disruptions.md) e [S4](packet-path.md) entregues localmente. A [ADR
 
 ### Fase 4 — Autoscaling
 
-A lição `escala` já tem 11 passos. A1 acrescenta controles de CPU, requisições por segundo, limites e janela de estabilização. O gráfico deve explicar a decisão, mostrar o efeito de métricas ausentes e reproduzir os valores ao voltar no tempo com S1. Em A2, comparar VPA, Cluster Autoscaler e Karpenter e simular KEDA com RabbitMQ, inclusive fila vazia e escala a zero.
+A1 e A2 implementados no [Playground de autoscaling](adr/ADR-026-autoscaling.md). O menu 07. Extras abre `#sim/scaling`. A interface inclui HPA com gráficos e controle de métricas, VPA, capacidade fixa, Cluster Autoscaler, Karpenter e KEDA com RabbitMQ. O aluno pode importar réplicas e condições de roteamento da ADR-025 e voltar no tempo com S1.
+
+#### Plantões SRE progressivos
+
+A [ADR-033](adr/ADR-033-sre-shifts.md) organiza seis grupos de incidentes. Há sete ambientes locais de `#sim/oncall/01` até `#sim/oncall/07`. P1 inclui teto do HPA, métricas ausentes, capacidade fixa e uma variante de rede. P2 inclui disputa por conexões. P3 simula vazamento de memória e reversão de versão. P4 combina saturação de CPU e banco. O piloto de P5 permite sortear outro ambiente e analisar o relatório com ChatGPT ou Claude. Fila persistente, falha de zona, restrições adicionais de orçamento e integração ao desempenho seguem em planejamento.
 
 ### Fase 5 — Plataforma educacional
 

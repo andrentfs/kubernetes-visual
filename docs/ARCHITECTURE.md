@@ -11,8 +11,10 @@ index.html ─┬─ css/app.css
             ├─ data/recall/        exam mappings and bilingual question banks for modules 01–07
             ├─ js/recall/srs.js    spaced review scheduler
             ├─ js/term/lessons.js  ┐
+            ├─ js/term/practice.js │ lesson-specific suggestions and example responses
             ├─ js/term/files.js    ├─ simulated terminal (data → window.K8STERM_DATA; engine → window.K8STERM)
             ├─ js/term/completion.js  context-aware suggestions and keyboard handling
+            ├─ js/term/shell.js    │ lesson-local files, pipes and redirection
             ├─ js/term/engine.js   ┘
             ├─ js/geometry.js      isometric projection, colours, icons, scene helpers
             └─ js/boot.js          picks the language, then loads in order (ADR-003):

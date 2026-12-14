@@ -22,7 +22,7 @@ quotas:{min:10,lvl:'int',mod:2,steps:[
 
 - `lvl` is `beg`, `int` or `adv`; `mod` is the module index (0–5, names in `TXT.<lang>.mods`).
 - `k` is the step kind: `contexto`, `conceito`, `problema`, `solucao`, `tradeoff` or `resumo`. It sets the badge colour.
-- `cmd` (optional) is shown in the step panel with Copy (and ▶ if the lesson has the terminal).
+- `cmd` (optional) is shown in the step panel with Copy and ▶.
 - `s()` returns the scene: `e` holds the entities, `f` the animated flows `[from, to, speed, kind]` and `l` the static lines `[from, to, 'd']`.
 - See the [animation guide](ANIMATIONS.md) for helpers, positions and states.
 
@@ -44,9 +44,9 @@ Rules:
 - Simple language: explain as if to someone outside IT, then add the technical name.
 - Every fact checked against official docs for the version in `data/meta.js`.
 
-## 3. Optional: terminal
+## 3. Terminal practice
 
-Add the lesson id to `LESSONS` in `js/term/lessons.js`. The engine derives pods, nodes and Services from the diagram. Use `OV.quotas` for per-step adjustments (`chips`, `out`, `pods`, …) and `js/term/files.js` for example YAMLs.
+Every entry in `LESSON_ORDER` gets the terminal. Set lesson suggestions and sample output in `js/term/practice.js` or define a detailed profile in `js/term/lessons.js`. Test each step command, suggestion and exam example with both `kubectl` and `k`. The engine derives pods, nodes and Services from the diagram. Use `OV.quotas` for per-step adjustments (`chips`, `out`, `pods`, …) and `js/term/files.js` for example YAMLs.
 
 ## 4. Static pages
 

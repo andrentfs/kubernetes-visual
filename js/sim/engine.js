@@ -88,6 +88,13 @@
       play: function () { if (n < maxTicks()) playing = true; return emit(); },
       pause: function () { playing = false; acc = 0; return emit(); },
       toggle: function () { return playing ? api.pause() : api.play(); },
+      // Resize the timeline without discarding events or replay checkpoints.
+      setUntil: function (seconds) {
+        if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('Invalid duration');
+        until = seconds;
+        if (n >= maxTicks()) { playing = false; acc = 0; goTo(maxTicks()); }
+        return emit();
+      },
       setSpeed: function (x) { speed = clamp(+x || 1, MIN_SPEED, MAX_SPEED); return emit(); },
       stepForward: function () { playing = false; acc = 0; goTo(n + 1); return emit(); },
       stepBack: function () { playing = false; acc = 0; goTo(n - 1); return emit(); },
@@ -106,7 +113,8 @@
       act: function (e) {
         var at = e.at == null ? (n + 1) * dt : e.at;
         if (at <= n * dt) throw new Error('K8SSIM.act: só vale para o futuro (t > ' + n * dt + ')');
-        events = events.filter(function (x) { return !(x.user && x.at > at + 1e-9); });
+        // A branching editor can replace the next action as well as the later ones.
+        events = events.filter(function (x) { return !x.user || (e.replace ? x.at < at - 1e-9 : x.at <= at + 1e-9); });
         events.push({ at: at, id: e.id || 'act', apply: e.apply, order: events.length + 1e6, user: true });
         events.sort(function (a, b) { return a.at - b.at || a.order - b.order; });
         var first = Math.ceil(at / dt - 1e-9);

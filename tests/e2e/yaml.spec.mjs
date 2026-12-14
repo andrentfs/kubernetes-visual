@@ -26,7 +26,7 @@ test('Deployment · edição, validação, consultas e retorno',async({page})=>{
   await page.getByRole('button',{name:'Aplicar',exact:true}).click();
   await expect(pods).toHaveCount(0);
   await expect(log).toContainText('No resources');
-  await page.locator('.yaml-lab > a').click();
+  await page.locator('.yaml-lab > a').first().click();
   await expect(page).toHaveURL(/#pods-5$/);
   await expect(page.locator('#cert')).toBeHidden();
   expect(errors).toEqual([]);
@@ -84,7 +84,7 @@ test('Service, porta e Ingress distinguem os pontos de falha',async({page})=>{
   await expect(page.locator('.received')).toHaveCount(0);
   await page.locator('nav a[href="#sim/yaml/service"]').click();
   await expect(page.locator('[name=service]')).toHaveValue('web');
-  await page.locator('.yaml-lab > a').click();
+  await page.locator('.yaml-lab > a').first().click();
   await expect(page).toHaveURL(/#service-1$/);
   expect(errors).toEqual([]);
 });

@@ -4,6 +4,15 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Simulated terminal
+- Save lesson snapshots in virtual files, filter them with pipes and page through results with `more`. Open Terminal practice for examples.
+- Practice in all 34 interactive lessons. Compare permissions across RBAC steps and explore simulated Helm releases, audit entries and runtime alerts.
+
+### Autoscaling playground
+- Open the playground from Extras without affecting lesson progress. Draw a different checkout incident or replay one of seven environments. Investigate a memory leak, a mismatched Service port or two bottlenecks in the same shift. Update Product and Infrastructure together or individually. Review the shift with ChatGPT or Claude after confirmation. Free-text messages stay in the simulator.
+- Practice an SRE shift with a fictional hourly budget, preview node costs, choose HPA or manual replica counts and release excess capacity after a traffic spike.
+- Trace traffic, CPU, replicas and node capacity on a reversible timeline. Compare HPA and VPA, try fixed nodes, Cluster Autoscaler or Karpenter, and drain a RabbitMQ queue with KEDA. Import replica and routing settings from the YAML labs.
+
 ### Interactive YAML labs
 - Edit one field at a time in seven exercises. Compare replica counts, image revisions, Service selectors, target ports, Ingress paths, readiness checks and CPU requests.
 - Trace requests to individual pods, inspect simulated command output and copy the complete manifest for the selected resource.

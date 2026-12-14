@@ -20,7 +20,7 @@ function toggleSide(){closeFly();const col=document.body.classList.toggle('sidec
 const side=$('#side');
 $('#sideH').addEventListener('click',toggleSide);
 $('#rail').addEventListener('click',e=>{const b=e.target.closest('.rb');if(!b)return;if(b.id==='railOpen'){toggleSide();return}const mi=+b.dataset.m;$('#fly').toggleAttribute('data-instant',e.detail===0);FLY===mi?closeFly(true):openFly(mi)});
-$('#fly').addEventListener('click',e=>{const b=e.target.closest('.les');if(b){closeFly();go(+b.dataset.i,0);return}const a=e.target.closest('[data-full]');if(a){const mi=+a.dataset.full;openMods.add(mi);toggleSide();buildSide()}});
+$('#fly').addEventListener('click',e=>{const b=e.target.closest('.les');if(b){closeFly();if(b.dataset.i!==undefined)go(+b.dataset.i,0);return}const a=e.target.closest('[data-full]');if(a){const mi=+a.dataset.full;openMods.add(mi);toggleSide();buildSide()}});
 $('#fly').addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();e.stopPropagation();const it=[...$('#fly').querySelectorAll('.les')],k=it.indexOf(document.activeElement);it[(k+(e.key==='ArrowDown'?1:-1)+it.length)%it.length].focus()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&FLY>=0){e.stopPropagation();closeFly(true)}},true);
 document.addEventListener('pointerdown',e=>{if(FLY>=0&&!e.target.closest('#fly,#rail'))closeFly()});
@@ -29,9 +29,11 @@ let DONE=new Set();try{DONE=new Set(JSON.parse(localStorage.getItem('k8s-done')|
 const openMods=new Set();
 const FOLD=c=>`<svg class="fold" viewBox="0 0 20 16"><path d="M1.5 3.2c0-.9.7-1.7 1.7-1.7h4.4l1.8 2h7.4c.9 0 1.7.7 1.7 1.7v8c0 .9-.8 1.7-1.7 1.7H3.2c-1 0-1.7-.8-1.7-1.7Z" fill="${c}" stroke="var(--ink)" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
 const DOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6Z"/><path d="M14 2v4h4"/></svg>',DOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
+// Extra activity, intentionally outside L, DONE and lesson counts.
+const playground=(mi,fly=false)=>mi===6?`<a class="les playground-link" ${fly?'role="menuitem"':''} href="#sim/scaling">▶ <span>${LANG==='pt'?'Playground de Autoscaling':'Autoscaling Playground'}</span></a>`:'';
 const buildSide=()=>{const li0=cur?cur[0]:-1,mods=TX().mods,nC=CORE().length,dC=doneCore(),xm=mi=>L.some(l=>l.mod===mi&&l.x),cnt=mi=>{const ls=L.filter(l=>l.mod===mi);return[ls.filter(l=>DONE.has(l.id)).length,ls.length]};
  if(cur)openMods.add(L[cur[0]].mod);
- side.innerHTML=`<div class="th">${FOLD('var(--ink)')}${U_('course')}<span>${nC} ${U_('lessons')}</span></div>`+mods.map((m,mi)=>{const[d,t]=cnt(mi);return`<details data-m="${mi}" ${openMods.has(mi)?'open':''}><summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>${FOLD(FOLDC[mi%FOLDC.length])}${xm(mi)?`<b class="mt">0${mi+1}. ${esc(m)}<i class="xtag">${esc(U_('extraTag'))}</i></b>`:`0${mi+1}. ${esc(m)}`}<span>${d}/${t}</span></summary><div class="lsl">${L.map((l,li)=>l.mod===mi?`<button class="les ${li===li0?'on':''} ${DONE.has(l.id)?'done':''}" type="button" data-i="${li}" ${li===li0?'aria-current="page"':''}>${DONE.has(l.id)?DOCK:DOC}<span>${esc(l.title)}</span></button>`:'').join('')}</div></details>`}).join('')+
+ side.innerHTML=`<div class="th">${FOLD('var(--ink)')}${U_('course')}<span>${nC} ${U_('lessons')}</span></div>`+mods.map((m,mi)=>{const[d,t]=cnt(mi);return`<details data-m="${mi}" ${openMods.has(mi)?'open':''}><summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>${FOLD(FOLDC[mi%FOLDC.length])}${xm(mi)?`<b class="mt">0${mi+1}. ${esc(m)}<i class="xtag">${esc(U_('extraTag'))}</i></b>`:`0${mi+1}. ${esc(m)}`}<span>${d}/${t}</span></summary><div class="lsl">${L.map((l,li)=>l.mod===mi?`<button class="les ${li===li0?'on':''} ${DONE.has(l.id)?'done':''}" type="button" data-i="${li}" ${li===li0?'aria-current="page"':''}>${DONE.has(l.id)?DOCK:DOC}<span>${esc(l.title)}</span></button>`:'').join('')}${playground(mi)}</div></details>`}).join('')+
  `<div class="card progc"><div class="ph">${U_('progress')}<span>${dC} / ${nC}</span></div><div class="pbar"><i style="width:${dC/nC*100}%"></i></div><ul>${mods.map((m,mi)=>{if(xm(mi))return'';const[d,t]=cnt(mi);return`<li><b style="--p:${d/t*100}%"></b><em class="pl">${esc(m)}</em><span>${d}/${t}</span></li>`}).join('')}</ul></div>`+refLine()+`<div class="sidecred">${document.querySelector('.bar .credit').outerHTML}</div>`;
  side.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{const m=+d.dataset.m;d.open?openMods.add(m):openMods.delete(m)}));buildRail(mods,cnt,li0)};
 /* ---------- Menu recolhido: coluna de ícones + submenu por módulo ---------- */
@@ -51,7 +53,7 @@ function openFly(mi,focus=true){
  const li0=cur?cur[0]:-1,ls=L.map((l,li)=>[l,li]).filter(([l])=>l.mod===mi),d=ls.filter(([l])=>DONE.has(l.id)).length;
  f.innerHTML=`<div class="fh">${FOLD(FOLDC[mi%FOLDC.length])}<b>0${mi+1}. ${esc(TX().mods[mi])}</b>${ls.some(([l])=>l.x)?`<i class="xtag">${esc(U_('extraTag'))}</i>`:''}<span>${d}/${ls.length}</span></div><div class="fl" role="menu">`+
   ls.map(([l,li])=>`<button type="button" role="menuitem" class="les ${li===li0?'on':''} ${DONE.has(l.id)?'done':''}" data-i="${li}" ${li===li0?'aria-current="page"':''}>${DONE.has(l.id)?DOCK:DOC}<span>${esc(l.title)}</span></button>`).join('')+
-  `</div><div class="ff"><span>${esc(U_('flyEsc'))}</span><button type="button" class="lk" data-full="${mi}">${esc(U_('flyAll'))}</button></div>`;
+  playground(mi,true)+`</div><div class="ff"><span>${esc(U_('flyEsc'))}</span><button type="button" class="lk" data-full="${mi}">${esc(U_('flyAll'))}</button></div>`;
  f.hidden=false;
  document.querySelectorAll('#rail .rb[data-m]').forEach(x=>{const on=+x.dataset.m===mi;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on))});
  const r=b.getBoundingClientRect(),h=f.offsetHeight;f.style.left=`${Math.round(r.right+12)}px`;f.style.top=`${Math.round(Math.max(72,Math.min(r.top-10,innerHeight-h-12)))}px`;
@@ -84,7 +86,7 @@ function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd
  <aside class="cside" style="display:grid;gap:18px"><section class="card csec"><h2>${esc(T.ui.facts)}</h2><dl class="facts">${X.facts.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
  <section class="card csec"><h2>${esc(T.ui.tips)}</h2><div class="tips">${X.tips.map(([a,b])=>`<div class="tip"><b>${esc(a)}</b><p>${esc(b)}</p></div>`).join('')}</div></section>
  <section class="card csec"><h2>${esc(T.ui.roadmap)}</h2><ul class="rm">${plans.map((p,i)=>`<li><i>${i+1}</i>${esc(p)}</li>`).join('')}</ul></section></aside></div><p class="csrc">${esc(T.ui.src.replace('{f}',(window.CERTS_META||{}).files?.[k]||'').replace('{d}',new Date(((window.CERTS_META||{}).checked||'2026-11-27')+'T12:00:00').toLocaleDateString(LANG==='pt'?'pt-BR':'en-US',{day:'numeric',month:'short',year:'numeric'})))} <a href="${(window.CERTS_META||{}).source}" target="_blank" rel="noopener">github.com/cncf/curriculum</a></p>`}
-function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';document.querySelectorAll('#tabs button').forEach(b=>{b.querySelector('span').textContent=CT().tabs[b.dataset.v];b.setAttribute('aria-current',b.dataset.v===v?'page':'false')});if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'&&v!=='yaml'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
+function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';document.querySelectorAll('#tabs button').forEach(b=>{b.querySelector('span').textContent=CT().tabs[b.dataset.v];b.setAttribute('aria-current',b.dataset.v===v?'page':'false')});if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'&&v!=='yaml'&&v!=='scaling'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
 /** Simulados KCNA/KCSA: carregados sob demanda na primeira vez que a aba abre. */
 function openQuiz(sub){setView('quiz');window.K8S_load(['data/quiz/kcna.js','data/quiz/kcsa.js','js/quiz/ui.js'],()=>{if(VIEW==='quiz'&&window.QUIZ)QUIZ.open(sub)})}
 function openSim(id){
@@ -95,6 +97,19 @@ function openSim(id){
   window.K8S_load(files,()=>location.hash==='#sim/'+id&&window.SIMUI&&SIMUI.open(id));
 }
 function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)RECALLUI.close();
+ const drill=/^sim\/oncall(?:\/(0[1-7]))?$/.exec(hv);
+ const scaling=/^sim\/scaling(?:\/(vpa|queue|oncall))?$/.exec(hv);
+ window.ScalingUI?.close();
+ if(scaling||drill){
+  window.INCIDENTUI?.close();
+  if(window.SIMUI?.active)SIMUI.close();
+  window.K8STERM.cancelOutput();
+  cur=null;setView('scaling');applyUI();
+  window.K8S_load(['js/sim/engine.js','js/sim/scaling.js','js/sim/scaling-ui.js',...(drill?['js/ai-share.js','js/sim/shift.js']:[])],()=>{
+   if(location.hash==='#'+hv)window.ScalingUI?.open(drill?'drill':scaling[1],drill?.[1]||'01');
+  });
+  return;
+ }
  const lab=/^sim\/incident\/(0[1-9]|1[0-6]|surprise|timed)$/.exec(hv);
  if(lab){
   if(window.SIMUI?.active)SIMUI.close();
@@ -123,15 +138,17 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)REC
  const inMod=L.filter(l=>l.mod===les.mod),pos=inMod.indexOf(les)+1;
  $('#crumb').innerHTML=`0${les.mod+1}. ${TX().mods[les.mod]} <span style="margin:0 6px">/</span> <b>${U_('lesson')} ${pos} ${U_('of')} ${inMod.length}</b>`;
  $('#title').textContent=les.title;$('#lede').textContent=les.lede;
- $('#chips').innerHTML=`<span class="chip a">◷ ${les.min} min</span><span class="chip b">▮ ${les.lvl}</span><span class="chip c">☰ ${les.steps.length} ${U_('steps')}</span>`+(les.sim?`<a class="chip sim" href="#sim/${les.sim}">▶ ${U_('simChip')}</a>`:'');
- if(['service','network','netpol','cilium'].includes(les.id))$('#chips').insertAdjacentHTML('beforeend',
+ $('#chips').innerHTML=`<span class="lesson-meta"><span class="chip a">◷ ${les.min} min</span><span class="chip b">▮ ${les.lvl}</span><span class="chip c">☰ ${les.steps.length} ${U_('steps')}</span></span><span class="lesson-tools"></span>`;
+ const tools=$('#chips .lesson-tools');
+ tools.innerHTML=(les.sim?`<a class="chip sim" href="#sim/${les.sim}">▶ ${U_('simChip')}</a>`:'');
+ if(['service','network','netpol','cilium'].includes(les.id))tools.insertAdjacentHTML('beforeend',
   '<a class="chip sim" href="#sim/packet">▶ '+esc(U_('pktChip'))+'</a>');
  const yamlPath=new Map([['pods',''],['escala',''],['rollout','/image'],['images','/image'],['service','/service'],['network','/ingress'],['trouble','/service'],['probes','/probe'],['sched','/cpu']]).get(les.id);
- if(yamlPath!==undefined)$('#chips').insertAdjacentHTML('beforeend',
+ if(yamlPath!==undefined)tools.insertAdjacentHTML('beforeend',
   '<a class="chip sim" href="#sim/yaml'+yamlPath+'">▶ '+(LANG==='pt'?'Editar YAML':'Edit YAML')+'</a>');
- if(les.id==='nodefail')$('#chips').insertAdjacentHTML('beforeend',
+ if(les.id==='nodefail')tools.insertAdjacentHTML('beforeend',
   '<a class="chip compare" href="#sim/compare">'+esc(U_('cmpTitle'))+'</a>');
- if(les.id==='trouble')$('#chips').insertAdjacentHTML('beforeend',
+ if(les.id==='trouble')tools.insertAdjacentHTML('beforeend',
   '<a class="chip sim" href="#sim/incident/01">▶ '+(LANG==='pt'?'Laboratório · 16 casos':'Lab · 16 cases')+'</a>');
  $('#mets').innerHTML=les.ml.map((lb,i)=>{let v=st.m[i]||'—',t='';if(v[0]==='!'){t='bad';v=v.slice(1)}else if(v[0]==='+'){t='ok';v=v.slice(1)}return`<div class="met ${t}"><small>${micon(lb)}${esc(lb)}</small><b>${esc(v)}</b></div>`}).join('');
  $('#trkn').textContent=`${U_('step')} ${si+1} ${U_('of')} ${les.steps.length}`;
@@ -167,7 +184,7 @@ function step(d){if(window.RECALLUI&&RECALLUI.isOpen())return;const[li,si]=PEND|
 const drawer=o=>{side.classList.toggle('open',o);$('#scrim').classList.toggle('open',o)};
 const replay=()=>{const[li,si]=cur;paint(L[li].steps[si].s(),true)};
 const togglePause=()=>{paused=!paused;paused?sv.pauseAnimations():sv.unpauseAnimations();$('#pauseI').setAttribute('d',paused?'M7 4l13 8-13 8z':'M9 5v14M15 5v14');applyUI()};
-side.addEventListener('click',e=>{const b=e.target.closest('.les');if(b){go(+b.dataset.i,0);drawer(false)}});
+side.addEventListener('click',e=>{const b=e.target.closest('.les');if(b){if(b.dataset.i!==undefined)go(+b.dataset.i,0);drawer(false)}});
 $('#menu').addEventListener('click',()=>{if(WIDE()){toggleSide();return}drawer(!side.classList.contains('open'))});
 $('#scrim').addEventListener('click',()=>drawer(false));
 $('#dots').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(cur[0],+b.dataset.s)});

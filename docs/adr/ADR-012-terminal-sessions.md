@@ -88,3 +88,11 @@ A simulação cobre consultas aos pods, Service, EndpointSlice e eventos dos cas
 ## Descoberta de comandos
 
 O [autocomplete](../../js/term/completion.js) usa os recursos disponíveis e as consultas do caso ativo. O laboratório compartilha esse vocabulário com `help`. Tab completa uma parte, setas percorrem a lista, Enter aceita a opção selecionada e Esc fecha as sugestões. Sem lista aberta, as setas percorrem o histórico. As sugestões não executam consultas nem registram evidências. O terminal simula um subconjunto de comandos, com saídas simplificadas e transições imediatas.
+
+## Extensão de 14/12/2026 · terminal nas aulas interativas
+
+As 34 lições em `LESSON_ORDER` recebem o terminal, inclusive Fundamentos, Operação, Segurança, CKS e Extras. As antigas dez lições mantêm seus ajustes de cena. O [catálogo de prática](../../js/term/practice.js) associa sugestões e saídas de exemplo às demais aulas. Em RBAC, o acesso de Ana acompanha os vínculos do passo. Em autoscaling, a consulta do HPA usa as medições disponíveis na cena.
+
+Os comandos de ferramentas externas usam exemplos locais. Não há shell real, conexão ao cluster ou persistência das alterações simuladas. Trocar de lição limpa a saída e cancela a impressão pendente. O laboratório de incidentes mantém seu próprio estado e ignora o catálogo das aulas.
+
+O teste de navegação verifica a presença do terminal e de sugestões em todos os passos. Os testes de comandos cobrem o passo, as três abas de prova e os atalhos com `k`. Uma nova lição recebe o terminal automaticamente.

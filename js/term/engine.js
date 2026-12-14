@@ -6,7 +6,7 @@
 const {LESSONS,OV,FILES,LS,FILEV,CMT_EN}=window.K8STERM_DATA||{};
 const REFV=(window.K8S_REF||{}).patch||'v1.37.0';
 const T={
- pt:{title:'Terminal',sim:'simulado',disc:'Apenas um exemplo simulado para estudo: as respostas são geradas a partir do diagrama deste passo e não vêm de um cluster real. Nomes, IPs, horários e detalhes podem ser diferentes do que você verá no seu cluster.',try:'Experimente:',ph:'digite um comando kubectl e aperte Enter',run:'Rodar no terminal',clear:'limpar',step:'Passo',
+ pt:{title:'Terminal',sim:'simulado',disc:'Terminal simulado. As respostas usam o diagrama e exemplos da aula. Os comandos não alteram o passo nem acessam sistemas reais.',try:'Experimente:',ph:'digite um comando ou help',run:'Rodar no terminal',clear:'limpar',step:'Passo',
   unknownCmd:c=>`# Este terminal simulado não conhece "${c}". Digite help para ver o que dá para rodar.`,
   unknownVerb:v=>`# Dica: o verbo "${v}" não está na simulação. Digite help.`,
   help:`Comandos que este terminal simulado entende:
@@ -25,7 +25,7 @@ const T={
   ls · cat <arquivo>.yaml (somente leitura) · na aula de troubleshooting: systemctl, journalctl, crictl.
 # A saída é de exemplo, gerada a partir do que o diagrama mostra neste passo.`,
   watch:'# (-w fica observando; aqui a simulação para sozinha)'},
- en:{title:'Terminal',sim:'simulated',disc:'Just a simulated example for studying: answers are generated from this step\'s diagram and do not come from a real cluster. Names, IPs, times and details may differ from what you will see in your own cluster.',try:'Try:',ph:'type a kubectl command and press Enter',run:'Run in terminal',clear:'clear',step:'Step',
+ en:{title:'Terminal',sim:'simulated',disc:'Simulated terminal. Responses use the diagram and lesson examples. Commands never change the step or access real systems.',try:'Try:',ph:'type a command or help',run:'Run in terminal',clear:'clear',step:'Step',
   unknownCmd:c=>`# This simulated terminal doesn't know "${c}". Type help to see what you can run.`,
   unknownVerb:v=>`# Tip: the verb "${v}" isn't part of the simulation. Type help.`,
   help:`Commands this simulated terminal understands:
@@ -121,7 +121,16 @@ const API_LOGS=(t)=>[
 /* ---------- derive cluster state ---------- */
 function terminal(read){
 let ST=null,CTX=null,LANG='pt',HIST=[],HI=-1,REAL={};
+const workspace=!read&&window.K8SPracticeShell?.create({
+ example:name=>fileOf(ST.lesson,name),names:()=>LS[ST.lesson]||[],readonly:ro,
+ command:line=>single(line,true),
+ filter:(rows,args)=>{
+  const result=pipe({txt:rows.join('\n')},['',args]);
+  return result.txt===''?[]:result.txt.split('\n');
+ }
+});
 function derive(c){
+ if(workspace&&ST?.lesson!==c.lesson){workspace.reset();HIST=[];HI=0;}
  const E=c.sc.e,ov=OV[c.lesson]||{},so=Object.assign({},ov.all||{},ov[c.step+1]||{});
  const merge=(k)=>Object.assign({},(ov.all||{})[k]||{},(ov[c.step+1]||{})[k]||{});
  const names=merge('names'),pp=merge('pods'),svO=merge('svc'),imgs=merge('images');
@@ -142,6 +151,7 @@ function derive(c){
   const ipm=/(\d+\.\d+\.\d+\.\d+)/.exec(st.badge||'');
   const p={name,eid:[e.id],lb:e.lb,ns:nsm?nsm[1]:'default',node:st.unsched?'<none>':node,ip:st.unsched?'<none>':(ipm?ipm[1]:ipFor(e.id+c.lesson,node)),owner:o,containers:[o.kind==='Deployment'?o.name.replace(/-v\d$/,''):o.name.replace(/-\d+$/,'')],age:st.age||'2d',...st};
   if(o.labels)p.labels=o.labels;
+  if(c.lesson==='escala'&&Number.isFinite(e.m))p.cpuPercent=e.m;
   {const cm=/claimName: (\S+)/.exec(st.badge||'');if(cm)p.claim=cm[1]}
   if(imgs[e.id])p.image=imgs[e.id];
   Object.assign(p,pp[e.id]||{});
@@ -195,7 +205,7 @@ function parseArgs(argv){const f={ns:null,all:false,o:null,l:null,w:false,prev:f
   else if(a==='-l'||a==='--selector')f.l=argv[++i];else if(/^(-l|--selector)=/.test(a))f.l=a.slice(a.indexOf('=')+1);
   else if(a==='-w'||a==='--watch')f.w=true;else if(a==='-p'||a==='--previous')f.prev=true;
   else if(a==='-c'||a==='--container')f.c=argv[++i];else if(/^(-c|--container)=/.test(a))f.c=a.split('=')[1];
-  else if(a==='--sort-by')f.kv['sort-by']=argv[++i];else if(a==='--as')f.kv.as=argv[++i];else if(a==='--show-labels')f.labels=true;else if(/^--dry-run/.test(a))f.dry=true;
+  else if(a==='--no-headers')f.kv['no-headers']=true;else if(a==='--sort-by')f.kv['sort-by']=argv[++i];else if(a==='--as')f.kv.as=argv[++i];else if(a==='--show-labels')f.labels=true;else if(/^--dry-run/.test(a))f.dry=true;
   else if(/^--[a-z-]+=/.test(a)){const[k,v]=a.slice(2).split(/=(.*)/);f.kv[k]=v}
   else if(/^--[a-z-]+$/.test(a)&&argv[i+1]&&!/^-/.test(argv[i+1])&&['image','replicas','port','schedule','target-port','type','name','restart','from'].includes(a.slice(2)))f.kv[a.slice(2)]=argv[++i];
   else if(a==='-f'||a==='--filename')f.kv.f=argv[++i];
@@ -237,7 +247,8 @@ function getPods(s,f){
  const wide=f.o==='wide';
  const head=[...(f.all?['NAMESPACE']:[]),'NAME','READY','STATUS','RESTARTS','AGE',...(wide?['IP','NODE','NOMINATED NODE','READINESS GATES']:[]),...(f.labels?['LABELS']:[])];
  const rows=list.map(p=>[...(f.all?[p.ns]:[]),p.name,readyS(p),p.status,restartsS(p),p.age,...(wide?[p.ip,p.node,'<none>','<none>']:[]),...(f.labels?[Object.entries(p.labels||{}).map(([k,v])=>k+'='+v).join(',')]:[])]);
- return{txt:table(rows,head),hi:list,observations:read?list.flatMap((p,i)=>[
+ const text=table(rows,head);
+ return{txt:!read&&f.kv['no-headers']?text.slice(text.indexOf('\n')+1):text,hi:list,observations:read?list.flatMap((p,i)=>[
   fact('pods',p,'ready',p.ready,i+1),
   ...(f.labels?[fact('pods',p,'labels',p.labels,i+1)]:[])
  ]):[]}}
@@ -646,9 +657,17 @@ function caseQuery(s,verb,f,argv){
 function canI(s,f){
  if(f.rest[1]!=='can-i'||!f.rest[3])return {txt:'Usage: kubectl auth can-i VERB RESOURCE',err:1};
  const user=f.kv.as,resource=RT[f.rest[3]]||f.rest[3];
+ if(s.lesson==='rbac'&&user==='ana'){
+  const reader=s.step>=5&&f.ns==='loja'&&!f.all&&resource==='pods'&&['get','list','watch'].includes(f.rest[2]);
+  return {txt:s.step<2||reader?'yes':'no'};
+ }
  const allowed=!user || (user==='report' && s.id==='15' && s.revision &&
   f.rest[2]==='list'&&resource==='pods'&&(f.ns||'default')==='default'&&!f.all);
- return {txt:allowed?'yes':'no'};
+ const result={txt:allowed?'yes':'no'};
+ if(!user&&s.lesson==='rbac')result.note=LANG==='pt'
+  ?'# Identidade atual: administrador simulado. Para consultar Ana, acrescente --as=ana.'
+  :'# Current identity: simulated administrator. Append --as=ana to check Ana’s access.';
+ return result;
 }
 function manifests(s,resource,target,f){
  const lines=[],observations=[];
@@ -761,12 +780,38 @@ function incidentQuery(s,verb,f,argv){
  }
  return dispatch(s,verb,f,argv)
 }
-function exec(line){const s=ST,so=s.so;let raw=line.trim().replace(/^(sudo\s+)?k(?=\s|$)/,'$1kubectl').replace(/\|\s*k(?=\s)/g,'| kubectl');if(!raw)return{txt:''};
- const parts=raw.split(/\s*\|\s*/);let cmd=parts[0];
+function exec(line){
+ const raw=line.trim();
+ if(!workspace||!raw)return single(raw);
+ // Keep authored compound examples, placeholders and simulated system paths.
+ if(Object.hasOwn(ST.so.examples||{},raw)&&!raw.startsWith('helm template '))return single(raw);
+ if(/^(?:sudo )?(?:ls|grep|cat|tail|head)\b[^<>]* (?:~?\/)/.test(raw)||
+    /<(?:digest|id|contexto-da-tarefa|task-context)>/.test(raw)||
+    /^(kubectl|k) get secrets -A -o json \| (kubectl|k) replace -f -$/.test(raw))return single(raw);
+ if(/^(?:help|\?|kubectl help|k help)$/.test(raw)){
+  const r=single(raw);
+  r.txt+='\n'+(LANG==='pt'?'Arquivos da prática · somente nesta lição':'Practice files · this lesson only')+
+   '\n  ls · echo · cat · tac · more · grep · head · tail · wc -l · sort · uniq · tee\n  >  >>  <  |\n  k get pods -A > pods.txt\n  tac pods.txt | more';
+  return r;
+ }
+ return workspace.execute(raw,LANG);
+}
+function single(line,parsed=false){const s=ST,so=s.so;let raw=line.trim().replace(/^(sudo\s+)?k(?=\s|$)/,'$1kubectl').replace(/\|\s*k(?=\s)/g,'| kubectl');if(!raw)return{txt:''};
+ const parts=parsed?[raw]:raw.split(/\s*\|\s*/);let cmd=parts[0];
+ if(!read){
+  const example=window.K8STERM_DATA.practice?.(s,raw,LANG);
+  if(example!=null)return {txt:example};
+  if(parts.length>1){
+   const source=window.K8STERM_DATA.practice?.(s,cmd,LANG);
+   if(source!=null)return pipe({txt:source},parts);
+  }
+  if(so.examples&&Object.hasOwn(so.examples,raw))return {txt:so.examples[raw]};
+  if(so.examples&&Object.hasOwn(so.examples,cmd))return pipe({txt:so.examples[cmd]},parts);
+ }
  // exact overrides
  for(const[re,txt]of(so.out||[])){if(re.test(cmd)&&txt!==null){if(typeof txt==='string'&&txt.startsWith('@describe:')){const p=s.pods.find(x=>x.name===txt.slice(10))||s.pods.find(x=>/relatorios/.test(x.name));return pipe({txt:describePod(s,p),hi:[p]},parts)}return pipe({txt},parts)}}
  if(read&&['help','kubectl help','?','kubectl --help'].includes(cmd))return {txt:window.K8SCOMPLETE?.commands(s).join('\n')||T[LANG].help};
- if(cmd==='help'||cmd==='kubectl help'||cmd==='?')return{txt:T[LANG].help};
+ if(cmd==='help'||cmd==='kubectl help'||cmd==='?')return{txt:T[LANG].help+(so.chips?'\n'+T[LANG].try+'\n  '+suggest(s,CTX?.cmd).join('\n  '):'')};
  if(cmd==='clear')return{clear:1};
  if(cmd==='history')return{txt:HIST.map((h,i)=>String(i+1).padStart(4)+'  '+h).join('\n')};
  if(read&&!cmd.startsWith('kubectl ')){
@@ -803,7 +848,7 @@ function pipeCount(args){
  return /^\d+$/.test(count)?Number(count):0;
 }
 function pipe(r,parts){if(!r||r.clear)return r;let txt=r.txt||'',rows=txt.split('\n').map((_,i)=>i);
- for(const p of parts.slice(1)){const a=tok(p);if(a[0]==='grep'){let A=0,B=0,pat=null;const fl=new Set();for(let i=1;i<a.length;i++){const x=a[i];let m=/^-([ABC])(\d*)$/.exec(x);if(m){const n=+(m[2]||a[++i]||0);if(m[1]!=='B')A=n;if(m[1]!=='A')B=n;continue}if(/^-[a-zA-Z]+$/.test(x)){[...x.slice(1)].forEach(c=>fl.add(c));continue}if(pat==null)pat=x}pat=pat||'';const inv=fl.has('v'),ic=fl.has('i');const needle=ic?pat.toLowerCase():pat;const ls=txt.split('\n');const keep=new Set();ls.forEach((l,i)=>{if((ic?l.toLowerCase():l).includes(needle)!==inv)for(let j=Math.max(0,i-B);j<=Math.min(ls.length-1,i+A);j++)keep.add(j)});rows=rows.filter((_,i)=>keep.has(i));txt=ls.filter((_,i)=>keep.has(i)).join('\n')}else if(a[0]==='base64'&&(a.includes('-d')||a.includes('--decode'))){rows=[];try{txt=atob(txt.trim())}catch(e){txt='base64: invalid input'}}else if(a[0]==='tail'){const n=pipeCount(a);rows=n?rows.slice(-n):[];txt=n?txt.split('\n').slice(-n).join('\n'):''}else if(a[0]==='head'){const n=pipeCount(a);rows=rows.slice(0,n);txt=txt.split('\n').slice(0,n).join('\n')}else if(a[0]==='wc'&&a.includes('-l')){rows=[];txt=String(txt.split('\n').filter(Boolean).length)}else rows=[]}
+ for(const p of parts.slice(1)){const a=Array.isArray(p)?p:tok(p);if(a[0]==='grep'){let A=0,B=0,pat=null;const fl=new Set();for(let i=1;i<a.length;i++){const x=a[i];let m=/^-([ABC])(\d*)$/.exec(x);if(m){const n=+(m[2]||a[++i]||0);if(m[1]!=='B')A=n;if(m[1]!=='A')B=n;continue}if(/^-[a-zA-Z]+$/.test(x)){[...x.slice(1)].forEach(c=>fl.add(c));continue}if(pat==null)pat=x}pat=pat||'';const inv=fl.has('v'),ic=fl.has('i');const needle=ic?pat.toLowerCase():pat;const ls=txt.split('\n');const keep=new Set();ls.forEach((l,i)=>{if((ic?l.toLowerCase():l).includes(needle)!==inv)for(let j=Math.max(0,i-B);j<=Math.min(ls.length-1,i+A);j++)keep.add(j)});rows=rows.filter((_,i)=>keep.has(i));txt=ls.filter((_,i)=>keep.has(i)).join('\n')}else if(a[0]==='base64'&&(a.includes('-d')||a.includes('--decode'))){rows=[];try{txt=atob(txt.trim())}catch(e){txt='base64: invalid input'}}else if(a[0]==='tail'){const n=pipeCount(a);rows=n?rows.slice(-n):[];txt=n?txt.split('\n').slice(-n).join('\n'):''}else if(a[0]==='head'){const n=pipeCount(a);rows=rows.slice(0,n);txt=txt.split('\n').slice(0,n).join('\n')}else if(a[0]==='wc'&&a.includes('-l')){rows=[];txt=String(txt.split('\n').filter(Boolean).length)}else rows=[]}
  if(read)r.observations=(r.observations||[]).filter(o=>rows.includes(o.row)).map(o=>({...o,row:rows.indexOf(o.row)}));
  return{...r,txt}}
 function dispatch(s,verb,f,argv){const one=f.rest[2];
@@ -819,7 +864,7 @@ function dispatch(s,verb,f,argv){const one=f.rest[2];
   else if(R==='pv')r=getPV(s,f,n);else if(R==='storageclasses')r=getSC(s);else if(R==='configmaps')r=getCM(s,f,n);else if(R==='secrets')r=getSecret(s,f,n);else if(R==='networkpolicies')r=getNetpol(s,f,n);else if(/^(gateways|gatewayclasses|httproutes)$/.test(R))r=getGW(s,R);
   if(R==='deployments'&&f.o==='yaml'&&!r.err){const t=fileOf(s.lesson,'deployment.yaml');if(t&&(!n||t.split(/\r?\n/).some(line=>line.trim()==='name: '+n)))r={txt:t+`\nstatus:\n  replicas: ${(s.deps[n]||Object.values(s.deps)[0]||{replicas:3}).replicas}\n  readyReplicas: ${(s.deps[n]||Object.values(s.deps)[0]||{ready:3}).ready}`}}
   if(r&&f.o==='yaml'&&!/^(pods|configmaps|secrets|deployments)$/.test(R)&&!r.err)r={...r,txt:`# (${LANG==='pt'?'simulado: YAML completo só para pods':'simulated: full YAML only for pods'})\n`+r.txt};
-  return r}
+  return r||{err:1,txt:T[LANG].unknownCmd('get '+k)}}
  if(verb==='describe'){let k=f.rest[1]||'',n=f.rest[2];if(k.includes('/')){[k,n]=k.split('/')}const R=RT[k];if(!R)return{txt:`error: the server doesn't have a resource type "${k}"`,err:1};
   if(R==='pods'){if(!n){const L=s.pods.filter(p=>!p.gone);return{txt:L.map(p=>describePod(s,p)).join('\n\n\n'),hi:L}}const p=s.pods.find(x=>x.name===n&&!x.gone)||sysPods(s).find(x=>x.name===n);if(!p)return err404('pods',n);if(p.sys)return{txt:`Name:             ${p.name}\nNamespace:        kube-system\nNode:             controlplane/192.168.1.10\nStatus:           Running\nControlled By:    Node/controlplane\nEvents:           <none>`};return{txt:describePod(s,p),hi:[p]}}
   if(R==='nodes'){const L=n?s.nodes.filter(x=>x.name===n):s.nodes;if(!L.length)return err404('nodes',n);return{txt:L.map(x=>describeNode(s,x)).join('\n\n\n'),hiE:L.map(x=>x.eid).filter(Boolean)}}
@@ -905,7 +950,21 @@ function suggest(s,cmd){const o=[];const add=c=>{if(c&&!o.includes(c))o.push(c)}
 
 /* ---------- UI ---------- */
 let root,out,inp,chipsEl,hiFn,lastKey='',busy=false,QUEUE=[],timer;
-function cancelOutput(){clearTimeout(timer);QUEUE=[];busy=false}
+let pager=null;
+function cancelOutput(){clearTimeout(timer);QUEUE=[];busy=false;pager=null;if(root)root.querySelector('.tpage').hidden=true;}
+function pageMore(count){
+ if(!pager)return;
+ const {rows,finish}=pager,bar=root.querySelector('.tpage');
+ const end=Math.min(rows.length,pager.pos+count);
+ while(pager.pos<end)out.append(outputRow(rows[pager.pos++],''));
+ out.scrollTop=out.scrollHeight;
+ if(!count||end===rows.length){
+  bar.hidden=true;pager=null;inp.focus({preventScroll:true});finish();return;
+ }
+ bar.hidden=false;
+ bar.querySelector('span').textContent=end+' / '+rows.length;
+ inp.scrollIntoView({block:'nearest'});
+}
 const statusPattern=/\b(?:(Running|Ready|Completed|Bound|Active|True|created|configured|exposed|scaled|patched|deleted|successfully rolled out)|(CrashLoopBackOff|ImagePullBackOff|ErrImagePull|OOMKilled|Error|NotReady|Failed|FailedScheduling|Unhealthy|BackOff|Warning|Unknown|refused|NotFound|FATAL|ERROR|Exited|Insufficient cpu)|(Pending|ContainerCreating|Terminating|Init:0\/1|WARN|Waiting|activating))\b/g;
 function outputRow(text,cls=''){
  const row=document.createElement('div');
@@ -956,21 +1015,51 @@ function run(line){if(busy){QUEUE.push(line);return}line=line.trim();if(!line)re
  busy=true;const fin=()=>{busy=false;if(r.hi||r.hiE)hiFn([...(r.hi||[]).flatMap(p=>p.eid||[]),...(r.hiE||[])]);if(QUEUE.length)run(QUEUE.shift())};
  const after=()=>{if(r.note)print(r.note,'nt',fin);else fin()};
  const w=()=>{if(r.watch&&r.watch.length){let k=0;const nx=()=>{if(k>=r.watch.length){after();return}const l=r.watch[k++];timer=setTimeout(()=>print(l,/^#/.test(l)?'nt':'',nx),900)};nx()}else after()};
- if(r.txt==='')w();else print(r.txt||'',r.err?'er':'',w)}
+ if(r.page&&!r.err&&r.txt.split('\n').length>8){
+  pager={rows:r.txt.split('\n'),pos:0,finish:w};pageMore(8);
+ }else if(r.txt==='')w();else print(r.txt||'',r.err?'er':'',w)}
 function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;
  root.innerHTML=`<div class="thd"><span class="tdots"><i></i><i></i><i></i></span><b class="ttl"></b><em class="tsim"></em><button type="button" class="tclr"></button></div><p class="tdisc"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span></span></p><div class="tchips"><span class="ttry"></span><span class="tcl"></span></div><div class="tout" role="log" aria-live="polite"></div><label class="tin"><b>$</b><input type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="kubectl"></label>`;
  out=root.querySelector('.tout');inp=root.querySelector('input');chipsEl=root.querySelector('.tcl');
- window.K8SCOMPLETE?.bind(inp,()=>ST);
+ root.querySelector('.thd').insertAdjacentHTML('beforeend','<button class="treset" type="button"></button>');
+ root.querySelector('.tchips').insertAdjacentHTML('afterend','<details class="tpractice"><summary></summary><p></p><div></div></details>');
+ for(const cmd of ['k get pods -A --no-headers > pods.txt','cat pods.txt','grep Running pods.txt | wc -l','tac pods.txt | more']){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=cmd;
+  b.onclick=()=>{inp.value=cmd;inp.focus();inp.scrollIntoView({block:'nearest'});};
+  root.querySelector('.tpractice div').append(b);
+ }
+ root.querySelector('.tin').insertAdjacentHTML('beforebegin','<div class="tpage" hidden><span role="status"></span><button type="button" data-lines="8"></button><button type="button" data-lines="1"></button><button type="button" data-lines="0"></button></div>');
+ root.querySelector('.tpage').onclick=e=>{if(e.target.dataset.lines!=null)pageMore(Number(e.target.dataset.lines));};
+ root.addEventListener('keydown',e=>{
+ if(!pager||!(e.target===inp||e.target.closest('.tpage')))return;
+ if(e.target!==inp&&(e.key==='Enter'||e.key===' '))return;
+  const count={' ':8,Enter:1,q:0,Q:0,Escape:0}[e.key];
+  if(count==null)return;
+  e.preventDefault();e.stopImmediatePropagation();pageMore(count);
+ },true);
+ root.querySelector('.treset').onclick=()=>{
+  if(!confirm(LANG==='pt'?'Apagar os arquivos da prática e o histórico desta lição?':'Clear practice files and history for this lesson?'))return;
+  cancelOutput();workspace.reset();HIST=[];HI=0;out.replaceChildren();inp.value='';inp.focus();
+ };
+ window.K8SCOMPLETE?.bind(inp,()=>ST,()=>workspace.names());
  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=inp.value;inp.value='';run(v)}else if(e.key==='ArrowUp'){if(HI>0){HI--;inp.value=HIST[HI];e.preventDefault()}}else if(e.key==='ArrowDown'){if(HI<HIST.length-1){HI++;inp.value=HIST[HI]}else{HI=HIST.length;inp.value=''}e.preventDefault()}else if(e.key==='l'&&e.ctrlKey){out.replaceChildren();e.preventDefault()}e.stopPropagation()});
- root.querySelector('.tclr').addEventListener('click',()=>{out.replaceChildren();inp.focus()});
+ root.querySelector('.tclr').addEventListener('click',()=>{cancelOutput();out.replaceChildren();inp.focus()});
  chipsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;inp.value='';run(b.dataset.c);inp.focus({preventScroll:true})});
  out.addEventListener('click',()=>{if(!getSelection().toString())inp.focus({preventScroll:true})})}
-function ui(){const t=T[LANG];root.querySelector('.ttl').textContent=t.title;root.querySelector('.tsim').textContent=t.sim;root.querySelector('.tsim').title=t.disc;root.querySelector('.tdisc span').textContent=t.disc;root.querySelector('.tclr').textContent=t.clear;root.querySelector('.ttry').textContent=t.try;inp.placeholder=t.ph}
+function ui(){const t=T[LANG];
+ root.querySelector('.tpractice summary').textContent=LANG==='pt'?'Praticar no terminal · arquivos e pipes':'Terminal practice · files and pipes';
+ root.querySelector('.tpractice p').textContent=LANG==='pt'?'Salve a lista de pods, conte os que estão rodando e leia de baixo para cima. Selecione um comando e pressione Enter. Arquivos duram até trocar de lição, reiniciar ou recarregar.':'Save the pod list, count running pods and read it in reverse. Select a command and press Enter. Files last until you change lessons, reset or reload.';
+ root.querySelector('.treset').textContent=LANG==='pt'?'reiniciar':'reset';
+ const labels=LANG==='pt'?['Página · Espaço','Linha · Enter','Sair · Q']:['Page · Space','Line · Enter','Quit · Q'];
+ root.querySelectorAll('.tpage button').forEach((b,i)=>b.textContent=labels[i]);
+ root.querySelector('.ttl').textContent=t.title;root.querySelector('.tsim').textContent=t.sim;root.querySelector('.tsim').title=t.disc;root.querySelector('.tdisc span').textContent=t.disc;root.querySelector('.tclr').textContent=t.clear;root.querySelector('.ttry').textContent=t.try;inp.placeholder=t.ph}
 function step(c){if(!root)return;LANG=c.lang;const on=LESSONS.includes(c.lesson);root.hidden=!on;if(!on)return;ui();
  const key=c.lesson+'-'+c.step+'-'+LANG;if(key===lastKey)return;
+ cancelOutput();
  const newLesson=!lastKey.startsWith(c.lesson+'-');lastKey=key;CTX=c;
  ST=derive(c);
- if(newLesson)out.replaceChildren();
+ if(newLesson){out.replaceChildren();root.querySelector('.tpractice').open=false;}
  else if(out.children.length)out.append(outputRow(`── ${T[LANG].step} ${c.step+1} · ${c.title} ──`,'sep'));
  chipsEl.replaceChildren(...suggest(ST,c.cmd).map(cmd=>{
   const button=document.createElement('button');

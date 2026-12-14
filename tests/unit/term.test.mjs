@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadSite } from '../tools/load.mjs';
 
-const { K8STERM, K8S_REF } = loadSite(['data/meta.js', 'js/term/lessons.js', 'js/term/files.js', 'js/term/engine.js']);
+const { K8STERM, K8S_REF } = loadSite(['data/meta.js', 'js/term/lessons.js','js/term/practice.js', 'js/term/files.js','js/term/shell.js', 'js/term/engine.js']);
 
 // Cena mínima: 3 nodes e pods apoiados neles (host = id do slab).
 const slab = (id, lb, st) => ({ t: 'slab', id, lb, st });
@@ -140,4 +140,77 @@ test('grep trata caracteres especiais como texto e preserva contexto e caixa', (
   assert.equal(run('kubectl get pods | grep running').txt, '');
   assert.equal(run('kubectl get pods | grep .*').txt, '');
   assert.equal(run('kubectl get pods | grep -v [').txt, pods);
+});
+
+test('RBAC acompanha os vínculos de Ana em cada passo',()=>{
+  for(const [step,list,remove] of [[0,'yes','yes'],[4,'no','no'],[5,'yes','no'],[6,'yes','no']]){
+    load([],{lesson:'rbac',step});
+    assert.equal(run('k auth can-i list pods -n loja --as ana').txt,list);
+    assert.equal(run('kubectl auth can-i delete pods -n financeiro --as=ana').txt,remove);
+  }
+  assert.match(run('k get rolebindings -n loja').txt,/ana-leitora/);
+  assert.equal(run('k auth can-i list pods -A --as ana').txt,'no');
+});
+
+test('HPA usa as medições dos pods prontos da cena e aceita pipes',()=>{
+  const api=[{...pod('p0','api','n0'),m:64},{...pod('p1','api','n1'),m:66}];
+  load(api,{lesson:'escala',step:0});
+  assert.match(run('k get hpa').txt,/No resources/);
+  load(api,{lesson:'escala',step:5});
+  assert.match(run('k get hpa | grep api').txt,/Deployment\/api\s+65%\/70%\s+2\s+10\s+2/);
+});
+
+test('exemplos de CKS, Helm e GitOps são locais e restritos à aula',()=>{
+  load([],{lesson:'helm'});
+  assert.match(run('helm list -A | grep loja').txt,/loja.*deployed/);
+  assert.match(run('help').txt,/helm history loja/);
+  load([],{lesson:'runtime'});
+  assert.equal(run('helm list -A').err,1);
+  assert.match(run('tail -f /var/log/kubernetes/audit/audit.log').txt,/"code":403/);
+  load([],{lesson:'gitops'});
+  assert.match(run('flux get kustomizations').txt,/Applied revision/);
+  assert.equal(run('flux get unknown').err,1);
+});
+
+test('T3.1 · entrada, truncamento, concatenação e inversão linha a linha',()=>{
+  load([]);
+  run('echo "um | dois > três">"lista de pods"');
+  run("echo 'fim' >> 'lista de pods'");
+  assert.equal(run('tac < "lista de pods"|more').txt,'fim\num | dois > três');
+  assert.equal(run('wc -l < "lista de pods"').txt,'2');
+  run('echo novo > "lista de pods"');
+  assert.equal(run('cat "lista de pods" "lista de pods"').txt,'novo\nnovo');
+  assert.equal(run('echo a\\|b').txt,'a|b');
+});
+
+test('T3.1 · fotografia de pods sobrevive ao passo, idioma e clear, mas não à troca de lição',()=>{
+  load([pod('p','api','n0')]);
+  assert.equal(run('k get pods --no-headers > pods.txt').txt,'');
+  run('clear');
+  load([],{step:2,lang:'en'});
+  assert.match(run('ls').txt,/pods.txt/);
+  assert.equal(run('grep Running pods.txt | wc -l').txt,'1');
+  assert.match(run('k get pods').txt,/No resources/);
+  load([],{lesson:'config'});
+  assert.equal(run('cat pods.txt').err,1);
+});
+
+test('T3.1 · erro de sintaxe não trunca, arquivos didáticos são protegidos',()=>{
+  load([]);
+  run('echo original > a');
+  for(const line of ['echo x > a |','echo x > a | | cat','echo "x > a','echo x >','echo x > a > b','echo x > ../a','echo x > ./deployment.yaml','cat ausente','echo x | desconhecido']){
+    assert.equal(run(line).err,1,line);
+    assert.equal(run('cat a').txt,'original');
+  }
+  assert.match(run('cat deployment.yaml').txt,/kind: Deployment/);
+  assert.equal(run('cat deployment.yaml | head -n 2 > copia').txt,'');
+  assert.equal(run('wc -l < copia').txt,'2');
+});
+
+test('T3.1 · o exemplo de prova cria seu próprio YAML e preserva o modelo',()=>{
+  load([]);
+  const before=run('cat pod.yaml').txt;
+  assert.equal(run('kubectl run api --image=nginx --dry-run=client -o yaml > api-demo.yaml').txt,'');
+  assert.match(run('cat api-demo.yaml').txt,/kind: Pod[\s\S]*image: nginx/);
+  assert.equal(run('cat pod.yaml').txt,before);
 });

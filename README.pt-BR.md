@@ -18,7 +18,7 @@ Aprenda Kubernetes no navegador, sem configurar um cluster. Avance pelos diagram
 - **[Revisão adaptativa](docs/adaptive-review.md)** com prioridades por dificuldade, histórico e backup local. Gere uma sessão para ChatGPT ou Claude e importe a avaliação em JSON com prévia.
 - **[Consistência e prontidão](docs/adaptive-review.md#consistência-de-estudos)** com calendário anual, metas e competências por domínio de certificação.
 - **Treino diário** de 15 a 60 minutos com caderno de erros, notas pessoais, nível automático e memória opcional para o tutor.
-- **Prática** com terminal simulado em 10 lições, perguntas interativas, revisão de módulo e revisão espaçada.
+- **Prática** com terminal simulado nas 34 lições interativas, perguntas interativas, revisão de módulo e revisão espaçada.
 - **Simulados KCNA e KCSA** com 200 questões por prova. Cada tentativa tem 60 questões sorteadas e dura até 90 minutos. Os erros entram na revisão.
 
 **Laboratório de incidentes.** Abra a lição de troubleshooting e escolha entre 16 casos. Digite `help` para consultar os comandos do caso. Tab completa comandos de `kubectl` e `k` no laboratório e nas aulas. Veja o [catálogo](docs/IMPLEMENTATION_PLAN.md#catálogo-de-incidentes).

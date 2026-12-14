@@ -1,12 +1,11 @@
 /* Kubernetes Visual — js/term/lessons.js
    Dados do terminal simulado por lição e passo (sem lógica de interpretação).
-   - LESSONS: lições que mostram o terminal.
+   - O terminal acompanha a ordem das lições em data/scenes.js.
    - OV[lição][passo|'all']: ajustes do estado derivado do diagrama.
      names:{eid:nome}  pods:{eid:{patch}}  set:[lista completa de pods]  svc:{eid:{name,selector}}
      deploys:[{name,replicas}]  out:[[regex,texto]]  watch:fn  apiDown  chips:[comandos]  …
    Carregar ANTES de js/term/engine.js. */
 (function(){
-const LESSONS=['pods','workloads','config','storage','service','network','netpol','probes','nodefail','trouble'];
 const NP=(ns,name,sel,ing,eg,types)=>({ns,name,sel,ing:ing||(types.includes('Ingress')?'Allowing ingress traffic:\n  <none> (Selected pods are isolated for ingress connectivity)':null),eg,types});
 const OV={
  pods:{
@@ -120,5 +119,5 @@ const OV={
  },
 };
 const D=window.K8STERM_DATA=window.K8STERM_DATA||{};
-D.LESSONS=LESSONS;D.OV=OV;
+D.LESSONS=window.LESSON_ORDER||Object.keys(OV);D.OV=OV;
 })();

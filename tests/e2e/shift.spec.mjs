@@ -1,0 +1,194 @@
+import {test,expect} from '@playwright/test';
+import {open} from './helpers.mjs';
+
+test('Extras · do chamado ao postmortem, sem mudar o progresso',async({page})=>{
+  const errors=await open(page,'intro-1');
+  const progress=()=>page.evaluate(()=>localStorage.getItem('k8s-done'));
+  const before=await progress();
+  await page.click('#side details[data-m="6"] summary');
+  await page.click('#side .playground-link');
+  await page.click('a[href="#sim/oncall/01"]');
+  const reply=id=>page.click('[data-reply="'+id+'"]');
+  const advance=async n=>{for(let i=0;i<n;i++)await page.click('#sc-next');};
+  await expect(page.locator('.shift-strip')).toContainText('P1');
+  await reply('ack');
+  await expect(page.locator('.shift-feed')).toContainText('Mariana');
+  await reply('inspect');
+  await page.click('#shift-record');
+  await page.selectOption('#shift-status','resolved');
+  await page.click('#shift-send');
+  await expect(page.locator('.shift-strip')).toContainText('evidências');
+  await page.fill('#sc-count','23');
+  await page.click('#sc-apply');
+  await advance(4);
+  await reply('verify');
+  await page.click('#sc-normal');
+  await advance(5);
+  await reply('verify');
+  await page.click('#shift-contact');
+  await page.selectOption('#shift-to','infra');
+  await page.click('#shift-send');
+  await expect(page.locator('#shift-delivery')).toContainText('Falta avisar Mariana');
+  await expect(page.locator('[data-reply=finish]')).toBeDisabled();
+  await page.selectOption('#shift-to','product');
+  await page.click('#shift-send');
+  await expect(page.locator('#shift-delivery')).toContainText('Equipe inteira avisada');
+  await page.click('#shift-return');
+  await expect(page.locator('[data-reply=finish]')).toBeFocused();
+  await reply('finish');
+  await expect(page.locator('.shift-report pre')).toContainText('Atualizações inconsistentes 1');
+  await page.click('#shift-ai');
+  await expect(page.locator('.shift-report textarea')).toHaveValue(/mentor SRE/);
+  expect(await progress()).toEqual(before);
+  await page.click('#sc-reset');
+  await expect(page.locator('.shift-report')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('mobile · alert and partial report in English',async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/oncall/01','en');
+  await page.click('[data-reply=ack]');
+  await page.locator('#sc-seek').press('End');
+  await expect(page.locator('.shift-report')).toContainText('Partial attempt');
+  expect(await page.locator('.scaling').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('Playground abre pelo menu recolhido de Extras',async({page})=>{
+  const errors=await open(page,'intro-1');
+  await page.click('#sideH');
+  await page.click('#rail [data-m="6"]');
+  await page.click('#fly .playground-link');
+  await expect(page).toHaveURL(/#sim\/scaling$/);
+  await expect(page.locator('#sc-time')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Canal local · mensagem privada fica fora das duas prévias enviadas',async({page})=>{
+  await page.addInitScript(()=>{
+    window.shared=[];
+    window.open=(...args)=>window.shared.push(args);
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text;}}});
+  });
+  const errors=await open(page,'sim/oncall/02','pt');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.click('[data-reply=ack]');
+  await page.click('#shift-contact');
+  await expect(page.locator('#shift-to')).toBeFocused();
+  await page.selectOption('#shift-to','product');
+  const note='<b>revisão interna</b>';
+  await page.fill('#shift-note',note);
+  await page.click('#shift-send');
+  await expect(page.locator('.shift-mine').last()).toContainText(note);
+  await expect(page.locator('.shift-mine').last()).toHaveCSS('animation-name','none');
+  await expect(page.locator('#shift-delivery')).toContainText('Mariana');
+  await page.click('[data-reply=inspect]');
+  await expect(page.locator('#shift-hpa')).toContainText('48 em espera');
+  await page.selectOption('#shift-pool','8');
+  await expect(page.locator('#shift-hpa')).toContainText('0 em espera');
+  await page.locator('#sc-seek').press('End');
+  await expect(page.locator('#shift-send')).toBeDisabled();
+  const provider=name=>page.locator('[data-provider="'+name+'"]');
+  page.once('dialog',d=>d.dismiss());
+  await provider('ChatGPT').click();
+  expect(await page.evaluate(()=>window.shared)).toEqual([]);
+  const prompt=await page.locator('.shift-report textarea').inputValue();
+  expect(prompt).toContain('Mariana');
+  expect(prompt).not.toContain('revisão interna');
+  for(const [name,base] of [['ChatGPT','https://chatgpt.com/'],['Claude','https://claude.ai/new']]){
+    page.once('dialog',d=>d.accept());
+    await provider(name).click();
+    const [url,target,features]=await page.evaluate(()=>window.shared.at(-1));
+    expect(url.split('?')[0]).toBe(base);
+    expect(new URL(url).searchParams.get('q')).toBe(prompt);
+    expect(target).toBe('_blank');
+    expect(features).toContain('noreferrer');
+    expect(await page.evaluate(()=>window.copied)).toEqual(prompt);
+  }
+  await page.click('#sc-reset');
+  await expect(page.locator('#shift-to')).toHaveValue('team');
+  await expect(page.locator('.shift-feed')).not.toContainText(note);
+  expect(errors).toEqual([]);
+});
+
+test('Novo plantão alterna os sete ambientes e mantém o atual entre abas',async({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  const errors=await open(page,'sim/oncall/01','pt');
+  const visited=new Set([page.url()]);
+  for(let i=0;i<6;i++){
+    const previous=page.url();
+    await page.locator('.shift-head .shift-new').click();
+    await page.waitForURL(url=>url.href!==previous);
+    await expect(page.locator('.scaling nav [aria-current]')).toHaveAttribute('href',new URL(page.url()).hash);
+    visited.add(page.url());
+    await page.click('[data-reply=ack]');
+    await page.click('[data-reply=inspect]');
+    expect(await page.locator('.scaling').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  }
+  expect(visited.size).toBe(7);
+  const current=page.url();
+  await page.click('.scaling nav a[href="#sim/scaling"]');
+  await page.click('.scaling nav a[href^="#sim/oncall/"]');
+  await expect(page).toHaveURL(current);
+  await expect(page.locator('.shift-facts')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+for(const [id,lang,diagnosis,lesson] of [
+  ['05','pt','leak','128 Mi por contêiner'],
+  ['06','en','routing','application listened on 80'],
+  ['07','pt','capacity','Doze pools de oito']
+]){
+  test('Plantão '+id+' · do diagnóstico ao relatório em '+lang,async({page})=>{
+    if(id==='06')await page.setViewportSize({width:375,height:812});
+    const errors=await open(page,'sim/oncall/'+id,lang);
+    const reply=id=>page.click('[data-reply="'+id+'"]');
+    const advance=async n=>{for(let i=0;i<n;i++)await page.click('#sc-next');};
+    const record=async cause=>{
+      await page.selectOption('#shift-cause',cause);
+      await page.click('#shift-record');
+    };
+    await reply('ack');
+    await reply('inspect');
+    await record(diagnosis);
+    if(id==='05'){
+      await page.click('#shift-restart');
+      await advance(3);
+      await expect(page.locator('#shift-hpa')).toContainText('OOMKilled × 2');
+      await expect(page.locator('#sc-normal')).toBeHidden();
+      await page.selectOption('#shift-release','v1');
+    }else if(id==='06'){
+      await page.selectOption('#shift-port','443');
+      await expect(page.locator('.sc-flow')).toContainText('× 443');
+      await page.selectOption('#shift-port','80');
+      await expect(page.locator('.sc-flow')).toContainText('Ingress → Service');
+    }else{
+      await expect(page.locator('#shift-diagnosis')).toContainText('outra causa');
+      await page.fill('#sc-count','12');
+      await page.click('#sc-apply');
+      await advance(4);
+      await reply('verify');
+      await expect(page.locator('.shift-feed')).toContainText('Banco saturado');
+      await expect(page.locator('#sc-normal')).toBeHidden();
+      await record('database');
+      await page.selectOption('#shift-pool','8');
+    }
+    await advance(5);
+    await reply('verify');
+    await page.click('#sc-normal');
+    await advance(6);
+    await reply('verify');
+    await page.selectOption('#shift-status','resolved');
+    await page.click('#shift-send');
+    await reply('finish');
+    await expect(page.locator('.shift-report p')).toContainText(lesson);
+    await page.click('#shift-ai');
+    await expect(page.locator('.shift-report textarea')).toHaveValue(new RegExp(' · '+id+'\\n'));
+    expect(await page.locator('.scaling').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await page.click('#sc-reset');
+    await expect(page.locator('.shift-facts')).toBeHidden();
+    await expect(page.locator('.shift-strip')).toContainText('P1');
+    expect(errors).toEqual([]);
+  });
+}

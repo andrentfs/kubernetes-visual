@@ -374,7 +374,7 @@
       needsQuiz ||= [window.K8SEvidence.key,'k8s-ai-sessions','k8s-training'].some(k=>localStorage.getItem(k)?.includes(QZ));
     } catch { /* Review remains available without persistent storage. */ }
     const files = [...(needsQuiz?QZFILES:[]), 'js/sim/incidents.js','js/sim/catalog.js',
-      'js/recall/study.js','js/recall/exchange.js','js/recall/training-ui.js','js/recall/study-ui.js'];
+      'js/recall/study.js','js/recall/exchange.js','js/recall/training-ui.js','js/ai-share.js','js/recall/study-ui.js'];
     if (insights) files.push('data/recall/readiness.js','js/recall/insights.js');
     if (map) files.push('js/recall/map.js');
     if (dashboard) files.push('js/recall/performance.js');

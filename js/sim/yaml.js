@@ -297,5 +297,14 @@ spec:
     };
     render();
   }
-  window.YAMLUI={open};
+  // Only exercises opened in this tab participate. Unvisited resources are healthy.
+  function configuration(){
+    const ingress=states.get('ingress');
+    const route=ingress&&!matches(ingress.value,ingress.path)?'ingress':
+      states.get('service')?.value==='api'?'service':
+      states.get('port')?.value==='8080'?'port':
+      states.get('probe')?.value==='/healthz'?'probe':'open';
+    return {route,replicas:Number(states.get('replicas')?.value??2)};
+  }
+  window.YAMLUI={open,configuration};
 })();

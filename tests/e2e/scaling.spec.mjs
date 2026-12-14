@@ -1,0 +1,110 @@
+import {test,expect} from '@playwright/test';
+import {open} from './helpers.mjs';
+
+test('HPA: tráfego, agendamento e retorno',async({page})=>{
+  const errors=await open(page,'escala-2');
+  await expect(page.locator('#chips a[href="#sim/scaling"]')).toHaveCount(0);
+  await page.click('#side details[data-m="6"] summary');
+  await page.click('#side a[href="#sim/scaling"]');
+  await page.click('[data-load="300"]');
+  await expect(page.locator('.yaml-pending')).toContainText('6 Pending');
+  await page.click('#sc-next');
+  await expect(page.locator('.sc-pods span')).toHaveCount(10);
+  await page.click('#sc-back');
+  await expect(page.locator('.sc-pods span')).toHaveCount(4);
+  await page.selectOption('[data-setting=route]','ingress');
+  await expect(page.locator('.sc-flow')).toContainText('404');
+  await page.uncheck('[data-setting=metrics]');
+  await expect(page.locator('.sc-why')).toContainText('Sem métricas');
+  await page.click('#sc-reset');
+  await page.click('#sc-play');
+  await expect(page.locator('#sc-time')).toContainText('0:15');
+  await page.locator('.scaling > a').first().click();
+  await expect(page).toHaveURL(/#escala-2$/);
+  expect(errors).toEqual([]);
+});
+
+test('mobile · queue, VPA and language switch',async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/scaling/queue','en');
+  await page.click('[data-add="100"]');
+  await expect(page.locator('.sc-flow')).toContainText('95');
+  await page.locator('#sc-seek').press('End');
+  await expect(page.locator('.sc-pods span')).toHaveCount(0);
+  await page.click('a[href="#sim/scaling/vpa"]');
+  await page.click('[data-load="300"]');
+  await expect(page.locator('.sc-metrics')).toContainText('900m');
+  await page.click('#langB');
+  await page.click('#langM [data-l="pt"]');
+  await expect(page.locator('.sc-metrics')).toContainText('900m');
+  expect(await page.locator('.scaling').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('aplica o YAML, reativa após zero e recupera a prontidão',async({page})=>{
+  const errors=await open(page,'sim/yaml');
+  await page.fill('[name=replicas]','0');
+  await page.click('.yaml-lab [type=submit]');
+  await page.click('a[href="#sim/yaml/probe"]');
+  await expect(page.locator('[name=probe]')).toHaveValue('/healthz');
+  await page.locator('.yaml-lab > a').first().click();
+  await page.click('#side details[data-m="6"] summary');
+  await page.click('#side .playground-link');
+  await page.click('#sc-yaml');
+  await expect(page.locator('.sc-metrics')).toContainText('0/0');
+  await page.click('#sc-restore');
+  await expect(page.locator('.sc-pods .unready')).toHaveCount(2);
+  await page.selectOption('[data-setting=route]','open');
+  await expect(page.locator('.sc-metrics')).toContainText('2/2');
+  await expect(page.locator('.sc-pods .unready')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('duração de 15 a 90 min e pico de 900 req/s',async({page})=>{
+  const errors=await open(page,'sim/scaling');
+  const duration=page.locator('#sc-duration');
+  await expect(duration).toHaveValue('15');
+  expect(await duration.locator('option').allTextContents()).toEqual(Array.from({length:16},(_,i)=>(15+i*5)+' min'));
+  await page.locator('#sc-seek').press('End');
+  await expect(page.locator('#sc-next')).toBeDisabled();
+  await duration.selectOption('90');
+  await expect(page.locator('#sc-time')).toHaveText('15:00 / 90:00');
+  await page.click('[data-load="900"]');
+  await expect(page.locator('[data-setting=rps]')).toHaveValue('900');
+  await page.locator('#sc-seek').press('End');
+  await expect(page.locator('#sc-time')).toHaveText('90:00 / 90:00');
+  await duration.selectOption('60');
+  await expect(page.locator('#sc-time')).toHaveText('60:00 / 60:00');
+  await page.click('#sc-reset');
+  await expect(page.locator('#sc-time')).toHaveText('0:00 / 60:00');
+  await page.click('a[href="#sim/scaling/vpa"]');
+  await expect(duration).toHaveValue('60');
+  await page.click('[data-load="900"]');
+  await expect(page.locator('.sc-flow')).toContainText('900 req/s');
+  expect(errors).toEqual([]);
+});
+
+test('Plantão SRE · decisão e recuperação do custo inicial',async({page})=>{
+  await page.setViewportSize({width:390,height:850});
+  const errors=await open(page,'sim/scaling/oncall');
+  const alert=page.locator('#sc-alert');
+  await expect(alert).toContainText('150%');
+  await page.fill('#sc-count','49');
+  await expect(page.locator('#sc-apply')).toBeDisabled();
+  await page.selectOption('#sc-strategy','manual');
+  await page.fill('#sc-count','32');
+  await expect(page.locator('#sc-estimate')).toContainText('acima do orçamento');
+  await page.selectOption('#sc-strategy','auto');
+  await page.fill('#sc-count','23');
+  await expect(page.locator('#sc-estimate')).toContainText('0.58/h');
+  await page.click('#sc-apply');
+  await expect(alert).toContainText('11 pods');
+  await page.click('#sc-next');
+  await expect(alert).toContainText('Pico sob controle');
+  await expect(page.locator('.sc-pods span')).toHaveCount(23);
+  await page.click('#sc-normal');
+  for(let i=0;i<5;i++)await page.click('#sc-next');
+  await expect(alert).toContainText('Plantão concluído');
+  expect(await page.locator('.scaling').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
