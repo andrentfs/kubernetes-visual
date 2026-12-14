@@ -345,10 +345,6 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
  .rail .ring,.rail hr{flex:none}
  .rail .rb{min-height:36px}
 }
-@media(min-width:1280px) and (max-height:620px){
- body.sidecol .rail{overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
- .rail [data-tip]::after{display:none}
-}
 @media(min-width:1280px) and (max-height:720px){
  .panel{position:static}
 }
@@ -575,9 +571,33 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
 .rvlater{all:unset;cursor:pointer;font-size:12px;text-decoration:underline;text-underline-offset:3px}
 @media (prefers-reduced-motion:reduce){.rq{transform:translate(-50%,0);transition:opacity 200ms ease}.rq.in{transform:translate(-50%,0)}.rqb{transition:background-color 200ms ease,border-color 200ms ease}.rqb:active:not(:disabled){transform:none}.rvdone{animation:none}}
 @media (max-width:700px){.rq,.rq[data-pos=top]{order:1;position:relative;left:auto;top:auto;bottom:auto;width:auto;margin:10px 8px 8px;padding:12px;transform:translateY(8px) scale(.96)}.rq.in,.rq[data-pos=top].in{transform:none}}
-/* Coluna de ícones cabe na altura da tela, sem rolar (05/12/2026): itens encolhem em telas baixas */
+/* O menu divide a altura disponível sem criar uma segunda área de rolagem. */
 @media(max-height:780px){body.sidecol .rail{gap:3px;padding:6px 0}.rail .rb{height:48px}.rail hr{margin:1px 0}}
-@media(max-height:680px){.rail .rb{height:40px}.rail .rb i{display:none}.rail .rb.top{height:32px}.rail .ring{transform:scale(.85);margin:-3px 0}}
+@media(min-width:1280px) and (max-height:740px){
+ .rail .rb{height:42px}
+ .rail .rb i{display:none}
+ .rail .rb.top{flex:none;height:32px;min-height:0}
+ .rail .ring,.rail .ring svg{width:36px;height:36px}
+}
+@media(min-width:1280px) and (max-height:640px){
+ body.sidecol .rail{gap:2px;padding:4px 0}
+ .rail .rb{min-height:32px;gap:0}
+ .rail .rvrb{line-height:1}
+ .rail .rb.top{height:28px}
+ .rail [data-tip]::after{padding-block:4px}
+ .rail hr{margin:0}
+}
+@media(min-width:1280px) and (max-height:560px){
+ body.sidecol .rail{gap:1px}
+ .rail hr{display:none}
+ .rail .rb{min-height:30px}
+ .rail .rb small{line-height:1.1}
+ .rail .rb .fold{width:19px;height:15px}
+}
+@media(min-width:1280px) and (max-height:519px){
+ body.sidecol .rail{position:relative;top:auto;max-height:none}
+ .rail .rb{height:32px}
+}
 /* Topo da lição dividido (05/12/2026): título à esquerda, selos à direita em toda largura de desktop; só empilha em tela estreita */
 .head>div:first-child{display:contents}
 .head{grid-template-areas:"crumb crumb" "title chips" "lede lede";row-gap:0;align-items:center}

@@ -147,15 +147,22 @@ test('menu recolhido preserva o cabeçalho e o progresso ao rolar',async({page},
   await page.setViewportSize({width:1317,height:620});
   await open(page,'intro-1');
   await page.locator('#sideH').click();
-  for(const height of [620,640,681,768,800,520]){
+  for(const height of [520,560,561,600,613,620,621,640,641,681,740,741,768,781,800]){
     await page.setViewportSize({width:1317,height});
     await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
-    await page.locator('#rail .ring').scrollIntoViewIfNeeded();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
     const box=await page.evaluate(()=>{
       const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+      const rail=document.querySelector('#rail');
       return {gap:rect('#rail').top-rect('.bar').bottom,
+        scroll:rail.scrollHeight-rail.clientHeight,
+        cut:Math.max(...Array.from(rail.querySelectorAll('.rb'),b=>b.scrollHeight-b.clientHeight)),
+        extra:rect('#rail .ring').bottom-rect('#rail').bottom,
         bottom:rect('#rail .ring').bottom,overflow:document.documentElement.scrollWidth-innerWidth};
     });
+    expect(box.scroll,'rolagem interna a '+height+'px').toBe(0);
+    expect(box.cut,'ícone ou texto cortado a '+height+'px').toBeLessThanOrEqual(1);
+    expect(box.extra).toBeLessThanOrEqual(0);
     expect(box.gap).toBeGreaterThanOrEqual(0);
     expect(box.bottom).toBeLessThanOrEqual(height);
     expect(box.overflow).toBeLessThanOrEqual(1);
