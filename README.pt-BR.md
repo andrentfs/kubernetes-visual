@@ -55,7 +55,7 @@ O container usa as dependências da imagem atual. A [ADR-040](docs/adr/ADR-040-s
 
 | Container | Imagem | Uso |
 |---|---|---|
-| `site` | `nginx:1.27-alpine` | Serve a pasta sem cache (desenvolvimento) |
+| `site` | `nginx:1.29-alpine` | Serve a pasta sem cache (desenvolvimento) |
 | `dev` | `docker/Dockerfile.dev` (base `mcr.microsoft.com/playwright:v1.63.0-noble`) | Testes e ferramentas |
 | `preview` | `Dockerfile` (nginx + arquivos do site) | Conferir antes de publicar |
 

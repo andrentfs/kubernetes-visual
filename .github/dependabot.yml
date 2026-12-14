@@ -14,6 +14,12 @@ updates:
       default-days: 7
     schedule:
       interval: weekly
+  - package-ecosystem: docker-compose
+    directory: /
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     cooldown:
