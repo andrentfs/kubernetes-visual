@@ -68,6 +68,66 @@ const SV_GOOD='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const SV_WARN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
 const MI={u:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .5 3.5 2.5 3.5 6"/>',r:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',c:'<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/>',e:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',s:'<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/>',p:'<path d="M12 2 21 7v10l-9 5-9-5V7Z"/><path d="M3 7l9 5 9-5M12 12v10"/>',t:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',v:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',o:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'};
 const micon=l=>{l=l.toLowerCase();const k=l.includes('usu')?'u':l.includes('req')?'r':l.includes('cpu')?'c':l.includes('erro')||l.includes('fora')?'e':l.includes('node')||l.includes('servid')?'s':l.includes('pod')||l.includes('contain')||l.includes('endpoint')||l.includes('pront')||l.includes('desej')?'p':l.includes('vers')||l.includes('ip')?'v':l.includes('disp')?'t':'o';return`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MI[k]}</svg>`};
+// Local navigation preferences are independent of assessment data.
+function savedStep(route){
+ const match=typeof route==='string' && /^([a-z]+)-([1-9]\d*)$/.exec(route);
+ const lesson=match && L.find(l=>l.id===match[1]);
+ const step=lesson && lesson.steps[Number(match[2])-1];
+ return step ? {route,lesson,step,index:match[2]} : null;
+}
+function resumeLesson(){
+ try{
+  const last=savedStep(localStorage.getItem('k8s-last-step'));
+  if(!last)return;
+  window._lastLesson=last.route;
+  if(!location.hash)history.replaceState(history.state,'','#'+last.route);
+ }catch{}
+}
+function lessonBookmarks(route){
+ const pt=LANG==='pt',key='k8s-bookmarks';
+ let saved=[];
+ try{
+  const data=JSON.parse(localStorage.getItem(key)||'[]');
+  if(Array.isArray(data))saved=[...new Set(data.filter(savedStep))];
+ }catch{}
+ let bar=$('#bookmarks');
+ if(!bar){
+  bar=document.createElement('div');
+  bar.id='bookmarks';
+  $('.trk').append(bar);
+ }
+ const toggle=document.createElement('button'),menu=document.createElement('details');
+ const status=document.createElement('span');
+ status.setAttribute('role','status');
+ toggle.type='button';
+ bar.replaceChildren(toggle,menu,status);
+ function draw(){
+  const active=saved.includes(route);
+  toggle.textContent=(active?'★ ':'☆ ')+(pt?'Favoritar passo':'Bookmark step');
+  toggle.setAttribute('aria-pressed',String(active));
+  menu.hidden=!saved.length;
+  const summary=document.createElement('summary');
+  summary.textContent=(pt?'Favoritos':'Bookmarks')+' · '+saved.length;
+  menu.replaceChildren(summary);
+  for(const id of saved){
+   const item=savedStep(id),link=document.createElement('a');
+   link.href='#'+id;
+   link.textContent=item.lesson.title+' · '+item.index+' · '+item.step.h;
+   if(id===route)link.setAttribute('aria-current','step');
+   menu.append(link);
+  }
+ }
+ toggle.onclick=()=>{
+  const next=saved.includes(route)?saved.filter(id=>id!==route):[route,...saved];
+  try{localStorage.setItem(key,JSON.stringify(next))}
+  catch{status.textContent=pt?'Não foi possível salvar neste navegador.':'Could not save in this browser.';return}
+  saved=next;
+  status.textContent='';
+  draw();
+ };
+ draw();
+}
+
 function parse(){const m=/^#([a-z]+)-(\d+)$/.exec(location.hash);let li=0,si=0;if(m){const k=L.findIndex(l=>l.id===m[1]);if(k>=0){li=k;si=Math.min(Math.max(+m[2]-1,0),L[k].steps.length-1)}}return[li,si]}
 let PEND=null; // posição pedida por go() antes do hashchange chegar (teclas rápidas)
 const go=(li,si)=>{PEND=[li,si];location.hash=window._lastLesson=`${L[li].id}-${si+1}`};
@@ -132,7 +192,13 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)REC
   });
   return;
  }
- if(/^(revisao|review|consistencia|consistency|prontidao|readiness|mapa|map|desempenho|performance|estudar|reteste)(\/|$)/.test(hv)){if(window.SIMUI&&SIMUI.active){SIMUI.close()}cur=null;RECALLUI.openReview(hv);return}if(hv==='quiz'||hv.startsWith('quiz/')){if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}openQuiz(hv.slice(5));return}if(hv.startsWith('sim/')){openSim(hv.slice(4));return}if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}if(hv==='cka'||hv==='ckad'||hv==='cks'){setView(hv);return}if(VIEW!=='learn')cur=null;setView('learn');$('#svw')._u=0;if(/^[a-z]+-\d+$/.test(hv))window._lastLesson=hv;const[li,si]=parse(),les=L[li],st=les.steps[si],fresh=!cur||cur[0]!==li;cur=[li,si];
+ if(/^(revisao|review|consistencia|consistency|prontidao|readiness|mapa|map|desempenho|performance|estudar|reteste)(\/|$)/.test(hv)){if(window.SIMUI&&SIMUI.active){SIMUI.close()}cur=null;RECALLUI.openReview(hv);return}if(hv==='quiz'||hv.startsWith('quiz/')){if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}openQuiz(hv.slice(5));return}if(hv.startsWith('sim/')){openSim(hv.slice(4));return}if(window.SIMUI&&SIMUI.active){SIMUI.close();cur=null}if(hv==='cka'||hv==='ckad'||hv==='cks'){setView(hv);return}if(VIEW!=='learn')cur=null;setView('learn');$('#svw')._u=0;const[li,si]=parse(),les=L[li],st=les.steps[si],fresh=!cur||cur[0]!==li;cur=[li,si];
+ const route=les.id+'-'+(si+1);
+ if(!hv || hv===route){
+  window._lastLesson=route;
+  try{localStorage.setItem('k8s-last-step',route)}catch{}
+ }
+ lessonBookmarks(route);
  if(si===les.steps.length-1&&!DONE.has(les.id)){DONE.add(les.id);try{localStorage.setItem('k8s-done',JSON.stringify([...DONE]))}catch(e){}}buildSide();
  {const grp=L.filter(l=>l.x===les.x);$('#prog').textContent=`${U_(les.x?'extra':'lesson')} ${grp.indexOf(les)+1} ${U_('of')} ${grp.length}`;}
  const inMod=L.filter(l=>l.mod===les.mod),pos=inMod.indexOf(les)+1;
@@ -190,7 +256,7 @@ $('#menu').addEventListener('click',()=>{if(WIDE()){toggleSide();return}drawer(!
 $('#scrim').addEventListener('click',()=>drawer(false));
 $('#dots').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(cur[0],+b.dataset.s)});
 ['#prev','#prev2'].forEach(q=>$(q).addEventListener('click',()=>step(-1)));['#next','#next2'].forEach(q=>$(q).addEventListener('click',()=>step(1)));
-document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;if(window.RECALLUI&&RECALLUI.key(e)){e.preventDefault();return}if(VIEW==='quiz'){if(window.QUIZ&&QUIZ.key(e))e.preventDefault();return}if(VIEW!=='learn')return;if(window.SIMUI&&SIMUI.key(e))return;if(e.key==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&matchMedia('(min-width:1280px)').matches){e.preventDefault();toggleSide();return}if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);else if(e.key==='Escape')drawer(false);else if(e.key==='r'||e.key==='R')replay();else if(e.key===' '&&!e.target.closest('button')){e.preventDefault();togglePause()}});
+document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;if(window.RECALLUI&&RECALLUI.key(e)){e.preventDefault();return}if(VIEW==='quiz'){if(window.QUIZ&&QUIZ.key(e))e.preventDefault();return}if(VIEW!=='learn')return;if(window.SIMUI&&SIMUI.key(e))return;if(e.key==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&matchMedia('(min-width:1280px)').matches){e.preventDefault();toggleSide();return}if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);else if(e.key==='Escape')drawer(false);else if(e.key==='r'||e.key==='R')replay();else if(e.key===' '&&!e.target.closest('button,summary')){e.preventDefault();togglePause()}});
 $('#step').addEventListener('click',e=>{if(e.target.id==='runT'){K8STERM.run($('#step code').textContent);return}if(e.target.id!=='copy')return;const t=$('#step code').textContent;try{navigator.clipboard.writeText(t).then(()=>{e.target.textContent=U_('copied')},()=>{e.target.textContent=U_('copyFail')})}catch(err){e.target.textContent=U_('copyFail')}});
 $('#replay').addEventListener('click',replay);$('#pause').addEventListener('click',togglePause);
 $('#svw').addEventListener('pointerdown',()=>{$('#svw')._u=1});$('#full').addEventListener('click',()=>{const d=$('#dia');try{(document.fullscreenElement?document.exitFullscreen():d.requestFullscreen())?.catch?.(()=>{})}catch(err){}});
@@ -281,6 +347,7 @@ window.__dbg={L:()=>L,S,tl};window.__audit=()=>{if(!lastScene)return[];const{sc,
  pills.forEach((a,i)=>{pills.slice(i+1).forEach(b=>{if(ov(a.r,b.r))out.push(`label "${a.t}" × "${b.t}"`)});bodies.forEach(b=>{if(b.id!==a.id&&ov(a.r,b.r))out.push(`label "${a.t}" × ${b.id}`)})});
  return out};
 addEventListener('hashchange',show);
+resumeLesson();
 show();syncTheme();
 
 /* ---------- Diagrama cabe na altura da janela + texto do passo na tela cheia (28/11/2026) ---------- */

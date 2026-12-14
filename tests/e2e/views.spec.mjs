@@ -324,3 +324,63 @@ test('ADR-010 · idioma indisponível não carrega scripts nem troca a preferên
   await expect(page.locator('#langM button')).toHaveCount(2);
   expect(requests.some(url=>url.includes('/my.js'))).toBe(false);
 });
+
+test('retoma o passo salvo, respeita links diretos e preserva favoritos', async ({page})=>{
+  await open(page,'pods-3');
+  const star=page.locator('#bookmarks button');
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed','true');
+  await page.goto('/#cka');
+  await page.reload();
+  await page.locator('#tabs [data-v=learn]').click();
+  await expect(page).toHaveURL(/#pods-3$/);
+  await page.goto('/?reopen');
+  await expect(page).toHaveURL(/#pods-3$/);
+  await page.goto('/?direct#intro-2');
+  await expect(page.locator('#trkn')).toContainText('2 de');
+  await page.locator('#bookmarks summary').click();
+  await page.locator('#bookmarks a').click();
+  await expect(page).toHaveURL(/#pods-3$/);
+  await star.click();
+  await expect(page.locator('#bookmarks summary')).toBeHidden();
+});
+
+test('recomeçar pede confirmação e mantém cartões e favoritos',async ({page})=>{
+  await open(page,'pods-3');
+  await page.locator('#bookmarks button').click();
+  await page.evaluate(()=>{
+    localStorage.setItem('k8s-done','["pods"]');
+    const cert=window.CERTS.cka, domain=cert.weights[0][0];
+    localStorage.setItem('k8s-chk',JSON.stringify(['cka:'+domain+':'+cert.comp[domain][0][0]]));
+    localStorage.setItem('k8s-srs',JSON.stringify({'intro-p1':{box:1,seen:1,right:1,due:1,last:1}}));
+  });
+  await go(page,'revisao');
+  await page.locator('[data-study=backup]').click();
+  await page.getByText('Recomeçar o curso').click();
+  const reset=page.locator('#study-reset-lessons');
+  page.once('dialog',d=>d.dismiss());
+  await reset.click();
+  expect(await page.evaluate(()=>localStorage.getItem('k8s-done'))).toBe('["pods"]');
+  page.once('dialog',d=>d.accept());
+  await Promise.all([page.waitForEvent('load'),reset.click()]);
+  expect(await page.evaluate(()=>['done','chk','last-step','bookmarks','srs'].map(k=>JSON.parse(localStorage.getItem('k8s-'+k))))).toEqual([
+    null,null,null,['pods-3'],{'intro-p1':{box:1,seen:1,right:1,due:1,last:1}}
+  ]);
+});
+
+test('favoritos em inglês aceitam teclado e ignoram passos inexistentes',async({page})=>{
+  await page.setViewportSize({width:360,height:740});
+  await open(page,'intro-1','en');
+  await page.evaluate(()=>{
+    localStorage.setItem('k8s-last-step','pods-999');
+    localStorage.setItem('k8s-bookmarks',JSON.stringify(['pods-999','pods-3','pods-3',null]));
+  });
+  await page.goto('/?reopen');
+  await expect(page.locator('#title')).toHaveText('Why Kubernetes?');
+  const summary=page.locator('#bookmarks summary');
+  await expect(summary).toHaveText('Bookmarks · 1');
+  await summary.press('Space');
+  await expect(page.locator('#bookmarks a')).toBeVisible();
+  await expect(page.locator('#bookmarks a')).toHaveAttribute('href','#pods-3');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

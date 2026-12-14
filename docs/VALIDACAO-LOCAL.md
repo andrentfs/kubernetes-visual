@@ -92,3 +92,10 @@ Esse roteiro não contém resultados de alunos. Um único acerto não comprova r
 - Gitleaks verificou os arquivos locais. Trivy usou a base em cache e verificou vulnerabilidades e configurações de severidade alta ou crítica. Actionlint conferiu os workflows. Semgrep aplicou apenas a regra local de integridade. Os pacotes remotos de regras e a varredura do histórico Git ficam fora desta rodada.
 - Não houve publicação, consulta ao GitHub Actions ou envio a provedores de IA.
 - Playwright completo em dois processos locais, com 160 testes aprovados em 2,7 minutos. O teste exclusivo de desktop do menu recolhido foi ignorado no projeto mobile.
+
+## Retomada, favoritos e reinício do curso (E3)
+
+1. Abra [Pods e Deployments](http://localhost:8082/#pods-3) e marque **Favoritar passo** abaixo da barra de passos.
+2. Abra [a página inicial](http://localhost:8082/) em outra aba do mesmo navegador. Confira se o curso abre no passo 3.
+3. Abra [Fundamentos](http://localhost:8082/#intro-1). O link direto deve prevalecer. Em **Favoritos**, selecione o passo de Pods para voltar.
+4. Para verificar o reinício, use uma janela privada com progresso de teste. Em **Revisão → Backup → Recomeçar o curso**, cancele primeiro. Ao confirmar, o curso apaga as conclusões, os checklists e a posição de leitura. Os favoritos e cartões continuam disponíveis.

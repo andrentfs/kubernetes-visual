@@ -120,7 +120,7 @@ A [ADR-033](adr/ADR-033-sre-shifts.md) organiza seis grupos de incidentes. Há s
 |---|---|---|
 | E1 | Páginas, dicas e checklist CKA, CKAD e CKS. | Organizar Fundamentos, CKA, CKAD, Redes, Troubleshooting e Operações avançadas com pré-requisitos, objetivos e navegação por trilha. Preservar CKS e os vínculos com KCNA/KCSA. |
 | E2 | Perguntas por lição, revisão de módulo, simulados e revisão espaçada de erros. | Implementado localmente. A revisão filtra por KCNA e KCSA sem duplicar respostas ou alterar prazos de itens ocultos. |
-| E3 | Progresso, checklist, revisão, histórico de respostas, backup e restauração com prévia. | Retomar o passo após reabrir, guardar favoritos e oferecer opção explícita de zerar progresso. |
+| E3 | Progresso, checklist, revisão, histórico de respostas, backup e restauração com prévia. | Implementado localmente. Retomada e favoritos por passo, com reinício confirmado das lições e checklists na área de backup (ADR-020). |
 | E4 | Busca de lições. | Integrar glossário com definição, lição e fonte oficial nos dois idiomas. |
 
 A [ADR-008](adr/ADR-008-retrieval-and-spaced-review.md) tem as etapas implementadas. O conteúdo A–E da [ADR-009](adr/ADR-009-community-suggestions-mesh-delivery.md) está no código. A [ADR-010](adr/ADR-010-burmese-locale.md) continua proposta e prevê revisão linguística por módulo.

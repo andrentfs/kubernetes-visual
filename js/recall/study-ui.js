@@ -391,7 +391,18 @@
         <label>${t('Ler arquivo JSON','Read JSON file')}<input id="study-file" type="file" accept=".json,application/json"></label>
         <label>${t('Ou cole o JSON','Or paste JSON')}<textarea id="study-json" rows="5" spellcheck="false"></textarea></label>
         ${button('preview',t('Conferir dados','Preview data'),true)}
-        <div id="study-preview-body"></div>`;
+        <div id="study-preview-body"></div>
+        ${isBackup?`<details><summary>${t('Recomeçar o curso','Restart the course')}</summary>
+          <p>${t('Baixe um backup antes de continuar. Favoritos e último passo ficam apenas neste navegador.','Download a backup before continuing. Bookmarks and the last step stay in this browser only.')}</p>
+          ${button('reset-lessons',t('Zerar progresso das lições','Reset lesson progress'))}</details>`:''}`;
+      if(isBackup) el('#study-reset-lessons').onclick=()=>{
+        if(!root.confirm(t('Apagar lições concluídas, checklists e último passo neste navegador? Favoritos, notas, respostas e revisões serão mantidos.',
+          'Clear completed lessons, checklists and the last step in this browser? Bookmarks, notes, answers and reviews will be kept.')))return;
+        try{
+          for(const key of ['k8s-done','k8s-chk','k8s-last-step']) localStorage.removeItem(key);
+          location.reload();
+        }catch{status(message(new Error('storage')))}
+      };
       const area=el('#study-json'),preview=el('#study-preview-body');
       const clear=()=>{preview.innerHTML='';status('');};
       area.oninput=clear;

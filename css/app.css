@@ -1205,3 +1205,12 @@ html[data-k8s=dark] .study-share img[src$="/openai.svg"]{filter:invert(1)}
 .rv-filter{width:fit-content;max-width:100%;flex-wrap:wrap;margin-bottom:12px;font-size:13px}
 .rv-filter button{padding:9px 8px;font-variant-numeric:tabular-nums}
 .rv .rqc[hidden]{display:none}
+
+#bookmarks{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 16px;border-top:1px solid var(--line2);margin-top:14px;padding-top:8px;font-size:13px}
+.simmode #bookmarks,#bookmarks [hidden],#bookmarks span:empty{display:none}
+#bookmarks button,#bookmarks summary{font:inherit;color:inherit;cursor:pointer;padding:8px 0}
+#bookmarks button{border:0;background:none}
+#bookmarks button[aria-pressed=true]{font-weight:800}
+#bookmarks details{min-width:0;flex:1 1 120px}
+#bookmarks a{display:block;padding:8px 0;color:inherit}
+#bookmarks [aria-current]{font-weight:800}

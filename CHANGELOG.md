@@ -4,6 +4,9 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Lesson navigation
+- Resume the last step on the home page, bookmark steps and restart lesson progress from Backup. Bookmarks and reading position stay on this browser.
+
 ### Spaced review
 - Filter due questions by KCNA or KCSA. Shared questions count once and keep the same answer across filters.
 
