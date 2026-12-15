@@ -6,7 +6,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ### Shift review and localization
 - Review evidence from the current shift timeline without adding course points. Identical alerts no longer trigger repeated live region updates.
-- Generate a local Burmese review preview with English fallback. Draft translations stay outside the Pages package.
+- Publish a Burmese translation preview with English source text and shareable links for individual corrections. The course language selector still offers Portuguese and English.
 
 ### Lesson navigation
 - Choose from seven learning paths in the sidebar and look up 15 glossary terms with lesson links and official references in Portuguese and English.

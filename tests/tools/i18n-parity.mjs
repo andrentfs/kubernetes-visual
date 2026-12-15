@@ -42,7 +42,7 @@ console.log(`✓ Paridade PT/EN: ${lessons.length} lições, ${total} passos em 
 try{
   const {draftCoverage}=await import('./locale-audit.mjs');
   const groups=Object.entries(draftCoverage()).filter(([,missing])=>missing.length);
-  console.log('MY · rascunho fora do site · campos pendentes por seção');
+  console.log('MY · prévia para revisão · campos pendentes por seção');
   console.log(groups.map(([id,list])=>id+' '+list.length).join(' · ')||'Nenhum campo ausente');
   if(process.argv.includes('--missing'))for(const [,list] of groups)console.log(list.join('\n'));
 }catch(e){

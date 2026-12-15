@@ -6,6 +6,7 @@ out=build/pages
 mkdir -p build
 mkdir "$out"
 cp -R index.html favicon.svg robots.txt sitemap.xml assets css data i18n js licao en "$out/"
+node scripts/review-my.mjs --pages
 if find "$out" -type l -print -quit | grep -q .; then
   echo "Symlinks are not allowed in the Pages artifact" >&2
   exit 1

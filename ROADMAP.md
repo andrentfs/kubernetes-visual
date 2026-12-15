@@ -37,4 +37,4 @@ The glossary includes 15 terms in Portuguese and English. Search by term or defi
 | 5 · Learning | CKA, CKAD and CKS guides, lesson and module questions, spaced review, KCNA and KCSA practice exams, [adaptive review](docs/adaptive-review.md), optional AI prompts, local history, progress transfer, bookmarks, KCNA/KCSA review filters, learning paths and glossary | Expand practical labs for CKA, CKAD and CKS |
 | 6 · Consolidation | On-demand lesson language, local font, static lesson pages, sitemap without placeholder dates and initial Lighthouse reports | Accessibility audit and follow-up performance measurements |
 
-The [Burmese language proposal](docs/adr/ADR-010-burmese-locale.md) has a draft in the repository, excluded from Pages, for the interface and introductory lesson pending language review. The [changelog](CHANGELOG.md) records product changes.
+The [Burmese language proposal](docs/adr/ADR-010-burmese-locale.md) has a public review preview (`/review-my/`) for the interface and introductory lesson pending language review. The [changelog](CHANGELOG.md) records product changes.

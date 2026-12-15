@@ -73,11 +73,18 @@ test('ADR-005 · omite a última alteração quando não há data por página',(
   assert.equal(files['sitemap.xml'].includes('<lastmod>'),false);
 });
 
-test('ADR-010 · revisão privada contém 34 aulas e mantém as nove perguntas da introdução em ordem',async()=>{
+test('ADR-010 · prévia pública contém 34 aulas e mantém as nove perguntas da introdução em ordem',async()=>{
  const {reviewPages}=await import('../../scripts/review-my.mjs');
  const {reviewGroups}=await import('../tools/locale-audit.mjs');
  const previews=reviewPages(),groups=reviewGroups();
  assert.equal(Object.keys(previews).length,36);
+ assert.match(previews['index.html'],/issues\/1"/);
+ assert.match(previews['intro.html'],/href="#les.intro.t"/);
+ for(const html of Object.values(previews)){
+  assert.match(html,/Content-Security-Policy/);
+  assert.match(html,/noindex,nofollow/);
+  assert.doesNotMatch(html,/<script/i);
+ }
  for(const id of LESSON_ORDER){
   assert.ok(previews['index.html'].includes('href="'+id+'.html"'));
   assert.match(previews[id+'.html'],/noindex,nofollow/);

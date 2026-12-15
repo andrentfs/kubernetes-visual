@@ -61,7 +61,7 @@ As cinco prévias ficam em **07. Extras → Playground de Autoscaling → Plant�
 
 ## 4. Confira o que continua separado
 
-O sorteio usa apenas os sete ambientes originais. Os plantões não dão pontos em [Meu desempenho](http://localhost:8082/#desempenho). Os números simulados servem para estudo. A eficácia pedagógica, a tradução para birmanês e a integração dos plantões às notas continuam pendentes. As mudanças desta rodada permanecem locais.
+O sorteio usa apenas os sete ambientes originais. Os plantões não dão pontos em [Meu desempenho](http://localhost:8082/#desempenho). Os números simulados servem para estudo. A eficácia pedagógica, a tradução para birmanês e a integração dos plantões às notas continuam pendentes.
 
 ## Compare duas estratégias
 
@@ -88,7 +88,7 @@ Esse roteiro não contém resultados de alunos. Um único acerto não comprova r
 ## Verificação técnica
 
 - `make test` passou com 219 testes unitários, paridade PT/EN e 175 testes de navegador. O teste de layout exclusivo de desktop foi ignorado no projeto mobile.
-- `make manifests` validou os 28 manifestos com kubeconform. O pacote temporário contém 69 páginas HTML, incluindo a inicial, sem os rascunhos em birmanês.
+- `make manifests` validou os 28 manifestos com kubeconform. O pacote temporário contém 105 páginas HTML. As 36 páginas em `/review-my/` exibem o rascunho em birmanês para revisão. Os arquivos-fonte de tradução ficam fora do pacote.
 - Esta rodada não repetiu as varreduras de segurança nem publicou o site.
 
 | ADR | O que conferir no piloto local |
