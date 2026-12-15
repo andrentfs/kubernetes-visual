@@ -4,13 +4,21 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Shift review and localization
+- Review evidence from the current shift timeline without adding course points. Identical alerts no longer trigger repeated live region updates.
+- Generate a local Burmese review preview with English fallback. Draft translations stay outside the Pages package.
+
 ### Lesson navigation
+- Choose from seven learning paths in the sidebar and look up 15 glossary terms with lesson links and official references in Portuguese and English.
 - Resume the last step on the home page, bookmark steps and restart lesson progress from Backup. Bookmarks and reading position stay on this browser.
 
 ### Spaced review
 - Filter due questions by KCNA or KCSA. Shared questions count once and keep the same answer across filters.
 
 ### Simulated terminal
+- Expand the lesson terminal and type `help jq` or `help jsonpath` for guided practice with live Pod data. Inspect fields with `kubectl explain` and compare filters in nine steps.
+- Edit replicas and image together with `k edit deploy/api` in compatible Pods and Scaling steps. Preview changes and correct invalid fields before applying. Use `vim file.yaml` to edit a lesson file separately.
+- Compare saved output with live queries using `diff -u`, sort numbers and count duplicates. Try `help pods` for editable examples. In lessons, Ctrl+R searches history and Escape restores the draft.
 - Practice changing replicas and images in supported Pods and Scaling scenes. Restore the diagram without deleting saved files.
 - Verify a fix from saved command output in incident labs. Only displayed lines from the current revision count.
 - Save lesson snapshots in virtual files, filter them with pipes and page through results with `more`. Type `help` for examples.

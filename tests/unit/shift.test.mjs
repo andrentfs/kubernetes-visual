@@ -341,3 +341,107 @@ test('Compras contam uma vez por intervalo, mesmo com reconexões e retorno no t
   change({pool:4});
   assert.equal(sim.get().state.shift.offered,360*30);
 });
+
+test('ADR-035 · P1 reproduz o impacto e exige quatro amostras sob carga',()=>{
+  const {sim,change}=K8SScaling.create('drill','01');
+  const start=sim.get().state;
+  assert.equal(start.rps,900);
+  assert.equal(start.ready,12);
+  assert.equal(start.request,250);
+  assert.equal((100*start.shift.sample.ok).toFixed(1),'66.7');
+  assert.equal(start.shift.sample.latency,2790);
+  change({max:23});
+  const first=sim.stepForward().state;
+  assert.equal(first.ready,23);
+  assert.equal(first.shift.sample.ok,1);
+  assert.equal(first.shift.sample.latency,200);
+  assert.equal(first.shift.stable,1);
+  assert.equal(first.shift.failed,9000);
+  assert.equal(first.shift.outside,30);
+  change({response:'verify'});
+  assert.equal(sim.get().state.shift.checked,false);
+  sim.stepForward();
+  change({response:'verify'});
+  assert.equal(sim.get().state.shift.checked,true);
+  change({metrics:false});
+  assert.equal(sim.get().state.shift.checked,false);
+  assert.equal(sim.get().state.shift.stable,0);
+});
+
+test('ADR-036 · a fatura segue as máquinas ativas e o replay descarta o ramo caro',()=>{
+  const {sim,change,preview}=K8SScaling.create('drill','01');
+  const first=sim.get();
+  assert.equal(preview({pinned:23}).rate,58);
+  assert.equal(preview({pinned:28}).rate,66);
+  assert.deepEqual(sim.get(),first);
+  change({pinned:28});
+  const peak=sim.stepForward();
+  assert.equal(peak.state.shift.lastRate,66);
+  assert.equal(peak.state.spend,30*30/3600);
+  change({pinned:23});
+  const reduced=sim.get().state;
+  assert.equal(reduced.shift.lastRate,66);
+  assert.equal(reduced.shift.over,15);
+  assert.equal(reduced.spend,(30*30+66*15)/3600);
+  change({consolidate:true});
+  const after=sim.get();
+  assert.equal(reduced.shift.lastRate-after.state.shift.lastRate,8);
+  assert.equal(after.state.shift.peak,66);
+  assert.equal(after.state.shift.over,30);
+  assert.deepEqual(sim.seek(peak.t),peak);
+  assert.deepEqual(sim.seek(after.t),after);
+  sim.seek(0);
+  change({pinned:23});
+  const alternative=sim.seek(after.t).state;
+  assert.equal(alternative.shift.peak,58);
+  assert.equal(alternative.shift.over,0);
+  assert.ok(alternative.spend<after.state.spend);
+  assert.equal(alternative.shift.log.some(e=>e.id==='budget'),false);
+});
+
+test('ADR-034/038 · reconhecimento atrasado, nova decisão e alerta único em cada semente',()=>{
+  for(let seed=1;seed<=9;seed++){
+    const {sim,change}=K8SScaling.create('drill','12/'+seed);
+    const {at}=sim.get().state.scenario;
+    sim.seek(at+60);
+    change({response:'ack'});
+    const late=sim.get();
+    assert.equal(late.state.shift.ack,75);
+    assert.equal(late.state.shift.log.filter(e=>e.id==='page').length,1);
+    sim.seek(at-15);
+    assert.deepEqual(sim.seek(late.t),late);
+    sim.seek(at);
+    change({response:'ack'});
+    const early=sim.seek(late.t).state.shift;
+    assert.equal(early.ack,15);
+    for(const id of ['page','ack','finance','product'])assert.equal(early.log.filter(e=>e.id===id).length,1,id);
+  }
+});
+
+test('ADR-037 · evidências por dimensão não acumulam duplicatas nem carregam mensagens privadas',()=>{
+  const {SREShift,K8SScaling:model}=loadSite(['js/sim/engine.js','js/sim/scaling.js','js/sim/shift.js']);
+  const {sim,change}=model.create('drill','01');
+  const current=()=>SREShift.evidence(sim.get().state);
+  const send=(response,to)=>change({response,to,note:'somente no canal'});
+  send('ack');send('inspect');send('capacity');send('capacity');
+  assert.equal(current().confirmed,1);
+  change({max:23});sim.seek(180);send('verify');
+  const peak=sim.get();
+  assert.ok(current().peak);
+  assert.equal(current().normal,false);
+  change({rps:60});sim.seek(315);send('verify');
+  send('resolved','product');send('resolved','product');
+  assert.equal(current().recipients,1);
+  send('resolved','infra');
+  assert.equal(current().recipients,2);
+  assert.ok(current().normal);
+  assert.doesNotMatch(JSON.stringify(current()),/somente no canal/);
+  sim.seek(peak.t);
+  change({metrics:false});
+  assert.equal(current().recipients,0);
+  assert.equal(current().normal,false);
+  assert.ok(current().peak);
+  sim.seek(0);
+  assert.equal(current().confirmed,0);
+  assert.equal(current().peak,false);
+});

@@ -7,8 +7,8 @@ O índice resume o estado observado no repositório. A última coluna aponta par
 ## Fechamento do ciclo local
 
 - **001–009, 011–026 e 040** · Entregas presentes no repositório. As decisões de publicação das ADRs 001, 005 e 021 são regidas pela 024. As ADRs 011 e 023 ainda pedem observação de alunos para aferir o aprendizado.
-- **033–039** · Pilotos disponíveis para validação. Os seis grupos de plantão têm exemplos, com 7 ambientes no sorteio e 5 prévias. Os 18 exercícios candidatos da 038 não equivalem a 18 exercícios entregues. O terminal cobre as operações modeladas da 039.
-- **010** · Proposta parcial. A preparação técnica permite conferir lacunas. O novo idioma permanece indisponível até a tradução, revisão e decisão de publicação.
+- **033–039** · Sete pilotos com testes locais aprovados. A validação com alunos continua aberta. Os seis grupos de plantão têm exemplos, com 7 ambientes no sorteio e 5 prévias. Os 18 exercícios candidatos da 038 não equivalem a 18 exercícios entregues. O terminal cobre as operações modeladas da 039.
+- **010** · Proposta parcial. Interface do catálogo e lição introdutória em rascunho fora do site. Restam 33 lições para completar. O novo idioma permanece indisponível até a tradução, revisão e decisão de publicação.
 
 Para avaliar os pilotos, use o [roteiro de validação](../VALIDACAO-LOCAL.md). O painel do curso não recebe pontos de plantão. A criação de competências e a deduplicação precisam de validação antes de qualquer integração.
 
@@ -25,7 +25,7 @@ Para avaliar os pilotos, use o [roteiro de validação](../VALIDACAO-LOCAL.md). 
 | [007 Licenças](ADR-007-license.md) | MIT para código e CC BY 4.0 para conteúdo. | [LICENSE](../../LICENSE) · [LICENSE-CONTENT.md](../../LICENSE-CONTENT.md) |
 | [008 Recuperação ativa](ADR-008-retrieval-and-spaced-review.md) | Perguntas, agendamento e revisão com filtros KCNA e KCSA. | [recall.test.mjs](../../tests/unit/recall.test.mjs) · [srs.test.mjs](../../tests/unit/srs.test.mjs) |
 | [009 Extras da comunidade](ADR-009-community-suggestions-mesh-delivery.md) | Conteúdo A–E e changelog presentes. Comunicação externa não verificada. | [extras-references.md](../../docs/extras-references.md) · [CHANGELOG.md](../../CHANGELOG.md) |
-| [010 Birmanês](ADR-010-burmese-locale.md) | Proposta parcial. Registro, leitura por ID, auditoria de lacunas e geração parametrizada em PT e EN. Tradução e aceite pendentes. | [locales.js](../../js/locales.js) · [pages.test.mjs](../../tests/unit/pages.test.mjs) |
+| [010 Birmanês](ADR-010-burmese-locale.md) | Proposta parcial. Prévia local com fallback em inglês, auditoria por campo e perguntas por ID. Revisão linguística pendente. | [locales.js](../../js/locales.js) · [pages.test.mjs](../../tests/unit/pages.test.mjs) |
 | [011 Incidentes](ADR-011-guided-incidents.md) | 16 casos no catálogo. Validação pedagógica pendente. | [catalog.test.mjs](../../tests/unit/catalog.test.mjs) |
 | [012 Sessões do terminal](ADR-012-terminal-sessions.md) | Isolamento e evidências por linha, revisão e página. | [incidents.test.mjs](../../tests/unit/incidents.test.mjs) |
 | [013 Caminho de rede](ADR-013-packet-path.md) | Seleção de endpoints e rastreamento de requisições. | [packet.spec.mjs](../../tests/e2e/packet.spec.mjs) |
@@ -43,10 +43,10 @@ Para avaliar os pilotos, use o [roteiro de validação](../VALIDACAO-LOCAL.md). 
 | [025 YAML](ADR-025-deployment-yaml.md) | Exercícios visuais e distribuição de pods compartilhada com a prática da 039. | [yaml.spec.mjs](../../tests/e2e/yaml.spec.mjs) |
 | [026 Autoscaling](ADR-026-autoscaling.md) | HPA, VPA, KEDA e capacidade em Extras. Tempos e tarifas didáticos. | [scaling.spec.mjs](../../tests/e2e/scaling.spec.mjs) |
 | [033 Plantões](ADR-033-sre-shifts.md) | Sete ambientes no sorteio e cinco prévias opcionais. A prévia 11 inclui agendamento por memória. Falta validação pedagógica. | [shift.js](../../js/sim/shift.js) |
-| [034 Comunicação](ADR-034-simulated-alerts.md) | Canal simulado, destinatários e confirmação de avisos. | [shift.spec.mjs](../../tests/e2e/shift.spec.mjs) |
+| [034 Comunicação](ADR-034-simulated-alerts.md) | Canal simulado, destinatários e confirmação de avisos. Alertas idênticos preservam o texto da região ao vivo. | [shift.spec.mjs](../../tests/e2e/shift.spec.mjs) |
 | [035 Serviço](ADR-035-service-objectives.md) | Balanço de compras, p95 estimado, estabilidade e fila de reconexões. Valores didáticos. | [shift.test.mjs](../../tests/unit/shift.test.mjs) |
 | [036 Custos](ADR-036-simulated-costs.md) | Custo projetado, acumulado e prévia de exceção com prazo. | [scaling.js](../../js/sim/scaling.js) · [shift.test.mjs](../../tests/unit/shift.test.mjs) |
-| [037 Análise do plantão](ADR-037-shift-review.md) | Relatório, comparação na aba e prévia de IA sem pontuação no painel. Integração depende de critérios validados. | [shift.spec.mjs](../../tests/e2e/shift.spec.mjs) |
+| [037 Análise do plantão](ADR-037-shift-review.md) | Relatório com evidências da tentativa, comparação na aba e prévia de IA sem pontuação no painel. Integração depende de critérios validados. | [shift.spec.mjs](../../tests/e2e/shift.spec.mjs) |
 | [038 Surpresas](ADR-038-surprise-shifts.md) | Sorteio sem reposição e causas combinadas. A prévia 12 inclui nove variantes com alertas temporizados. | [shift.test.mjs](../../tests/unit/shift.test.mjs) |
-| [039 Terminal avançado](ADR-039-advanced-terminal.md) | Arquivos, sugestões e piloto de Deployment com diagrama e missões. Tab completa caminhos com espaços entre aspas. Escopo de comandos limitado. | [terminal.spec.mjs](../../tests/e2e/terminal.spec.mjs) · [incidents.spec.mjs](../../tests/e2e/incidents.spec.mjs) |
+| [039 Terminal avançado](ADR-039-advanced-terminal.md) | Arquivos, sugestões e piloto de Deployment com diagrama e missões. Tab completa caminhos com espaços entre aspas. O [guia de jq e JSONPath](../guides/jq-jsonpath.md) acompanha o subconjunto simulado. | [terminal.spec.mjs](../../tests/e2e/terminal.spec.mjs) · [incidents.spec.mjs](../../tests/e2e/incidents.spec.mjs) |
 | [040 Testes por impacto](ADR-040-selective-tests.md) | Grupos seletivos e duas partições disjuntas. A validação local usa dois processos no mesmo host. | [test-impact.test.mjs](../../tests/unit/test-impact.test.mjs) |

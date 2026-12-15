@@ -118,12 +118,12 @@ A [ADR-033](adr/ADR-033-sre-shifts.md) organiza seis grupos de incidentes. Há s
 
 | ID | Entregue | Próximo resultado verificável |
 |---|---|---|
-| E1 | Páginas, dicas e checklist CKA, CKAD e CKS. | Organizar Fundamentos, CKA, CKAD, Redes, Troubleshooting e Operações avançadas com pré-requisitos, objetivos e navegação por trilha. Preservar CKS e os vínculos com KCNA/KCSA. |
+| E1 | Páginas, dicas e checklist CKA, CKAD e CKS. | Implementado localmente. Sete trilhas no menu do curso, incluindo CKS, com objetivos, pré-requisitos sugeridos, progresso compartilhado e links próprios ao lado dos favoritos. A seleção da trilha dura até recarregar a página. |
 | E2 | Perguntas por lição, revisão de módulo, simulados e revisão espaçada de erros. | Implementado localmente. A revisão filtra por KCNA e KCSA sem duplicar respostas ou alterar prazos de itens ocultos. |
 | E3 | Progresso, checklist, revisão, histórico de respostas, backup e restauração com prévia. | Implementado localmente. Retomada e favoritos por passo, com reinício confirmado das lições e checklists na área de backup (ADR-020). |
-| E4 | Busca de lições. | Integrar glossário com definição, lição e fonte oficial nos dois idiomas. |
+| E4 | Busca de lições. | Implementado localmente. Glossário PT/EN com 15 verbetes, definição, lição e fonte oficial. Busca por termo no cabeçalho e por termo ou definição no glossário. |
 
-A [ADR-008](adr/ADR-008-retrieval-and-spaced-review.md) tem as etapas implementadas. O conteúdo A–E da [ADR-009](adr/ADR-009-community-suggestions-mesh-delivery.md) está no código. A [ADR-010](adr/ADR-010-burmese-locale.md) continua proposta e prevê revisão linguística por módulo.
+A [ADR-008](adr/ADR-008-retrieval-and-spaced-review.md) tem as etapas implementadas. O conteúdo A–E da [ADR-009](adr/ADR-009-community-suggestions-mesh-delivery.md) está no código. A [ADR-010](adr/ADR-010-burmese-locale.md) tem uma prévia local da interface e da introdução. Faltam completar 33 lições e revisar cada módulo.
 
 ### Fase 6 — Consolidação
 

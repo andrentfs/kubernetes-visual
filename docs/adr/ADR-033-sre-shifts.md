@@ -134,3 +134,9 @@ Em todas as etapas, testar funções do modelo com entradas fixas e reproduzir o
 ## Alternativas e consequências
 
 Estender cada caso com uma sequência fixa de botões facilitaria os testes, mas penalizaria outras soluções válidas. Um cluster real daria maior fidelidade e exigiria infraestrutura, custos e isolamento por aluno. O modelo determinístico permite comparar decisões no mesmo cenário e manter o site estático. Em troca, cada novo mecanismo exige hipóteses explícitas e revisão pedagógica para evitar ensinar uma simplificação como regra universal.
+
+## Evidências desta tentativa
+
+O relatório mostra a investigação, causas confirmadas sem duplicação, teste de compra no pico, verificação atual em carga normal, destinatários avisados e tempo acima do orçamento. Ao voltar na linha do tempo, o cálculo considera apenas o trecho ativo. O resumo é calculado em memória e dispensa IA. Nenhum ponto é enviado ao painel.
+
+Os [testes do simulador](../../tests/unit/shift.test.mjs) cobrem o recálculo e os [testes de navegador](../../tests/e2e/shift.spec.mjs) verificam o relatório e os avisos.

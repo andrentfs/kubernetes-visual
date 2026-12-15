@@ -72,3 +72,28 @@ test('ADR-010 · catálogo por ID preserva gabarito e usa opção original se a 
 test('ADR-005 · omite a última alteração quando não há data por página',()=>{
   assert.equal(files['sitemap.xml'].includes('<lastmod>'),false);
 });
+
+test('ADR-010 · revisão privada contém 34 aulas e mantém as nove perguntas da introdução em ordem',async()=>{
+ const {reviewPages}=await import('../../scripts/review-my.mjs');
+ const {reviewGroups}=await import('../tools/locale-audit.mjs');
+ const previews=reviewPages(),groups=reviewGroups();
+ assert.equal(Object.keys(previews).length,36);
+ for(const id of LESSON_ORDER){
+  assert.ok(previews['index.html'].includes('href="'+id+'.html"'));
+  assert.match(previews[id+'.html'],/noindex,nofollow/);
+  assert.doesNotMatch(previews[id+'.html'],/<script/i);
+ }
+ assert.ok(groups.intro.some(row=>row.path==='les.intro.t'&&row.valid));
+ assert.ok(groups.intro.some(row=>/^recall\..+\.q$/.test(row.path)&&row.valid));
+ assert.match(previews['intro.html'],/lang="my"/);
+ assert.match(previews['cluster.html'],/EN fallback/);
+ assert.ok(!files['sitemap.xml'].includes('/my/'));
+ const w=loadSite(['i18n/labels.js','i18n/en.js','drafts/my/my.js','drafts/my/my-data.js','data/recall/exams.js','data/recall/m01.js']);
+ assert.deepEqual(w.TXT.my.les.intro.goals.map(g=>g[1]),w.TXT.en.les.intro.goals.map(g=>g[1]));
+ for(const [id,draft] of Object.entries(w.RECALL_MY)){
+  const q=w.RECALL.find(item=>item.id===id);
+  assert.ok(q,id);
+  assert.equal(draft.opts?.length,q.opts?.length);
+  assert.ok(Object.keys(draft).every(k=>['q','why','opts'].includes(k)));
+ }
+});

@@ -187,6 +187,9 @@ for(const lang of ['pt','en'])test('T3.4 · live Deployment and scene restore ·
  await expect(status).toContainText('4/4');
  await expect(page.locator('#mets')).toContainText('4/4');
  await expect(page.locator('#cap')).toContainText('4/4');
+ await run('k get deploy api -o yaml | diff -u salvo.yaml -');
+ await expect(page.locator('#term .tout .tg').filter({hasText:'replicas: 4'})).toBeVisible();
+ await expect(page.locator('#term .tout .tr').filter({hasText:'replicas: 2'})).toBeVisible();
  await run('echo "api 4/4"');
  await run('k get deploy api > resultado');
  await expect(page.locator('.tdisc')).not.toHaveClass(/verified/);
@@ -214,5 +217,144 @@ for(const lang of ['pt','en'])test('T3.4 · live Deployment and scene restore ·
  await go(page,'escala-2');
  await expect(status).toBeHidden();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(errors).toEqual([]);
+});
+
+test('history restores drafts and diff completes filenames without running',async({page})=>{
+ const errors=await open(page,'pods-7');
+ const input=page.locator('#term input');
+ for(const cmd of ['echo first > snapshot.txt','echo second','echo third']){
+  await input.fill(cmd);
+  await input.press('Enter');
+ }
+ await expect(page.locator('#term .tout .cm')).toHaveCount(3);
+ await input.fill('echo');
+ await input.press('Control+r');
+ await expect(input).toHaveValue('echo third');
+ await input.press('Control+r');
+ await expect(input).toHaveValue('echo second');
+ await input.press('Escape');
+ await expect(input).toHaveValue('echo');
+ await input.fill('draft');
+ await input.press('ArrowUp');
+ await input.press('ArrowDown');
+ await expect(input).toHaveValue('draft');
+ await input.fill('diff -q snap');
+ await input.press('Tab');
+ await expect(input).toHaveValue('diff -q snapshot.txt ');
+ await expect(page.locator('#term .tout .cm')).toHaveCount(3);
+ expect(errors).toEqual([]);
+});
+
+for(const lang of ['pt','en'])test('help pods · editable examples · '+lang,async({page})=>{
+ await page.setViewportSize({width:375,height:812});
+ const errors=await open(page,'pods-1',lang);
+ const term=page.locator('#term'),input=term.locator('input');
+ await term.getByRole('button',{name:'help pods',exact:true}).click();
+ const examples=term.locator('.exercise button');
+ await expect(examples).toHaveCount(4);
+ await examples.first().click();
+ await expect(input).toHaveValue('k get pods -A --no-headers > pods.txt');
+ await expect(input).toBeFocused();
+ await expect(term.locator('.tout .cm')).toHaveCount(1);
+ await input.press('Enter');
+ await examples.nth(1).click();
+ await input.press('Enter');
+ await expect(term.locator('.tout > div').last()).toHaveText(/^[1-9]\d*$/);
+ expect(await term.evaluate(t=>t.scrollWidth<=t.clientWidth)).toBeTruthy();
+ expect(errors).toEqual([]);
+});
+
+for(const lang of ['pt','en'])test('kubectl edit · validate, commit and discard · '+lang,async({page})=>{
+ if(lang==='en')await page.setViewportSize({width:390,height:844});
+ const errors=await open(page,'escala-1',lang);
+ const input=page.locator('#term input'),editor=page.locator('.term-editor'),field=editor.locator('textarea');
+ const run=async cmd=>{await input.fill(cmd);await input.press('Enter')};
+ await input.fill('k ed');
+ await input.press('Tab');
+ await expect(input).toHaveValue('k edit ');
+ await run('k edit deploy/api');
+ await expect(field).toBeFocused();
+ await expect(field).toHaveValue(/replicas: 2/);
+ const original=await field.inputValue();
+ await field.fill(original.replace('replicas: 2','replicas: 13'));
+ await editor.locator('[data-save]').click();
+ await expect(editor.locator('output')).toContainText('12');
+ await expect(field).toHaveValue(/replicas: 13/);
+ await expect(page.locator('.tscene')).toBeHidden();
+ await field.fill(original.replace('replicas: 2','replicas: 4').replace(/image: .+/,'image: loja/api:5'));
+ await expect(editor.locator('output')).toContainText('2 → 4');
+ expect(await editor.evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true);
+ await field.press('Escape');
+ await expect(field).toHaveAttribute('readonly','');
+ await page.keyboard.type(':wq');
+ await page.keyboard.press('Enter');
+ await expect(editor).toHaveCount(0);
+ await expect(input).toBeFocused();
+ await expect(page.locator('.tscene')).toContainText('loja/api:5');
+ await expect(page.locator('#fg .ent[data-eid^="practice-"]:not(._gone)')).toHaveCount(4);
+ await expect(page.locator('.tscene')).toContainText('4/4');
+ await run('kubectl edit deployment api');
+ await field.fill('bad');
+ await editor.locator('[data-close]').click();
+ await expect(editor).toBeVisible();
+ await editor.locator('[data-close]').click();
+ await expect(editor).toHaveCount(0);
+ await expect(page.locator('.tscene')).toContainText('4/4');
+ await run('k get deploy api -o yaml > copy.yaml');
+ await run('vim copy.yaml');
+ await expect(field).toHaveValue(/replicas: 4/);
+ await field.fill((await field.inputValue()).replace('replicas: 4','replicas: 1'));
+ await field.press('Control+s');
+ await expect(editor).toHaveCount(0);
+ await expect(page.locator('.tscene')).toContainText('4/4');
+ await run('k apply -f copy.yaml');
+ await expect(page.locator('.tscene')).toContainText('1/1');
+ expect(errors).toEqual([]);
+});
+
+for(const lang of ['pt','en'])test('jq and JSONPath · guided comparison and full screen · '+lang,async({page})=>{
+ if(lang==='en')await page.setViewportSize({width:375,height:812});
+ const errors=await open(page,'escala-1',lang);
+ const term=page.locator('#term'),guide=term.locator('.query-guide'),input=term.locator('.tin input');
+ await term.locator('.term-expand').click();
+ await expect(page.locator('.term-wide')).toBeVisible();
+ await guide.locator('summary').click();
+ const next=guide.locator('[data-next]'),fill=guide.locator('[data-fill]');
+ const answers=[];
+ for(let i=0;i<8;i++){
+  await fill.click();
+  await expect(input).toBeFocused();
+  expect(await input.inputValue()).toMatch(/^k (get|explain)/);
+  await input.press('Enter');
+  await expect(guide.locator('output')).not.toHaveText(/Enter/);
+  await expect(term.locator('.tout .cm')).toHaveCount(i+1);
+  await expect(term.locator('.tout .er')).toHaveCount(0);
+  if(i===0)await expect(term.locator('.tout .ty').filter({hasText:'"items"'})).toBeInViewport();
+  if(i===3||i===4){
+   await expect(term.locator('.tout > div').last()).toContainText('api-');
+   answers.push(await term.locator('.tout .cm').last().evaluate(el=>{
+    const parts=[];
+    for(let e=el.nextElementSibling;e;e=e.nextElementSibling)parts.push(e.textContent);
+    return parts.join(' ').trim();
+   }));
+  }
+  await next.click();
+ }
+ expect(answers[0]).toEqual(answers[1]);
+ await expect(guide.locator('code')).toBeHidden();
+ await fill.click();
+ await expect(guide.locator('code')).toContainText('nodeName');
+ await fill.click();await fill.click();
+ await input.press('Enter');
+ await expect(guide.locator('output')).toContainText(/Acertou|Correct/);
+ await input.fill("k get pods -o jsonpath='{.items[*].spec.nodeName}'");
+ await input.press('Enter');
+ await expect(term.locator('.tout .cm')).toHaveCount(10);
+ await expect(guide.locator('output')).toContainText(/Acertou|Correct/);
+ expect(await term.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+ await input.press('Escape');
+ await expect(page.locator('.term-wide')).toBeHidden();
+ await expect(term.locator('.tout .cm')).toHaveCount(10);
  expect(errors).toEqual([]);
 });

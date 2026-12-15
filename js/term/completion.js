@@ -34,6 +34,9 @@
       list.push('version','top pods','top nodes','auth can-i list pods','get pods -n kube-system');
     }
     const vocabulary=list.map(prefix);
+    if(!lab)vocabulary.push('vim','vi','jq','help jq','help jsonpath','kubectl explain pod.status.phase','kubectl explain pod.spec.containers','kubectl explain deployment.spec.replicas');
+    if(s.lesson==='pods')vocabulary.push('help pods');
+    vocabulary.push('diff -u','diff -q','sort','uniq','wc -l');
     if(!lab&&s.so?.chips){
       // Lesson suggestions already include the executable. Skip unresolved scene tokens.
       vocabulary.push(...s.so.chips.filter(c=>!c.includes('$')));
@@ -99,11 +102,13 @@
       if(['get','describe','patch','scale'].includes(verb)&&normalized.length===3&&
         (aliases[kind]||kind)==='deployments')suggest(deployments);
       const last=normalized.at(-1);
-      if(verb==='get'&&['-o','--output'].includes(last))suggest(['wide','yaml']);
+      if(verb==='get'&&['-o','--output'].includes(last))suggest(['wide','yaml',...(['pods','deployments'].includes(aliases[kind]||kind)?['json','jsonpath=']:[])]);
       if(verb==='create'&&['deployment','deploy'].includes(kind)&&normalized.length>=4)suggest(['--image=','--replicas=']);
       if(verb==='scale'&&kind)suggest(['--replicas=']);
       if(s.editableApi&&(!namespace||namespace==='default')){
-        if(normalized.length===1)suggest(['apply']);
+        if(normalized.length===1)suggest(['apply','edit']);
+        if(verb==='edit'&&normalized.length===2)suggest(['deploy/api','deployment/api','deployment']);
+        if(verb==='edit'&&normalized.length===3&&(aliases[kind]||kind)==='deployments')suggest(['api']);
         if(verb==='apply'&&normalized.length===2)suggest(['-f']);
         if(['rollout','set'].includes(verb)&&normalized.length===4&&(aliases[last]||last)==='deployments')suggest(deployments);
         if(/^(?:deploy|deployments?)(?:\/| )api$/.test(normalized.slice(3).join(' '))){
@@ -163,7 +168,7 @@
       start=text.length-fragment.length;
       end=text.length+input.value.slice(text.length).match(/^[^\s|<>]*/)[0].length;
       const quoted=/(?:^|[\s<>])(?:"([^"\\]*)|'([^']*))$/.exec(text);
-      if(files&&quoted&&(/^(?:cd|ls|cp|mv|rm|touch|cat|tac|more|less|head|tail|tee)\s/.test(segment)||
+      if(files&&quoted&&(/^(?:vi|vim|cd|ls|cp|mv|rm|touch|cat|tac|more|less|head|tail|tee|diff|sort|uniq|wc)\s/.test(segment)||
         /(?:>>?|<|apply (?:-f|--filename))\s*$/.test(text.slice(0,cursor-(quoted[1]??quoted[2]).length-1)))){
         const quote=quoted[1]!=null?'"':"'",part=quoted[1]??quoted[2];
         start=cursor-part.length-1;
@@ -171,10 +176,10 @@
         end=closing<0?cursor:closing+1;
         options=files(part).filter(name=>name.startsWith(part)&&name!==part&&!name.includes(quote)&&
           (!segment.startsWith('cd ')||name.endsWith('/'))).map(name=>quote+name+(name.endsWith('/')?'':quote));
-      }else if(files&&(/^(?:k|kubectl) apply (?:-f|--filename) \S*$/.test(segment)||/(?:>>?|<)\s*[^\s|<>]*$/.test(text)||/^(?:cd|ls|cp|mv|rm|touch|cat|tac|more|less|head|tail|tee)\s/.test(segment))){
+      }else if(files&&(/^(?:k|kubectl) apply (?:-f|--filename) \S*$/.test(segment)||/(?:>>?|<)\s*[^\s|<>]*$/.test(text)||/^(?:vi|vim|cd|ls|cp|mv|rm|touch|cat|tac|more|less|head|tail|tee|diff|sort|uniq|wc)\s/.test(segment))){
         options=files(fragment).filter(name=>name.startsWith(fragment)&&name!==fragment&&(!segment.startsWith('cd ')||name.endsWith('/'))).map(name=>name.replace(/([\\\s"'|<>;&])/g,'\\$1'));
       }else if(files&&text.includes('|')&&!segment.includes(' ')){
-        options=window.K8SPracticeShell.filters.filter(cmd=>cmd.startsWith(segment)&&cmd!==segment);
+        options=window.K8SPracticeShell.filters.filter(cmd=>(cmd!=='jq'||read().lesson!=='incident')&&cmd.startsWith(segment)&&cmd!==segment);
       }else options=suggestions(text,read());
       if(!options.length)return;
       menu.replaceChildren();

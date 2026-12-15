@@ -39,7 +39,7 @@
     if(c.ramRequest)s.ramRequest=c.ramRequest;
     const ready=Math.min(c.pods,window.K8SScaling.slots(s,1000)*c.nodes);
     const available=c.cause!=='telemetry';
-    Object.assign(s,{scenario:{...c,id},rps:c.peak,delivered:c.peak,demand:c.peak*5,
+    Object.assign(s,{scenario:{version:1,...c,id},rps:c.peak,delivered:c.peak,demand:c.peak*5,
       desired:c.pods,max:c.max,nodes:Array(c.nodes).fill(1000),metrics:available,
       policy:(c.cause==='scheduling'||c.ramRequest)?'fixed':'karpenter',pool:16,
       measured:ready,sample:available?c.peak*2/ready:null,raw:available?Math.ceil(c.peak/40):null,
@@ -300,6 +300,33 @@
     return t('Compras recebidas','Incoming purchases')+' · '+d.offered+' · '+
       t('Concluídas','Completed')+' '+(d.offered-d.failed)+' · '+t('Recusadas','Rejected')+' '+d.failed;
   }
+  // Derive one observation per dimension from the active timeline only.
+  // No grade, persistent record, user message or attachment to the AI prompt.
+  function evidence(s){
+    const d=s.shift;
+    return {
+      inspected:!!d.inspected,
+      confirmed:new Set(d.confirmed).size,
+      required:causes(s.scenario).length,
+      peak:d.log.some(e=>e.id==='tested'),
+      normal:!!d.verified,
+      recipients:new Set(d.notified||[]).size,
+      over:d.over
+    };
+  }
+  function evidenceList(s){
+    const e=evidence(s);
+    const observed=ok=>ok?t('Registrado','Recorded'):t('Sem confirmação','Unconfirmed');
+    const rows=[
+      [t('Investigação','Investigation'),observed(e.inspected)],
+      [t('Causas confirmadas','Causes confirmed'),e.confirmed+' / '+e.required],
+      [t('Teste de compra no pico','Checkout tested at peak'),observed(e.peak)],
+      [t('Novo teste após o pico','Post-peak checkout retest'),observed(e.normal)],
+      [t('Destinatários com confirmação final','Recipients of final confirmation'),e.recipients+' / 2'],
+      [t('Tempo acima do orçamento','Time over budget'),clock(e.over)]
+    ];
+    return rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+  }
   function summary(s,guide){
     const d=s.shift,c=s.scenario;
     return [
@@ -429,7 +456,10 @@
         ${btn('finish','Encerrar plantão','Close shift')}</div>
       <section class="shift-report" hidden>
         <h2>${t('Relatório do plantão','Shift report')}</h2>
-        <p></p><div id="shift-compare"></div><pre></pre>
+        <p></p>
+        <details class="shift-evidence"><summary>${t('Evidências desta tentativa','Evidence from this attempt')}</summary>
+        <dl></dl><small>${t('Este resumo não altera sua nota nem o histórico do curso.','This summary does not change your score or course history.')}</small></details>
+        <div id="shift-compare"></div><pre></pre>
         <div class="shift-buttons"><button id="shift-repeat">${t('Repetir e comparar','Retry and compare')}</button></div>
         <small id="shift-repeat-hint">${t('Guarda só os indicadores desta tentativa na aba até a próxima comparação ou recarga.','Only the metrics from this attempt stay in this tab until the next comparison or reload.')}</small>
         <h2>${t('Análise com IA','AI review')}</h2>
@@ -659,28 +689,30 @@
         !s.complete?t('Restaure o HPA e aguarde 2 pods em um node.','Restore HPA and wait for 2 pods on one node.'):
         !d.verified?t('Repita o teste de compra.','Test checkout again.'):
         !canFinish(s)?pending:t('Encerre o plantão.','Close the shift.');
-      find('#sc-alert').textContent=d.closed?t('Plantão encerrado.','Shift closed.'):done?t('Tempo esgotado. Veja o relatório parcial.','Time expired. Review your partial report.'):next;
+      let automatic=d.closed?t('Plantão encerrado.','Shift closed.'):done?t('Tempo esgotado. Veja o relatório parcial.','Time expired. Review your partial report.'):next;
       find('.sc-why').textContent=t('Meta · 99% de sucesso e p95 até 500 ms. Quatro ciclos de 15 s simulados.','Goal · 99% success and p95 at most 500 ms. Four simulated 15 s intervals.')+
         (!s.metrics||!d.sample.volume?t(' Evidência insuficiente para confirmar estabilidade.',' Insufficient evidence to verify stability.'):'');
       if(s.standby){
         find('#sc-alert').dataset.level='ok';
-        find('#sc-alert').textContent=t('Clique em Rodar. O relógio pausa quando o alerta chegar.','Press Play. The clock pauses when the alert arrives.');
+        automatic=t('Clique em Rodar. O relógio pausa quando o alerta chegar.','Press Play. The clock pauses when the alert arrives.');
         back.dataset.target='#sc-play';
         back.textContent=t('Ir ao relógio ↓','Go to clock ↓');
       }
       level.value=guide.level;
       level.disabled=done;
-      const automatic=find('#sc-alert').textContent;
+      const alert=find('#sc-alert');
       const key=[s.series.at(-1).t,d.log.length,s.rps,s.ready,d.stable].join('/');
       const updateGuide=()=>{
         const manual=guide.level!=='Soft'&&!done&&!s.standby;
         hint.hidden=!manual;
-        clue.textContent=manual&&guide.visible===key?automatic:'';
-        find('#sc-alert').textContent=!manual?automatic:guide.level==='Hard'?
+        const content=manual&&guide.visible===key?automatic:'';
+        if(clue.textContent!==content)clue.textContent=content;
+        const message=!manual?automatic:guide.level==='Hard'?
           t('Use os sinais do serviço e as mensagens da equipe.','Use service metrics and team messages.'):
           !d.diagnosed?t('Compare a demanda com os recursos disponíveis.','Compare demand with available resources.'):
           !d.verified?t('Compare a estabilidade e o custo antes de avançar.','Check stability and cost before proceeding.'):
           t('Confira quem recebeu sua atualização.','Check who received your update.');
+        if(alert.textContent!==message)alert.textContent=message;
       };
       level.onchange=()=>{guide.level=level.value;guide.visible=null;updateGuide();};
       hint.onclick=()=>{guide.visible=key;guide.hints.add(key);updateGuide();};
@@ -692,6 +724,7 @@
         const updated=summary(s,guide);
         if(report.querySelector('pre').textContent!==updated){
           report.querySelector('pre').textContent=updated;
+          report.querySelector('.shift-evidence dl').innerHTML=evidenceList(s);
           prompt.hidden=true;
           feedback.textContent='';
         }
@@ -699,5 +732,5 @@
       }else{prompt.hidden=true;feedback.textContent='';}
     };
   }
-  window.SREShift={remember,configure,beforeSchedule,afterSchedule,start,advance,mount,canFinish,serviceOK,next};
+  window.SREShift={evidence,remember,configure,beforeSchedule,afterSchedule,start,advance,mount,canFinish,serviceOK,next};
 })();

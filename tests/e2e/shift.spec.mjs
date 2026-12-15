@@ -37,6 +37,8 @@ test('Extras · do chamado ao postmortem, sem mudar o progresso',async({page})=>
   await expect(page.locator('[data-reply=finish]')).toBeFocused();
   await reply('finish');
   await expect(page.locator('.shift-report pre')).toContainText('Atualizações inconsistentes 1');
+  await page.locator('.shift-evidence summary').press('Enter');
+  await expect(page.locator('.shift-evidence dd')).toHaveText(['Registrado','1 / 1','Registrado','Registrado','2 / 2','0:00']);
   await page.click('#shift-ai');
   await expect(page.locator('.shift-report textarea')).toHaveValue(/mentor SRE/);
   expect(await progress()).toEqual(before);
@@ -321,4 +323,36 @@ for(const lang of ['pt','en'])test('Orientação opcional sem avançar o relógi
   await expect(page.locator('.shift-report pre')).toContainText(/Hard · (Dicas abertas|Hints opened) 0/);
   expect(await page.locator('.scaling').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('ADR-034 · troca de idioma preserva relógio, conversa, reconhecimento e navegação por teclado',async({page})=>{
+ const errors=await open(page,'sim/oncall/01','pt');
+ const seek=page.locator('#sc-seek'),ack=page.locator('[data-reply=ack]');
+ await expect(page.locator('.shift-strip')).toHaveAttribute('role','status');
+ await expect(page.locator('.shift-feed')).toHaveAttribute('role','log');
+ await page.evaluate(()=>{
+  window.alertChanges=0;
+  new MutationObserver(()=>window.alertChanges++).observe(document.querySelector('#sc-alert'),{childList:true});
+ });
+ await page.locator('#sc-next').press('Enter');
+ await page.locator('#sc-next').press('Enter');
+ expect(await page.evaluate(()=>window.alertChanges)).toBe(0);
+ await ack.press('Enter');
+ await expect(seek).toHaveValue('45');
+ await expect(ack).toBeHidden();
+ await page.click('#langB');
+ await page.click('#langM [data-l=en]');
+ await expect(page.locator('.shift-feed')).toContainText('I have the incident');
+ await expect(seek).toHaveValue('45');
+ await expect(ack).toBeHidden();
+ await page.locator('#sc-back').press('Enter');
+ await expect(ack).toBeVisible();
+ await page.locator('#sc-next').press('Enter');
+ await expect(ack).toBeHidden();
+ await expect(page.locator('.shift-feed .shift-mine')).toHaveCount(1);
+ await seek.press('End');
+ await expect(page.locator('.shift-report pre')).toContainText('Acknowledgement 0:45');
+ await page.locator('.shift-evidence summary').click();
+ await expect(page.locator('.shift-evidence dd').first()).toHaveText('Unconfirmed');
+ expect(errors).toEqual([]);
 });

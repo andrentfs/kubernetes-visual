@@ -56,6 +56,41 @@ function create(state,{newPod,changed,lang}){
    '      containers:','      - name: api','        image: '+d.image,
    'status:','  readyReplicas: '+d.ready].join('\n');
  }
+ // Editing the exported template is intentionally narrower than applying a file.
+ // Omit status: readiness may change while the user is typing.
+ function edit(){
+  const initial=manifest().split('\nstatus:')[0],base=initial.split('\n'),opened=version;
+  function validate(value){
+   if(version!==opened)return invalid('A cena mudou. Abra o recurso novamente.','The scene changed. Reopen the resource.');
+   const rows=value.replace(/\n$/,'').split('\n');
+   let count,image;
+   for(let i=0;i<Math.max(rows.length,base.length);i++){
+    const line=rows[i]||'';
+    if(base[i]?.startsWith('  replicas: ')){
+     count=/^  replicas: +(\S+) *$/.exec(line)?.[1];
+     if(countFormat.test(count))continue;
+     return {...invalid('Use replicas de 0 a 12.','Use replicas from 0 to 12.'),line:i+1};
+    }
+    if(base[i]?.startsWith('        image: ')){
+     image=/^        image: +(\S+) *$/.exec(line)?.[1];
+     if(image&&imageFormat.test(image))continue;
+     return {...invalid('Imagem inválida.','Invalid image.'),line:i+1};
+    }
+    if(rows[i]!==base[i])return {...invalid('Altere apenas replicas e image. Preserve a indentação.',
+      'Change only replicas and image. Keep the indentation.'),line:i+1};
+   }
+   const changes=[];
+   if(Number(count)!==d.replicas)changes.push('replicas   '+d.replicas+' → '+count);
+   if(image!==d.image)changes.push('image   '+d.image+' → '+image);
+   return {count,image,txt:changes.join('\n')};
+  }
+  function save(value){
+   const check=validate(value);
+   if(check.err)return check;
+   return check.txt?reconcile(check.count,check.image,'edited'):{txt:'deployment.apps/api unchanged'};
+  }
+  return {txt:'',editor:{name:'deployment/api',initial,validate,save}};
+ }
  function execute(tokens,readFile){
   if(!['kubectl','k'].includes(tokens[0]))return;
   const args=tokens.slice(1);
@@ -63,12 +98,17 @@ function create(state,{newPod,changed,lang}){
   if(at>=0){
    const ns=args[at].includes('=')?args.splice(at,1)[0].slice(12):args.splice(at,2)[1];
    if(ns!=='default'){
-    if(['patch','set','rollout','scale','apply'].includes(args[0])&&args.join(' ').includes('api'))
+    if(['edit','apply'].includes(args[0])||(['patch','set','rollout','scale'].includes(args[0])&&args.join(' ').includes('api')))
      return invalid('Use o namespace default nesta cena.','Use the default namespace in this scene.');
     return;
    }
   }
   const [verb,sub]=args;
+  if(verb==='edit'){
+   if(!/^(deploy|deployments?)(?:\/| )api$/.test(args.slice(1).join(' ')))
+    return invalid('Use k edit deploy/api nesta cena.','Use k edit deploy/api in this scene.');
+   return edit();
+  }
   if(verb==='apply'&&(sub==='-f'||sub==='--filename')){
    if(!args[2]||args.length!==3)return invalid('Use apply -f arquivo.yaml','Use apply -f file.yaml');
    const yaml=readFile(args[2]);

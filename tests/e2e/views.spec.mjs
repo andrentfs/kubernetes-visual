@@ -384,3 +384,48 @@ test('favoritos em inglês aceitam teclado e ignoram passos inexistentes',async(
   await expect(page.locator('#bookmarks a')).toHaveAttribute('href','#pods-3');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('learning paths follow the chosen sequence and reuse completed lessons', async ({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('k8s-done','["pods"]'));
+  await page.goto('/?lang=pt#intro-1');
+  await page.locator('[data-guide=paths]').click();
+  const guide=page.locator('#course-guide');
+  await expect(guide.locator('details')).toHaveCount(7);
+  await expect(guide.locator('summary').first()).toContainText('1/6');
+  await guide.locator('summary').filter({hasText:'Redes'}).click();
+  await guide.locator('details[open]').last().locator('a').first().click();
+  await expect(page.locator('#path-nav button')).toHaveText('Redes · 1/5');
+  await page.locator('#path-nav a').click();
+  await expect(page).toHaveURL(/#network-1$/);
+  await expect(page.locator('#path-nav button')).toHaveText('Redes · 2/5');
+});
+
+test('glossary supports search, official references and mobile lesson links',async ({page})=>{
+  await open(page,'intro-1','en');
+  await page.locator('#q').fill('Karpenter');
+  await page.locator('[data-word=Karpenter]').click();
+  const guide=page.locator('#course-guide');
+  await expect(guide.locator('article')).toContainText('Provisions nodes');
+  await expect(guide.locator('[target=_blank]')).toHaveAttribute('href','https://karpenter.sh/docs/concepts/');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:390,height:800});
+  await page.locator('#menu').click();
+  await page.locator('[data-guide=words]').click();
+  await expect(guide.locator('article')).toHaveCount(15);
+  await guide.locator('input').fill('queued messages');
+  await guide.locator('a[href="#escala-1"]').click();
+  await expect(page).toHaveURL(/#escala-1$/);
+  await expect(guide).toBeHidden();
+});
+
+test('keyboard search can skip the glossary and open a lesson',async ({page})=>{
+  await open(page,'intro-1','pt');
+  await page.locator('#q').fill('ConfigMap');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-word=ConfigMap]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#sres button').nth(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#sres')).toBeHidden();
+  await expect(page).not.toHaveURL(/#intro-1$/);
+});

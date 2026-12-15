@@ -17,6 +17,35 @@ O [interpretador de prática](../../js/term/shell.js) funciona nas aulas interat
 - Compare `k get pod ausente > tudo.txt 2>&1` com `k get pod ausente 2>&1 > saida.txt`. No primeiro, leia o erro com `cat tudo.txt`. No segundo, o erro aparece no terminal e o arquivo fica vazio. Use `2>>` para acumular erros. Para manter a saída visível, use `k get pods | tee pods.txt`.
 - Tab completa caminhos, inclusive arquivos com espaços entre aspas simples ou duplas, filtros e listas de verbos e recursos de uma Role. A lista depende da cena e do argumento. O suporte a opções é parcial. O terminal de incidentes mantém as regras de evidência da ADR-012.
 
+### Consultas guiadas
+
+O [roteiro de jq e JSONPath](../guides/jq-jsonpath.md) acompanha a prática em nove etapas. `help jq` começa na leitura do objeto e `help jsonpath` abre a comparação. O terminal pode ocupar a janela inteira sem recriar a sessão. O exercício usa dados da cena e não atribui nota.
+
+O simulador produz JSON para Pods e Deployments, com os campos necessários ao exercício. `kubectl explain` descreve campos do catálogo local. O interpretador de jq recebe um documento JSON por arquivo ou pipe e oferece campos, índices, iteração, `-r`, `keys`, `length` e `select` com comparações simples. JSONPath aceita campos, índices, `[*]`, filtros simples, `range`, separadores e `..image`. As expressões são interpretadas localmente sem executar código. Os laboratórios de incidentes mantêm seu próprio conjunto de comandos e evidências.
+
+### Comparação e histórico
+
+- Use `diff -u antes depois` ou `k get pods | diff -u pods.txt -`. O hífen lê a entrada do pipe. O terminal mostra as linhas removidas com `-` e as adicionadas com `+`. Arquivos iguais não geram saída. A opção `-q` só informa se houver diferença. O formato padrão também é unificado, com um único bloco de contexto completo. Para limitar a memória, diferenças grandes podem aparecer como substituição de um bloco inteiro. O resultado é texto derivado e não comprova a recuperação de um incidente.
+- Use `sort -n` para números, `-r` para ordem inversa e `-u` para valores distintos. Em `uniq`, use `-d` para repetições consecutivas, `-u` para linhas isoladas e `-c` para contar. Combine opções como em `sort nomes.txt | uniq -cd | sort -nr`.
+- Nas aulas, digite parte de um comando e pressione Ctrl+R para buscar no histórico da lição. Repita para ver uma ocorrência anterior. Esc recupera o rascunho. As setas também preservam o texto original ao percorrer o histórico com as sugestões fechadas.
+
+### Edição de YAML nas lições
+
+Em `#escala-1` e `#pods-7`, abra `k edit deploy/api` ou `kubectl edit deployment api`. O editor mostra o manifesto sem o bloco de status, que pode mudar enquanto os pods ficam prontos. A prévia identifica as alterações de `replicas` (0 a 12) e `image`. Os demais campos e a indentação seguem o modelo da cena. Aplicar valida o documento antes de atualizar o diagrama. Erros preservam a cena e o rascunho. Salvar sem alterações mantém a revisão. Confira o resultado com `k get deploy api`.
+
+Para editar um arquivo da prática, use `vi` ou `vim`. O arquivo só é gravado ao salvar. Os exemplos originais continuam protegidos. Salvar no arquivo não modifica a cena nem valida YAML genérico. Em uma cena compatível, compare e aplique uma cópia do modelo exportado.
+
+```sh
+k get deploy api -o yaml > antes.yaml
+cp antes.yaml novo.yaml
+vim novo.yaml
+diff -u antes.yaml novo.yaml
+k apply -f novo.yaml
+k get deploy api
+```
+
+O editor abre em INSERT. Ctrl+S ou Cmd+S salva e fecha. Esc muda para NORMAL, `i` volta a editar. No modo NORMAL, digite `:wq` e pressione Enter para salvar e sair, `:q` para sair com confirmação se houver mudanças ou `:q!` para descartar. Botões oferecem as mesmas ações em telas de toque. Esse subconjunto de atalhos não executa o Vim do sistema. A edição interativa não aceita pipes ou redirecionamentos e fica fora dos laboratórios de incidentes.
+
 ### Prática local em validação
 
 Em `#escala-1` ou `#pods-7`, use `help` e experimente os comandos abaixo. Aguarde a prontidão antes de conferir o resultado. A missão aceita a tabela de pods ou a de Deployments exibida diretamente no terminal. Ela não concede pontos.
@@ -24,6 +53,7 @@ Em `#escala-1` ou `#pods-7`, use `help` e experimente os comandos abaixo. Aguard
 ```sh
 k get deploy api -o yaml > antes.yaml
 k scale deploy/api --replicas=4
+k get deploy api -o yaml | diff -u antes.yaml -
 k get pods
 k get deploy api
 k set image deploy/api api=loja/api:2
@@ -43,7 +73,7 @@ Ampliar o terminal existente com um subconjunto de Bash executado em memória no
 
 ### Primeira experiência
 
-Na lição de Pods, propor a tarefa “Guarde a lista de pods, conte os que estão rodando e leia a lista de baixo para cima”. Mostrar o objetivo primeiro. Revelar dicas e comandos sob demanda.
+Na lição de Pods, selecione ou digite `help pods`. O roteiro usa `-A` para incluir os pods de sistema. Selecione uma linha para editar o comando e pressione Enter para executar. Para praticar só no namespace atual, use a sequência abaixo.
 
 ```bash
 k get pods --no-headers > pods.txt

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadSite } from '../tools/load.mjs';
 
-const { K8STERM, K8S_REF } = loadSite(['data/meta.js', 'js/term/lessons.js','js/term/practice.js', 'js/term/files.js','js/term/shell.js', 'js/term/deployment.js','js/term/engine.js']);
+const { K8STERM, K8S_REF } = loadSite(['data/meta.js', 'js/term/lessons.js','js/term/practice.js', 'js/term/files.js','js/term/query.js','js/term/shell.js', 'js/term/deployment.js','js/term/engine.js']);
 
 // Cena mínima: 3 nodes e pods apoiados neles (host = id do slab).
 const slab = (id, lb, st) => ({ t: 'slab', id, lb, st });
@@ -337,4 +337,121 @@ test('T3.3 · opções inválidas não produzem evidências de recuperação',()
     assert.equal(result.err,1,cmd);
     assert.equal(result.confirmation,undefined);
   }
+});
+
+test('diff compares files and live pipelines without mutating snapshots',()=>{
+  load([],{lesson:'config'});load([]);
+  run('echo a > "old list"');
+  run('echo c >> "old list"');
+  run('echo a > new');
+  run('echo b >> new');
+  run('echo c >> new');
+  const r=run('cat new | diff -u "old list" -');
+  assert.equal(r.code,1);
+  assert.equal(r.txt,'--- old list\n+++ -\n@@ -1,2 +1,3 @@\n a\n+b\n c');
+  assert.equal(run('diff new new').txt,'');
+  assert.equal(run('diff -q new "old list"').code,1);
+  assert.equal(run('diff -x new new').err,1);
+  assert.equal(run('diff new missing').err,1);
+  assert.equal(run('cat "old list"').txt,'a\nc');
+  run('touch empty');
+  assert.match(run('diff new empty').txt,/-a\n-b\n-c$/);
+});
+
+test('numeric sort and repeated values work across pipes and files',()=>{
+  load([],{lesson:'config'});load([]);
+  for(const n of [2,10,2,3])run('echo '+n+' >> numbers');
+  assert.equal(run('sort -nru numbers').txt,'10\n3\n2');
+  assert.equal(run('sort numbers | uniq -cd').txt,'2 2');
+  assert.equal(run('sort numbers | uniq -u').txt,'10\n3');
+  assert.equal(run('sort -x numbers').err,1);
+  assert.equal(run('uniq -x numbers').err,1);
+});
+
+test('edit validates the entire template before committing a single Deployment update',()=>{
+  load([pod('a0','api','n0'),pod('a1','api','n1')],{lesson:'escala',step:0});
+  const mission=K8STERM._practice(),before=mission.snapshot();
+  const {editor}=run('kubectl edit deployment api -n default');
+  const yaml=editor.initial;
+  assert.ok(!yaml.includes('status:'));
+  assert.match(editor.save(yaml).txt,/unchanged/);
+  for(const value of ['','-1','1.1','13','a','01']){
+    assert.equal(editor.save(yaml.replace('replicas: 2','replicas: '+value)).err,1);
+  }
+  for(const bad of [yaml+'\n---',yaml.replace('name: api','name: other'),yaml.replace('image: ','image: !'),yaml+'\n  replicas: 2']){
+    assert.equal(editor.save(bad).err,1);
+  }
+  for(const cmd of ['k edit deploy/api -n other','k edit deploy/b','k edit deploy/api > bad','k edit deploy/api | cat','k edit deploy/api --bad']){
+    assert.equal(run(cmd).err,1,cmd);
+  }
+  assert.equal(run('cat bad').err,1);
+  assert.deepEqual(mission.snapshot(),before);
+  const next=yaml.replace('replicas: 2','replicas: 4').replace(/image: .+/, 'image: loja/api:3');
+  assert.match(editor.validate(next).txt,/2 → 4/);
+  assert.deepEqual(mission.snapshot(),before);
+  assert.match(editor.save(next).txt,/edited/);
+  assert.equal(mission.snapshot().count,4);
+  assert.equal(mission.snapshot().image,'loja/api:3');
+  assert.equal(mission.snapshot().version,before.version+1);
+  assert.equal(editor.save(yaml).err,1);
+  const pending=run('k edit deploy/api').editor;
+  mission.settle();
+  assert.match(pending.save(pending.initial).txt,/unchanged/);
+});
+
+test('vi and vim respect practice file boundaries, size and explicit apply',()=>{
+  load([],{lesson:'config'});
+  load([pod('a0','api','n0')]);
+  assert.equal(run('vim deployment.yaml').err,1);
+  assert.equal(run('vi /examples/new.yaml').err,1);
+  assert.equal(run('vi a > existing').err,1);
+  assert.equal(run('cat existing').err,1);
+  const file=run('vim "my copy.yaml"').editor;
+  assert.equal(run('cat "my copy.yaml"').err,1);
+  file.save('initial');
+  assert.equal(file.save('a'.repeat(65537)).err,1);
+  assert.equal(run('cat "my copy.yaml"').txt,'initial');
+  run('k get deploy api -o yaml > api.yaml');
+  const edit=run('vi api.yaml').editor;
+  edit.save(edit.initial.replace('replicas: 1','replicas: 3'));
+  assert.equal(K8STERM._practice().snapshot().count,1);
+  assert.match(run('k apply -f api.yaml').txt,/configured/);
+  assert.equal(K8STERM._practice().snapshot().count,3);
+});
+
+test('structured queries agree across jq, JSONPath, files and scene updates',()=>{
+ const state=load([pod('a0','api','n0'),pod('a1','api','n1')],{lesson:'escala',step:0});
+ const names=state.pods.map(p=>p.name);
+ const json=cmd=>JSON.parse(run(cmd).txt);
+ assert.deepEqual(json('k get pods -o json').items.map(p=>p.metadata.name),names.slice().join(' ').split(' '));
+ assert.equal(json('k get pod/'+names[0]+' -o json').kind,'Pod');
+ assert.equal(run("k get pods -o json | jq '.items | length'").txt,'2');
+ assert.equal(run("k get pods -o json | jq '.items[0].metadata.name'").txt,JSON.stringify(names[0]));
+ assert.equal(run("k get pods -o json | jq -r '.items[].metadata.name'").txt,names.join('\n'));
+ assert.equal(run("k get po --output=jsonpath='{.items[*].metadata.name}'").txt,names.join(' '));
+ assert.equal(run(`k get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\\t"}{.spec.nodeName}{"\\n"}{end}'`).txt,names.map((n,i)=>n+'\tnode-'+(i+1)).join('\n'));
+ assert.equal(run('k get pods -o json > list.json').txt,'');
+ assert.equal(run("jq -r '.items[].spec.containers[0].image' list.json").txt,'loja/api:1.0\nloja/api:1.0');
+ assert.equal(run("k get pods -o json | jq -r '.items[].metadata.name' | wc -l").txt,'2');
+ assert.equal(run("k get pods -l app=missing -o json | jq '.items | length'").txt,'0');
+ assert.equal(run("k get pods -n kube-system -o json | jq '.items[0].metadata.namespace'").txt,'"kube-system"');
+ run('k scale deploy/api --replicas=4');
+ assert.equal(run("k get deploy/api -o jsonpath='{.spec.replicas}'").txt,'4');
+ assert.equal(run("k get deploy api -o json | jq '.status.readyReplicas'").txt,'2');
+ assert.equal(run(`k get pods -o json | jq -r '.items[] | select(.status.phase == "Running") | .metadata.name'`).txt,names.join('\n'));
+ assert.equal(run(`k get pods -o jsonpath='{.items[?(@.status.phase=="Running")].metadata.name}'`).txt,names.join(' '));
+ K8STERM._practice().settle();
+ assert.equal(run("k get pods -o json | jq '.items | length'").txt,'4');
+ assert.equal(run("jq '.items | length' list.json").txt,'2');
+});
+test('query errors give guidance and explain distinguishes fields',()=>{
+ load([pod('a0','api','n0')]);
+ assert.match(run('k explain pod.status.phase').txt,/Running/);
+ assert.match(run('k explain deployment.spec.replicas').txt,/readyReplicas/);
+ assert.match(run('k explain pod.spec').txt,/nodeName/);
+ assert.equal(run('k explain pod.missing').err,1);
+ assert.match(run('k get pods | jq .').txt,/-o json/);
+ assert.equal(run("k get pods -o json | jq '.items.metadata.name'").err,1);
+ assert.equal(run("k get pods -o jsonpath='{.items[].metadata.name}'").err,1);
+ assert.equal(run("k get pods -o json | jq '.constructor'").txt,'null');
 });

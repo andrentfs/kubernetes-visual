@@ -23,6 +23,7 @@ test('docs and unit-only changes do not start Playwright',()=>{
 
 test('terminal includes incident integrations and only YAML changes need schema checks',()=>{
   const plan=impact(['js/term/shell.js']);
+  for(const file of ['editor','guide','query'])assert.deepEqual(impact([`js/term/${file}.js`]),plan);
   assert.deepEqual(plan,{selection:'incidents,layout,term-commands,terminal',links:false,manifests:false});
   assert.equal(impact(['js/term/files.js']).manifests,true);
   assert.equal(impact(['tests/e2e/terminal.spec.mjs']).selection,'terminal');

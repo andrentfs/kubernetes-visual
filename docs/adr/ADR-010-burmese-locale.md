@@ -68,3 +68,11 @@ Quando houver tradução, `i18n/my-data.js` definirá `window.RECALL_MY` com uma
 3. [ ] Traduzir módulo a módulo (interface e rótulos primeiro, depois os módulos 01–07, depois as perguntas de revisão; os simulados ficam em inglês), um PR por módulo para `lwin-99` revisar.
 4. [ ] Crédito no README e no site depois do aceite.
 5. [ ] Publicar só com autorização do André.
+
+## Prévia para revisão local
+
+Os arquivos [my.js](../../drafts/my/my.js) e [my-data.js](../../drafts/my/my-data.js) ficam fora do pacote do Pages. O rascunho cobre 374 campos da interface auditada, títulos das 34 lições e a introdução com 11 passos e 9 perguntas. Restam 7.209 campos na auditoria das demais lições. A cobertura mede apenas o catálogo verificado.
+
+Execute `node scripts/review-my.mjs` e abra `build/review-my/index.html`. Compare cada módulo com a fonte em inglês. A marca “EN fallback” identifica lacunas. Confira a legibilidade em um dispositivo com fonte birmanesa, a terminologia, as variáveis e a ordem das alternativas. Gere novamente a prévia após cada correção.
+
+O texto ainda precisa de revisão linguística. André deve responder à [issue #1](https://github.com/andrentfs/kubernetes-visual/issues/1) e confirmar a participação de lwin-99 antes de atribuir crédito. Mantenha um PR por módulo e aguarde autorização de publicação. O seletor público continua em PT e EN.

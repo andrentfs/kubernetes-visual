@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const MAX_CHARS=65536,MAX_FILES=32,MAX_STAGES=16;
-const filters=['cat','tac','more','less','head','tail','grep','wc','sort','uniq','base64','tee'];
+const filters=['cat','tac','more','less','head','tail','grep','wc','sort','uniq','base64','tee','diff','jq'];
 const lines=text=>text===''?[]:text.split('\n');
 // A stored line carries only the observations from its original command.
 // Synthetic lines (echo, totals and errors) are plain strings.
@@ -70,7 +70,34 @@ function parse(line,fail){
  if(stages.length>MAX_STAGES)fail('Máximo de 16 comandos.','At most 16 commands.');
  return stages;
 }
-function create({example,names,command,filter,readonly}){
+// A single unified hunk with full context. Trim equal edges before allocating
+// the LCS table. For large edits emit a replacement instead of quadratic work.
+// Never propagate incident facts through synthetic diff lines.
+function unified(left,right,a,b){
+ let start=0,x=a.length,y=b.length;
+ while(start<x&&start<y&&a[start]===b[start])start++;
+ while(x>start&&y>start&&a[x-1]===b[y-1]){x--;y--;}
+ const range=n=>(n?1:0)+','+n;
+ const out=['--- '+left,'+++ '+right,'@@ -'+range(a.length)+' +'+range(b.length)+' @@'];
+ for(let k=0;k<start;k++)out.push(' '+a[k]);
+ const width=y-start+1,cells=(x-start+1)*width;
+ const dp=cells<=1000000?new Uint16Array(cells):null;
+ const at=(i,j)=>(i-start)*width+j-start;
+ if(dp){
+  for(let i=x-1;i>=start;i--)for(let j=y-1;j>=start;j--){
+   dp[at(i,j)]=a[i]===b[j]?1+dp[at(i+1,j+1)]:Math.max(dp[at(i+1,j)],dp[at(i,j+1)]);
+  }
+ }
+ let i=start,j=start;
+ while(i<x||j<y){
+  if(i<x&&j<y&&a[i]===b[j]){out.push(' '+a[i++]);j++;}
+  else if(j===y||(i<x&&(!dp||dp[at(i+1,j)]>=dp[at(i,j+1)])))out.push('-'+a[i++]);
+  else out.push('+'+b[j++]);
+ }
+ for(;i<a.length;i++)out.push(' '+a[i]);
+ return out;
+}
+function create({example,names,command,filter,readonly,editable=false}){
  const files=new Map(),dirs=new Set(['','examples']);
  let cwd='';
  const parent=key=>key.split('/').slice(0,-1).join('/');
@@ -132,6 +159,8 @@ function create({example,names,command,filter,readonly}){
    if(line.length>8192)limit();
    const stages=parse(line,fail);
    for(const [index,{args,redirects}] of stages.entries()){
+    if(editable&&(['vi','vim'].includes(args[0])||(['k','kubectl'].includes(args[0])&&args.includes('edit')))&&
+       (stages.length!==1||redirects.length))fail('Abra o editor sem pipe ou redirecionamento.','Open the editor without pipes or redirection.');
     if(index&&!filters.includes(args[0]))fail('Filtro não simulado: '+args[0],'Unsupported filter: '+args[0]);
     const seen=new Set();
     for(const [op,name] of redirects){
@@ -155,6 +184,23 @@ function create({example,names,command,filter,readonly}){
        if(op.startsWith('2'))error='/'+path(name);
        else output='/'+path(name);
       }
+     }
+     if(editable&&(cmd==='vim'||cmd==='vi')){
+      if(rest.length!==1||rest[0].startsWith('-'))fail('Use vim arquivo.yaml','Use vim file.yaml');
+      const name=rest[0];
+      if(original(path(name))!=null)return {err:1,txt:readonly(),note:explain(
+       'Modelo protegido. Use cp para editar uma cópia.','This template is read-only. Use cp to edit a copy.',lang)};
+      const key=writable(name),initial=join(files.get(key)||[]);
+      return {txt:'',editor:{name,initial,save(value){
+       try{
+        if(value.length>MAX_CHARS)limit();
+        save('/'+key,lines(value.replace(/\n$/,'')),false);
+        return {txt:explain('Arquivo salvo','File saved',lang)+' · '+name};
+       }catch(e){
+        if(!(e instanceof InputError))throw e;
+        return {err:1,txt:e.message};
+       }
+      }}};
      }
      if(cmd==='echo')rows=[rest.join(' ')];
      else if(cmd==='pwd')rows=['/'+cwd];
@@ -198,6 +244,29 @@ function create({example,names,command,filter,readonly}){
       }
       rows=combined;
       if(cmd==='more'||cmd==='less')result.page=true;
+     }else if(cmd==='jq'&&editable){
+      const raw=rest[0]==='-r';
+      if(raw)rest.shift();
+      if(!rest.length||rest.length>2||rest[0].startsWith('-'))
+       fail("Use jq [-r] 'filtro' [arquivo.json]","Use jq [-r] 'filter' [file.json]");
+      if(rest.length===2)rows=read(rest[1]);
+      else if(!piped)fail('Use k get pods -o json | jq .','Try k get pods -o json | jq .');
+      const answer=window.K8SQuery.jq(join(rows),rest[0],raw,lang);
+      if(answer.err)throw new InputError(answer.txt);
+      rows=lines(answer.txt);
+     }else if(cmd==='diff'){
+      const brief=rest[0]==='-q';
+      const paths=brief||rest[0]==='-u'?rest.slice(1):rest;
+      if(paths.length!==2||paths.some(p=>p.startsWith('-')&&p!=='-')||
+         paths.filter(p=>p==='-').length!==Number(piped))
+       fail('Use diff [-u|-q] antes depois. Use - para a entrada do pipe.',
+            'Use diff [-u|-q] before after. Use - for piped input.');
+      const [a,b]=paths.map(p=>(p==='-'?rows:read(p)).map(text));
+      const same=a.length===b.length&&a.every((v,i)=>v===b[i]);
+      result.code=same?0:1;
+      result.diff=!brief&&!same;
+      rows=same?[]:brief?[explain('Arquivos diferentes','Files differ',lang)+': '+paths.join(' / ')]:
+        unified(paths[0],paths[1],a,b);
      }else if(cmd==='tee'){
       const targets=rest.filter(a=>a!=='-a');
       for(const file of targets)save(file,rows,rest.includes('-a'));
@@ -213,13 +282,22 @@ function create({example,names,command,filter,readonly}){
       if(file)rows=read(file);
       else if(!piped)fail('Informe um arquivo ou use um pipe.','Provide a file or use a pipe.');
       if(cmd==='wc'&&flags.join(' ')==='-l')rows=[String(rows.length)+(file?' '+file:'')];
-      else if(cmd==='sort')rows=rows.slice().sort((a,b)=>text(a)<text(b)?-1:text(a)>text(b)?1:0);
-      else if(cmd==='uniq'){
-       const unique=[];
+      else if(cmd==='sort'){
+       if(flags.some(f=>!/^-[nru]+$/.test(f)))fail('Use sort [-nru].','Use sort [-nru].');
+       const opts=flags.join(''),direction=opts.includes('r')?-1:1;
+       const number=row=>parseFloat(text(row))||0;
+       const compare=opts.includes('n')?(a,b)=>number(a)-number(b):
+         (a,b)=>text(a)<text(b)?-1:text(a)>text(b)?1:0;
+       rows=rows.slice().sort((a,b)=>direction*compare(a,b));
+       if(opts.includes('u'))rows=rows.filter((row,i)=>!i||compare(row,rows[i-1])!==0);
+      }else if(cmd==='uniq'){
+       if(flags.some(f=>!/^-[cdu]+$/.test(f)))fail('Use uniq [-cdu].','Use uniq [-cdu].');
+       const unique=[],opts=flags.join('');
        for(let i=0;i<rows.length;){
         const start=i++;
         while(i<rows.length&&text(rows[i])===text(rows[start]))i++;
-        unique.push(flags.includes('-c')?(i-start)+' '+text(rows[start]):rows[start]);
+        if(opts.includes('d')&&i-start===1||opts.includes('u')&&i-start!==1)continue;
+        unique.push(opts.includes('c')?(i-start)+' '+text(rows[start]):rows[start]);
        }
        rows=unique;
       }else if(['head','tail','grep','base64'].includes(cmd)){

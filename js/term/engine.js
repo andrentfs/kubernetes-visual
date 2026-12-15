@@ -121,10 +121,14 @@ const API_LOGS=(t)=>[
 /* ---------- derive cluster state ---------- */
 function terminal(read){
 let ST=null,CTX=null,LANG='pt',HIST=[],HI=-1,REAL={};
-let practice=null,readyTimer,sceneView;
+let practice=null,readyTimer,sceneView,closeEditor,queryGuide;
 function command(line,readFile){
- if(!practice)return single(line,true);
  const args=tok(line);
+ if(!practice){
+  if(!read&&['k','kubectl'].includes(args[0])&&args.includes('edit')&&args.some(a=>/^deploy(?:ments?)?(?:\/|$)/.test(a)))
+   return {err:1,txt:LANG==='pt'?'Edite api em Pods (passo 7) ou Escala.':'Edit api in Pods (step 7) or Scaling.'};
+  return single(line,true);
+ }
  const change=practice.execute(args,readFile);
  if(change)return change;
  const result=single(line,true);
@@ -132,7 +136,7 @@ function command(line,readFile){
  return result;
 }
 const workspace=window.K8SPracticeShell?.create({
- example:name=>read?null:fileOf(ST.lesson,name),names:()=>read?[]:LS[ST.lesson]||[],readonly:ro,
+ editable:!read,example:name=>read?null:fileOf(ST.lesson,name),names:()=>read?[]:LS[ST.lesson]||[],readonly:ro,
  command,
  filter:(rows,args)=>{
   let indices;
@@ -214,7 +218,7 @@ function parseArgs(argv){const f={ns:null,all:false,o:null,l:null,w:false,prev:f
  for(let i=0;i<argv.length;i++){const a=argv[i];
   if(a==='-n'||a==='--namespace')f.ns=argv[++i];else if(/^--namespace=/.test(a))f.ns=a.split('=')[1];
   else if(a==='-A'||a==='--all-namespaces')f.all=true;
-  else if(a==='-o'||a==='--output')f.o=argv[++i];else if(/^-o(.+)/.test(a)&&!/^-o=/.test(a))f.o=a.slice(2);else if(/^(-o|--output)=/.test(a))f.o=a.split('=')[1];
+  else if(a==='-o'||a==='--output')f.o=argv[++i];else if(/^-o(.+)/.test(a)&&!/^-o=/.test(a))f.o=a.slice(2);else if(/^(-o|--output)=/.test(a))f.o=a.slice(a.indexOf('=')+1);
   else if(a==='-l'||a==='--selector')f.l=argv[++i];else if(/^(-l|--selector)=/.test(a))f.l=a.slice(a.indexOf('=')+1);
   else if(a==='-w'||a==='--watch')f.w=true;else if(a==='-p'||a==='--previous')f.prev=true;
   else if(a==='-c'||a==='--container')f.c=argv[++i];else if(/^(-c|--container)=/.test(a))f.c=a.split('=')[1];
@@ -248,15 +252,33 @@ function restartsS(p){return p.restarts?`${p.restarts} (${p.restarts>3?'2m':'45s
 function fact(resource,obj,field,value,row){
  return {resource,namespace:obj.ns||'default',name:obj.name,field,value,revision:ST.revision,row}
 }
+const structured=f=>!read&&(f.o==='json'||f.o?.startsWith('jsonpath='));
+function structuredResult(f,objects){
+ const value=f.rest[2]?objects[0]:{apiVersion:'v1',kind:'List',metadata:{},items:objects};
+ return window.K8SQuery.project(value,f.o,LANG);
+}
+function podObject(p){
+ const containers=(p.containers||[p.labels['k8s-app']]).map((name,i)=>({
+  name,image:i?IMG[name]||'busybox:1.36':p.image
+ }));
+ const ready=Number(readyS(p).split('/')[0]);
+ return {apiVersion:'v1',kind:'Pod',metadata:{name:p.name,namespace:p.ns||'default',labels:p.labels||{}},
+  spec:{nodeName:p.node==='<none>'?undefined:p.node,containers},
+  status:{phase:p.phase||(p.status==='Completed'?'Succeeded':p.status==='Pending'?'Pending':'Running'),
+   podIP:p.ip==='<none>'?undefined:p.ip,containerStatuses:containers.map(({name},i)=>({
+    name,ready:i<ready,restartCount:i?0:p.restarts||0
+   }))}};
+}
 function getPods(s,f){
  let list=s.pods.filter(p=>!p.gone);
  const ns=f.ns||'default';const others=[...new Set(list.filter(p=>p.ns!=='default').map(p=>p.ns))];
  if(f.all&&!read)list=[...sysPods(s),...list];else if(ns==='kube-system')list=sysPods(s);else list=list.filter(p=>p.ns===ns);
  if(f.l)list=list.filter(p=>matchSel(p.labels,f.l));
  if(f.rest[2]){const n=f.rest[2];const p=list.find(x=>x.name===n);if(!p)return err404('pods',n);list=[p]}
+ if(structured(f))return {...structuredResult(f,list.map(podObject)),hi:list};
  if(!list.length)return{txt:`No resources found in ${f.all?'any':ns} namespace.`+(!f.ns&&!f.all&&others.length?`\n# ${LANG==='pt'?'Dica: os pods desta lição estão nos namespaces '+others.join(', ')+'. Use -A ou -n '+others[0]+'.':'Tip: this lesson’s pods are in the '+others.join(', ')+' namespaces. Use -A or -n '+others[0]+'.'}`:'')};
  if(f.o==='name')return{txt:list.map(p=>'pod/'+p.name).join('\n'),hi:list};
- if(f.o==='yaml'||f.o==='json')return{txt:list.map(p=>podYaml(s,p)).join('\n---\n'),hi:list};
+ if(f.o==='yaml')return{txt:list.map(p=>podYaml(s,p)).join('\n---\n'),hi:list};
  const wide=f.o==='wide';
  const head=[...(f.all?['NAMESPACE']:[]),'NAME','READY','STATUS','RESTARTS','AGE',...(wide?['IP','NODE','NOMINATED NODE','READINESS GATES']:[]),...(f.labels?['LABELS']:[])];
  const rows=list.map(p=>[...(f.all?[p.ns]:[]),p.name,readyS(p),p.status,restartsS(p),p.age,...(wide?[p.ip,p.node,'<none>','<none>']:[]),...(f.labels?[Object.entries(p.labels||{}).map(([k,v])=>k+'='+v).join(',')]:[])]);
@@ -268,7 +290,12 @@ function getPods(s,f){
 function err404(kind,n){return{txt:`Error from server (NotFound): ${kind} "${n}" not found`,err:1}}
 function getDeps(s,f,one){let d=Object.values(s.deps);if((f.ns||'default')!=='default'&&!f.all)d=[];
  if(f.all)d=[{name:'coredns',ns:'kube-system',replicas:2,ready:2,image:'registry.k8s.io/coredns/coredns:v1.11.1',labels:{'k8s-app':'kube-dns'}},{name:'calico-kube-controllers',ns:'kube-system',replicas:1,ready:1,image:'calico/kube-controllers:v3.28.0',labels:{}},...d];
+ if(f.l)d=d.filter(x=>matchSel(x.labels,f.l));
  if(one){d=d.filter(x=>x.name===one);if(!d.length)return err404('deployments.apps',one)}
+ if(structured(f))return structuredResult(f,d.map(x=>({apiVersion:'apps/v1',kind:'Deployment',
+  metadata:{name:x.name,namespace:x.ns||'default',labels:x.labels||{}},
+  spec:{replicas:x.replicas,template:{spec:{containers:[{name:x.name,image:x.image}]}}},
+  status:{readyReplicas:x.ready}})));
  if(!d.length)return{txt:`No resources found in ${f.ns||'default'} namespace.`};
  if(f.o==='name')return{txt:d.map(x=>'deployment.apps/'+x.name).join('\n')};
  const wide=f.o==='wide';
@@ -319,7 +346,8 @@ function getSC(s){if(!s.scs.length)return{txt:'No resources found'};return{txt:t
 function getCM(s,f,one){let L=[...s.cms];if(f.ns==='kube-system')L=[{name:'coredns',data:{Corefile:'.:53 {...}'}},{name:'kube-proxy',data:{'config.conf':'','kubeconfig.conf':''}}];L.push({name:'kube-root-ca.crt',data:{'ca.crt':''}});if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('configmaps',one)}
  if(one&&f.o==='yaml'){const c=L[0];return{txt:`apiVersion: v1\ndata:\n${Object.entries(c.data).map(([k,v])=>`  ${k}: ${v}`).join('\n')}\nkind: ConfigMap\nmetadata:\n  name: ${c.name}\n  namespace: default`,hiE:[c.eid].filter(Boolean)}}
  return{txt:table(L.map(c=>[c.name,Object.keys(c.data).length,c.name==='kube-root-ca.crt'?'30d':c.age||'3m']),['NAME','DATA','AGE']),hiE:L.map(c=>c.eid).filter(Boolean)}}
-function getSecret(s,f,one){let L=s.secrets;if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('secrets',one)}if(!L.length)return{txt:'No resources found in default namespace.'};
+function getSecret(s,f,one){let L=s.secrets;if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('secrets',one)}if(!read&&f.o==='json')return structuredResult(f,L.map(c=>({apiVersion:'v1',kind:'Secret',metadata:{name:c.name,namespace:c.ns||'default'},type:c.type,data:c.data})));
+ if(!L.length)return{txt:'No resources found in default namespace.'};
  const jp=/^jsonpath=\{\.data\.(.+)\}$/.exec(f.o||'');if(one&&jp){const k=jp[1].replace(/\\\./g,'.');const v=L[0].data[k];return{txt:v||'',hiE:[L[0].eid]}}
  if(one&&f.o==='yaml'){const c=L[0];return{txt:`apiVersion: v1\ndata:\n${Object.entries(c.data).map(([k,v])=>`  ${k}: ${v}`).join('\n')}\nkind: Secret\nmetadata:\n  name: ${c.name}\n  namespace: default\ntype: ${c.type}\n# ${LANG==='pt'?'base64 não é criptografia: echo czNuaDQ= | base64 -d':'base64 is not encryption: echo czNuaDQ= | base64 -d'}`,hiE:[c.eid]}}
  return{txt:table(L.map(c=>[c.name,c.type,Object.keys(c.data).length,c.age||'2m']),['NAME','TYPE','DATA','AGE']),hiE:L.map(c=>c.eid)}}
@@ -795,17 +823,47 @@ function incidentQuery(s,verb,f,argv){
  }
  return dispatch(s,verb,f,argv)
 }
+function podExercise(){
+ const pt=LANG==='pt';
+ return {exercise:true,txt:[
+  pt?'Salve os Pods, conte os que estão em execução e leia a lista de baixo para cima.':
+     'Save the Pods, count the running ones and read the list in reverse.',
+  pt?'Selecione uma linha para editar. Enter executa.':'Choose a line to edit. Enter runs it.',
+  '$ k get pods -A --no-headers > pods.txt',
+  '$ grep Running pods.txt | wc -l',
+  '$ tac pods.txt | more',
+  pt?'Avance um passo na aula e compare com a lista salva.':
+     'Advance one lesson step and compare with the saved list.',
+  '$ k get pods -A --no-headers | diff -u pods.txt -'
+ ].join('\n')};
+}
+function comparisonHelp(){
+ return '\n  k get pods | diff -u pods.txt -\n  sort pods.txt | uniq -c | sort -nr\n  '+
+  (LANG==='pt'?'diff · − saiu, + entrou. Sem saída se os arquivos forem iguais.':
+   'diff · − removed, + added. No output for identical files.');
+}
 function exec(line){
  const raw=line.trim();
  if(!workspace||!raw)return single(raw);
  if(read&&/^(help|k help|kubectl help|\?|kubectl --help)$/.test(raw)){
   const r=single('help');
   r.txt+='\n\n'+(LANG==='pt'?'Arquivos desta tentativa':'Files in this attempt')+
-   '\n  k get pods > pods.txt\n  cat pods.txt | more\n  ls · grep · head · tail · tac · tee · wc -l';
+   '\n  k get pods > pods.txt\n  cat pods.txt | more\n  ls · grep · head · tail · tac · tee · wc -l'+comparisonHelp();
   return r;
  }
  if(read)return workspace.execute(raw,LANG);
+ if(raw==='help jq'||raw==='help jsonpath'){
+  const jq=raw==='help jq';
+  const text=LANG==='pt'?
+   (jq?'jq recebe JSON. Use [] para percorrer a lista e -r para exibir texto sem aspas.':
+    'JSONPath faz parte do kubectl. Use [0] para o primeiro Pod ou [*] para todos.'):
+   (jq?'jq reads JSON. Use [] to iterate and -r to print unquoted strings.':
+    'JSONPath runs inside kubectl. Use [0] for the first Pod or [*] for all Pods.');
+  return {txt:text+'\n'+(jq?"k get pods -o json | jq -r '.items[].metadata.name'":"k get pods -o jsonpath='{.items[*].metadata.name}'"),tutorial:jq?0:4};
+ }
+ if(ST.lesson==='pods'&&raw==='help pods')return podExercise();
  // Keep authored compound examples, placeholders and simulated system paths.
+ if(raw==='vi /etc/kubernetes/manifests/kube-apiserver.yaml')return single(raw);
  if(/^cp \/etc\/kubernetes\/manifests\/kube-apiserver\.yaml \/root\/(?:kube-apiserver\.yaml\.bak)?$/.test(raw))
   return {txt:'',note:LANG==='pt'?'# Exemplo de backup simulado. /root não faz parte da área de prática.':'# Simulated backup example. /root is outside the practice area.'};
  if(Object.hasOwn(ST.so.examples||{},raw)&&!raw.startsWith('helm template '))return single(raw);
@@ -815,12 +873,17 @@ function exec(line){
  if(/^(?:help|\?|kubectl help|k help)$/.test(raw)){
   const r=single(raw);
   r.txt+='\n'+(LANG==='pt'?'Arquivos da prática · somente nesta lição':'Practice files · this lesson only')+
-   '\n  pwd · ls · cd · mkdir · touch · cp · mv · rm\n  echo · cat · tac · more · grep · head · tail · wc -l · sort · uniq · tee\n  >  >>  <  |  2>  2>>  2>&1\n  k get pods -A > pods.txt\n  tac pods.txt | more';
+   '\n  pwd · ls · cd · mkdir · touch · cp · mv · rm\n  echo · cat · tac · more · grep · head · tail · wc -l · sort · uniq · tee\n  >  >>  <  |  2>  2>>  2>&1\n  k get pods > pods.txt\n  tac pods.txt | more'+comparisonHelp()+
+   '\n  '+(LANG==='pt'?'Ctrl+R busca o texto digitado no histórico · Esc recupera o rascunho':
+    'Ctrl+R searches history for the typed text · Esc restores the draft');
+  r.txt+='\n  vim '+(LANG==='pt'?'arquivo':'file')+'.yaml · Esc → :wq / :q! · Ctrl+S';
+  r.txt+="\n  help jq · help jsonpath\n  k explain pod.status.phase\n  k get pods -o json | jq -r '.items[].metadata.name'\n  k get pods -o jsonpath='{.items[*].metadata.name}'";
+  if(ST.lesson==='pods')r.txt+='\n  help pods · '+(LANG==='pt'?'Exercício de arquivos e filtros':'File and filter exercise');
   const mission=practice?.snapshot();
   if(mission)r.txt+='\n\n'+(LANG==='pt'?'Deployment local · 0 a 12 réplicas · Restaurar cena preserva arquivos':
     'Local Deployment · 0 to 12 replicas · Restore scene keeps files')+
-    '\n  k get deploy api -o yaml > api.yaml\n  k scale deploy/api --replicas='+mission.goal+
-    '\n  k get pods\n  k set image deploy/api api=loja/api:2\n  k rollout history deploy/api\n  k rollout undo deploy/api\n  k apply -f api.yaml';
+    '\n  k edit deploy/api\n  k get deploy api -o yaml > api.yaml\n  vim api.yaml\n  k scale deploy/api --replicas='+mission.goal+
+    '\n  k get pods\n  k get deploy api -o yaml | diff -u api.yaml -\n  k set image deploy/api api=loja/api:2\n  k rollout history deploy/api\n  k rollout undo deploy/api\n  k apply -f api.yaml';
   return r;
  }
  return workspace.execute(raw,LANG);
@@ -900,6 +963,8 @@ function dispatch(s,verb,f,argv){const one=f.rest[2];
  if(verb==='get'){let k=f.rest[1]||'';if(k.includes('/')){const[a,b]=k.split('/');k=a;f.rest[1]=a;f.rest[2]=b}if(k.includes(',')){return{txt:k.split(',').map(x=>{f.rest[1]=x;return dispatch(s,'get',{...f,rest:[ 'get',x]},argv).txt}).join('\n\n')}}
   const R=RT[k];if(!k)return{txt:'You must specify the type of resource to get. Use "kubectl api-resources" for a complete list of supported resources.',err:1};
   if(!R)return{txt:`error: the server doesn't have a resource type "${k}"`,err:1};
+  if(structured(f)&&!['pods','deployments'].includes(R)&&R!=='secrets')
+   return {err:1,txt:LANG==='pt'?'Pratique JSON com pods ou deploy.':'Practice JSON with pods or deploy.'};
   const n=f.rest[2];let r;
   if(R==='pods'){r=getPods(s,{...f,rest:['get','pods',n].filter(Boolean)});if(f.w&&!r.err){const w=typeof s.so.watch==='function'?s.so.watch(s.pods):[];r.watch=[...w,T[LANG].watch]}}
   else if(R==='deployments')r=getDeps(s,f,n);else if(R==='replicasets')r=getRS(s,f);else if(R==='services')r=getSvc(s,f,n);else if(R==='endpoints')r=getEp(s,f,n);else if(R==='endpointslices')r=getEps(s,f,n);else if(R==='nodes')r=getNodes(s,f,n);else if(R==='ingress')r=getIng(s,f);else if(R==='daemonsets')r=getDS(s,f);else if(R==='statefulsets')r=getSTS(s);else if(R==='jobs')r=getJobs(s);else if(R==='cronjobs')r=getCJ(s);else if(R==='pvc')r=getPVC(s,f,n);else if(R==='events')r=getEvents(s);else if(R==='all')r=getAll(s,f);
@@ -966,7 +1031,8 @@ function dispatch(s,verb,f,argv){const one=f.rest[2];
   return{txt:'error: unknown rollout subcommand',err:1}}
  if(verb==='top')return top(s,f);
  if(verb==='edit')return{txt:'Edit cancelled, no changes made.',note:LANG==='pt'?'# Por ser uma simulação, não dá para editar recursos aqui. Use kubectl get <recurso> -o yaml para ver o conteúdo.':'# Since this is a simulation, resources can’t be edited here. Use kubectl get <resource> -o yaml to view the content.'};
- if(verb==='explain'){const k=f.rest[1]||'pod';return{txt:`KIND:       ${k.split('.')[0].replace(/^./,c=>c.toUpperCase())}\nVERSION:    v1\n\nFIELD: ${k} <Object>\n\nDESCRIPTION:\n    ${LANG==='pt'?'(simulado) Use kubectl explain para ver os campos de qualquer recurso sem sair do terminal.':'(simulated) Use kubectl explain to see any resource field without leaving the terminal.'}`}}
+ if(verb==='explain')return window.K8SQuery.explain(f.rest[1]||'pods',LANG);
+
  if(verb==='auth')return canI(s,f);
  if(verb==='version')return{txt:`Client Version: ${REFV}\nServer Version: ${REFV}`};
  if(verb==='cluster-info')return{txt:'Kubernetes control plane is running at https://192.168.1.10:6443\nCoreDNS is running at https://192.168.1.10:6443/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy'};
@@ -997,7 +1063,7 @@ function suggest(s,cmd){const o=[];const add=c=>{if(c&&!o.includes(c))o.push(c)}
 /* ---------- UI ---------- */
 let root,out,inp,chipsEl,hiFn,lastKey='',busy=false,QUEUE=[],timer;
 let pager=null;
-function cancelOutput(){clearTimeout(timer);QUEUE=[];busy=false;pager=null;if(root)root.querySelector('.tpage').hidden=true;}
+function cancelOutput(){closeEditor?.();closeEditor=null;clearTimeout(timer);QUEUE=[];busy=false;pager=null;if(root)root.querySelector('.tpage').hidden=true;}
 function pageMore(count){
  if(!pager)return;
  const {rows,finish}=pager,bar=root.querySelector('.tpage');
@@ -1019,6 +1085,25 @@ function outputRow(text,cls=''){
   const prompt=document.createElement('b');
   prompt.textContent='$';
   row.append(prompt,' ',text);
+ }else if(cls==='exercise'){
+  if(!text.startsWith('$ '))row.textContent=text;
+  else{
+   const button=document.createElement('button');
+   button.type='button';button.textContent=text;
+   button.onclick=()=>{
+    if(pager)return;
+    resetHistoryCursor();inp.value=text.slice(2);inp.focus();
+   };
+   row.append(button);
+  }
+ }else if(cls==='json'&&/^\s*"[^"]+":/.test(text)){
+  const key=document.createElement('span');
+  key.textContent=text.slice(0,text.indexOf(':'));
+  key.className=key.textContent.trim()==='"items"'?'ty':'json-key';
+  row.append(key,text.slice(text.indexOf(':')));
+ }else if(cls==='diff'){
+  row.className=text.startsWith('+')?'tg':text.startsWith('-')?'tr':text.startsWith('@@')?'ty':'';
+  row.textContent=text;
  }else if(cls==='nt'||cls==='sep'||!text){
   row.textContent=text||'\u00a0';
  }else{
@@ -1054,16 +1139,34 @@ function print(lines,cls,done){
  }
  tick();
 }
-function run(line){if(busy){QUEUE.push(line);return}line=line.trim();if(!line)return;HIST.push(line);HI=HIST.length;
- out.append(outputRow(line,'cm'));out.scrollTop=out.scrollHeight;
+let draft=null;
+function resetHistoryCursor(){draft=null;HI=HIST.length;}
+function run(line){if(busy){QUEUE.push(line);return}line=line.trim();if(!line)return;HIST.push(line);resetHistoryCursor();
+ const commandRow=outputRow(line,'cm');
+ out.append(commandRow);out.scrollTop=out.scrollHeight;
  let r;try{r=exec(line)}catch(e){r={txt:'error: '+e.message,err:1};console.error(e)}
  if(r&&r.clear){out.replaceChildren();return}
- busy=true;const fin=()=>{busy=false;practice?.confirm(r.confirmation);if(r.hi||r.hiE)hiFn([...(r.hi||[]).flatMap(p=>p.eid||[]),...(r.hiE||[])]);if(QUEUE.length)run(QUEUE.shift())};
+ if(r.tutorial!=null)queryGuide?.open(r.tutorial);
+ queryGuide?.report(line,r,()=>ST.pods.filter(p=>!p.gone&&p.ns==='default'),()=>[...sysPods(ST),...ST.pods.filter(p=>!p.gone)]);
+ busy=true;const fin=()=>{
+  if(r.txt?.startsWith('{\n')&&commandRow.isConnected){
+   out.scrollTop+=commandRow.getBoundingClientRect().top-out.getBoundingClientRect().top-6;
+   out.scrollLeft=0;
+  }
+  busy=false;practice?.confirm(r.confirmation);if(r.hi||r.hiE)hiFn([...(r.hi||[]).flatMap(p=>p.eid||[]),...(r.hiE||[])]);if(QUEUE.length)run(QUEUE.shift())};
  const after=()=>{if(r.note)print(r.note,'nt',fin);else fin()};
  const w=()=>{if(r.watch&&r.watch.length){let k=0;const nx=()=>{if(k>=r.watch.length){after();return}const l=r.watch[k++];timer=setTimeout(()=>print(l,/^#/.test(l)?'nt':'',nx),900)};nx()}else after()};
+ if(r.editor){
+  closeEditor=window.K8STermEditor(r.editor,LANG,result=>{
+   closeEditor=null;
+   out.append(outputRow(result.txt));out.scrollTop=out.scrollHeight;
+   inp.focus({preventScroll:true});fin();
+  });
+  return;
+ }
  if(r.page&&!r.err&&r.txt.split('\n').length>8){
   pager={rows:r.txt.split('\n'),pos:0,finish:w};pageMore(8);
- }else if(r.txt==='')w();else print(r.txt||'',r.err?'er':'',w)}
+ }else if(r.txt==='')w();else print(r.txt||'',r.err?'er':r.diff?'diff':r.exercise?'exercise':r.txt?.startsWith('{\n')?'json':'',w)}
 function loadStep(c,interactive=false){
  clearTimeout(readyTimer);
  ST=derive(c);
@@ -1104,15 +1207,16 @@ function restoreScene(){
  inp.value='';inp.focus({preventScroll:true});
 }
 function drawChips(c){
- ui();
+ ui();queryGuide?.update(ST);
  const view=practice?.snapshot();
  root.querySelector('.trestore').hidden=true;
  root.querySelector('.tscene').hidden=true;
  root.querySelector('.tdisc').classList.remove('verified');
  if(view)refreshPractice(view);
  const commands=suggest(ST,c.cmd);
+ if(ST.lesson==='pods')commands.push('help pods');
  if(view){
-  const examples=['k scale deploy/api --replicas='+view.goal,'k get deploy api -o wide','k set image deploy/api api=loja/api:2.0'];
+  const examples=['k edit deploy/api','k scale deploy/api --replicas='+view.goal,'k get deploy api -o wide','k set image deploy/api api=loja/api:2.0'];
   for(const cmd of examples)if(!commands.includes(cmd))commands.push(cmd);
  }
  chipsEl.replaceChildren(...commands.map(cmd=>{
@@ -1139,10 +1243,41 @@ function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;
  },true);
  root.querySelector('.treset').onclick=()=>{
   if(!confirm(LANG==='pt'?'Apagar os arquivos da prática e o histórico desta lição?':'Clear practice files and history for this lesson?'))return;
-  workspace.reset();HIST=[];HI=0;out.replaceChildren();restoreScene();
+  workspace.reset();HIST=[];resetHistoryCursor();inp.value='';out.replaceChildren();restoreScene();
  };
- window.K8SCOMPLETE?.bind(inp,()=>ST,fragment=>workspace.names(fragment));
- inp.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=inp.value;inp.value='';run(v)}else if(e.key==='ArrowUp'){if(HI>0){HI--;inp.value=HIST[HI];e.preventDefault()}}else if(e.key==='ArrowDown'){if(HI<HIST.length-1){HI++;inp.value=HIST[HI]}else{HI=HIST.length;inp.value=''}e.preventDefault()}else if(e.key==='l'&&e.ctrlKey){out.replaceChildren();e.preventDefault()}e.stopPropagation()});
+ const closeSuggestions=window.K8SCOMPLETE?.bind(inp,()=>ST,fragment=>workspace.names(fragment));
+ queryGuide=window.K8SQueryGuide(root,inp,()=>LANG,cmd=>{
+  if(pager)pageMore(0);
+  resetHistoryCursor();closeSuggestions?.();
+  inp.value=cmd;inp.focus();inp.setSelectionRange(cmd.length,cmd.length);
+ });
+ inp.addEventListener('input',resetHistoryCursor);
+ inp.addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.isComposing)return;
+  if(e.key==='Enter'){
+   e.preventDefault();
+   const v=inp.value;
+   inp.value='';resetHistoryCursor();run(v);
+  }else if(e.ctrlKey&&e.key==='r'){
+   e.preventDefault();closeSuggestions?.();
+   if(draft===null)draft=inp.value;
+   for(let i=HI-1;i>=0;i--){
+    if(!HIST[i].includes(draft))continue;
+    HI=i;inp.value=HIST[i];break;
+   }
+  }else if(e.key==='ArrowUp'&&HI>0){
+   e.preventDefault();
+   if(draft===null)draft=inp.value;
+   inp.value=HIST[--HI];
+  }else if(e.key==='ArrowDown'&&draft!==null){
+   e.preventDefault();
+   if(HI<HIST.length-1)inp.value=HIST[++HI];
+   else{inp.value=draft;resetHistoryCursor();}
+  }else if(e.key==='Escape'&&draft!==null){
+   inp.value=draft;resetHistoryCursor();
+  }else if(e.key==='l'&&e.ctrlKey){out.replaceChildren();e.preventDefault()}
+ });
  root.querySelector('.tclr').addEventListener('click',()=>{cancelOutput();out.replaceChildren();inp.focus()});
  chipsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;inp.value='';run(b.dataset.c);inp.focus({preventScroll:true})});
  out.addEventListener('click',()=>{if(!getSelection().toString())inp.focus({preventScroll:true})})}
@@ -1151,7 +1286,7 @@ function ui(){const t=T[LANG];
  const labels=LANG==='pt'?['Página · Espaço','Linha · Enter','Sair · Q']:['Page · Space','Line · Enter','Quit · Q'];
  root.querySelectorAll('.tpage button').forEach((b,i)=>b.textContent=labels[i]);
  root.querySelector('.ttl').textContent=t.title;root.querySelector('.tsim').textContent=t.sim;root.querySelector('.tsim').title=t.disc;root.querySelector('.tdisc span').textContent=t.disc;root.querySelector('.tclr').textContent=t.clear;root.querySelector('.ttry').textContent=t.try;inp.placeholder=t.ph}
-function step(c){if(!root)return;LANG=c.lang;const on=LESSONS.includes(c.lesson);root.hidden=!on;if(!on)return;ui();
+function step(c){if(!root)return;queryGuide?.collapse();LANG=c.lang;const on=LESSONS.includes(c.lesson);root.hidden=!on;if(!on)return;ui();
  const key=c.lesson+'-'+c.step+'-'+LANG;
  const same=CTX?.lesson===c.lesson&&CTX.step===c.step;
  const newLesson=ST?.lesson!==c.lesson;
@@ -1162,7 +1297,7 @@ function step(c){if(!root)return;LANG=c.lang;const on=LESSONS.includes(c.lesson)
  else if(key!==lastKey&&out.children.length)out.append(outputRow('── '+T[LANG].step+' '+(c.step+1)+' · '+c.title+' ──','sep'));
  lastKey=key;
  drawChips(c);
- inp.value=c.cmd||'';out.scrollTop=out.scrollHeight}
+ resetHistoryCursor();inp.value=c.cmd||'';out.scrollTop=out.scrollHeight}
 function runNow(cmd){if(!root||root.hidden)return;root.scrollIntoView({behavior:'smooth',block:'nearest'});inp.value='';run(cmd);inp.focus({preventScroll:true})}
 if(read){
  let pending=null;
@@ -1190,7 +1325,7 @@ if(read){
  };
 }
 function leave(){
- cancelOutput();clearTimeout(readyTimer);
+ queryGuide?.collapse();cancelOutput();clearTimeout(readyTimer);
  if(practice){practice=null;CTX=null;lastKey='';}
 }
 return {cancelOutput:leave,repaint:()=>{const view=practice?.snapshot();if(view?.active)sceneView(view);return !!view?.active;},createSession:terminal,targets:epsOf,init,step,run:runNow,has:id=>LESSONS.includes(id),T:()=>T[LANG],_exec:exec,_state:()=>ST,

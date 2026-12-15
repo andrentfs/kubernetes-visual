@@ -25,3 +25,9 @@ Ao repetir um plantão concluído, guardar na memória da aba apenas os valores 
 A chave combina ambiente, versão e semente. Uma tentativa parcial não substitui a referência. Na próxima conclusão, apresentar o resultado anterior, o atual e a diferença com sinal. O gasto usa quatro casas decimais em dólares para distinguir intervalos curtos. A comparação não atribui nota geral. Um custo menor pode vir acompanhado de mais compras recusadas.
 
 Recarregar a página descarta as referências. O comparativo fica fora do prompt de IA, do backup e do histórico de aprendizagem. A tentativa atual continua com o relatório independente.
+
+## Evidências desta tentativa
+
+O relatório mostra a investigação, causas confirmadas sem duplicação, teste de compra no pico, verificação atual em carga normal, destinatários avisados e tempo acima do orçamento. Ao voltar na linha do tempo, o cálculo considera apenas o trecho ativo. O resumo é calculado em memória e dispensa IA. Nenhum ponto é enviado ao painel.
+
+Os [testes do simulador](../../tests/unit/shift.test.mjs) cobrem o recálculo e os [testes de navegador](../../tests/e2e/shift.spec.mjs) verificam o relatório e os avisos.

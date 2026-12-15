@@ -63,6 +63,7 @@ test('T3.5 · snapshots retain only visible facts, in the order displayed',()=>{
  assert.equal(b.execute('cat antes').err,1);
  assert.equal(ask('echo "web-1 Running app=web"').observations.length,0);
  assert.equal(ask('cat antes | wc -l').observations.length,0);
+ assert.equal(ask('echo teste | diff -u antes -').observations.length,0);
  assert.equal(ask('cat antes | uniq -c').observations.length,0);
  assert.equal(ask('cat antes | grep ausente').observations.length,0);
  const result=ask('tac antes | grep web-2 | tee copia');
