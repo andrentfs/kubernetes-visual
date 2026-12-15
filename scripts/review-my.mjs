@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {reviewGroups} from '../tests/tools/locale-audit.mjs';
 import {loadSite,ROOT} from '../tests/tools/load.mjs';
 
-const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+import {esc} from './gen-lesson-pages.mjs';
 const page=(name,body)=>`<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
