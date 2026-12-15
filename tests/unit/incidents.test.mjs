@@ -90,3 +90,16 @@ test('T3.5 · snapshots retain only visible facts, in the order displayed',()=>{
  const state={...M.start('01'),revision:1,phase:'verify'};
  assert.equal(Object.keys(M.update(state,{type:'observe',...stale}).facts).length,0);
 });
+
+test('requesting a coach records assistance without changing phase, facts or hint visibility',()=>{
+ const start=M.start('01');
+ const guided=M.update(start,{type:'coach'});
+ assert.equal(guided.assisted,true);
+ assert.equal(guided.phase,'investigate');
+ assert.equal(guided.facts,start.facts);
+ assert.ok(!guided.hintRequested);
+ const hint=M.update(guided,{type:'hint'});
+ assert.equal(hint.hintRequested,true);
+ assert.equal(hint.phase,'diagnose');
+ assert.equal(M.update(hint,{type:'reset'}).assisted,false);
+});

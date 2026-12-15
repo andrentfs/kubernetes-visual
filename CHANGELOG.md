@@ -4,6 +4,9 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Guided troubleshooting
+- Select **Ask the coach** in incidents 01 and 02 to follow the evidence from Service targets to Pod labels, readiness and verification. **Get hint** gives a single hint. Dismiss the coach at any time without losing your draft. Suggested commands stay editable and run only on request.
+
 ### Shift review and localization
 - Review evidence from the current shift timeline without adding course points. Identical alerts no longer trigger repeated live region updates.
 - Publish a Burmese translation preview with English source text and shareable links for individual corrections. The course language selector still offers Portuguese and English.

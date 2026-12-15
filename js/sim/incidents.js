@@ -80,8 +80,9 @@
         ? facts.readyTargets?.value.length===2 : facts.ready?.value===true;
       return next;
     }
+    if(a.type==='coach'&&!spec.rows)return {...s,assisted:true};
     if(a.type==='hint' && ['investigate','diagnose'].includes(s.phase))
-      return {...s,assisted:true,phase:'diagnose',message:''};
+      return {...s,assisted:true,hintRequested:true,phase:'diagnose',message:''};
     if(a.type==='diagnose' && s.phase==='diagnose') {
       if(!evidence(s)) return {...s,message:'missing'};
       if(a.cause!==spec.cause || a.proof!==evidence(s)) return {...s,message:'conflict'};

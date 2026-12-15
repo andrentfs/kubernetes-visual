@@ -77,3 +77,15 @@ Os [testes de navegador](../../tests/e2e/incidents.spec.mjs) cobrem a navegaçã
 ## Expansão para 16 casos
 
 O [catálogo](../../js/sim/catalog.js) associa linhas de saída a fatos consultáveis por comandos equivalentes. Nos casos 03–16, duas evidências distintas liberam o diagnóstico. Após a correção, uma nova consulta comprova o efeito. Nos casos 13 e 15, também é necessário confirmar que a operação proibida continua bloqueada. O seletor troca a tentativa inteira.
+
+## Investigação guiada nos incidentes 01 e 02
+
+Nos casos 01 e 02, **Pedir dica** oferece uma pista pontual. Só **Chamar professor** ativa o acompanhamento no terminal. As duas opções registram a tentativa como assistida. Chamar o professor preserva a etapa atual.
+
+Use **Dispensar professor** ou pressione Escape com o foco no botão ou dentro do painel. O foco volta ao botão e o comando digitado é preservado. É possível chamar o professor novamente na mesma tentativa. Cada nova tentativa começa com o professor fechado.
+
+O guia usa as evidências que apareceram nas consultas da tentativa. Ele aceita outra ordem de investigação e indica quando uma saída repete informações ou um filtro pode ter ocultado a evidência.
+
+**Preencher comando** preserva uma linha já iniciada. Com a linha vazia, insere uma consulta editável. O aluno executa a consulta, escolhe a hipótese e aplica a correção. Para concluir, precisa coletar evidência atualizada e repetir o acesso.
+
+Para avaliar a aprendizagem, peça ao aluno que resolva o primeiro caso com ajuda e o segundo sem ajuda. Registre qual saída justificou a decisão e como ele confirmou a recuperação. Inverta a ordem dos casos com outro aluno.

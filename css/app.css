@@ -1307,3 +1307,9 @@ html[data-k8s=dark] .study-share img[src$="/openai.svg"]{filter:invert(1)}
 .shift-evidence dl{margin:10px 0}
 .shift-evidence dl div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:6px 0}
 .shift-evidence dd{margin:0;font-weight:700}
+
+#labCoach{border-left:3px solid #b4de9d;padding:8px 12px;margin:12px 0;background:#283039;line-height:1.55}
+#labCoach p{margin:4px 0 8px;color:inherit;overflow-wrap:anywhere}
+#labCoachToggle,#labCoach button{min-height:44px;padding:8px 12px;font-size:14px}
+#labCoachToggle:focus-visible,#labCoach button:focus-visible{outline:3px solid #ffdf83;outline-offset:3px}
+#labCoachNote:not([hidden]){display:block;color:#d1d8e2;margin:6px 0 10px;line-height:1.5;font-size:13px}

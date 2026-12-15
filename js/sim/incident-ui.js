@@ -3,7 +3,7 @@
   'use strict';
   const M=window.INCIDENTS;
   const t=(pt,en)=>LANG==='pt'?pt:en;
-  let commands,closeMenu;
+  let commands,closeMenu,coachOpen=false;
   const basic=['k get po --show-labels','k describe svc web','k get endpointslices','k describe pod web-1','k get events'];
   let state, session, world, records, root, home, selected, draft;
   let challenge,clock,lastCase;
@@ -49,6 +49,7 @@
         detail=a.fresh.length?t('Nova evidência','New evidence'):a.fields.length?t('Consulta repetida','Repeated query'):t('Sem nova evidência','No new evidence');
         if (a.fields.length) detail+=' · '+a.fields.map(fact).join(', ');
       } else if (a.type==='hint') detail=t('Dica solicitada','Hint requested');
+      else if (a.type==='coach') detail=t('Professor solicitado','Coach requested');
       else if (a.type==='diagnose'){
         const cause=spec.rows?local(spec.choices[a.cause==='repair'?0:1]):a.cause;
         const proof=spec.rows?spec.rows.slice(0,2).map(row=>row[a.proof==='pair'?1:2]).join(' + '):a.proof;
@@ -65,6 +66,7 @@
   }
 
   function reset(id){
+    coachOpen=false;
     state=M.start(id);
     world=M.cluster(id,0);
     session=window.K8STERM.createSession(()=>world);
@@ -162,7 +164,7 @@
   function task(){
     if(world.scenario.rows)return caseTask(world.scenario);
     const cause=M.cases[state.id].cause;
-    const hint=state.assisted?'<p>'+t('Compare o seletor com os rótulos. Se coincidirem, confira a prontidão e os eventos.','Compare selector and labels. If they match, check readiness and events.')+'</p>':'';
+    const hint=state.hintRequested?'<p>'+t('Compare o seletor com os rótulos. Se coincidirem, confira a prontidão e os eventos.','Compare selector and labels. If they match, check readiness and events.')+'</p>':'';
     const pick=(id,title,options)=>'<label>'+title+'<select name="'+id+'" required><option value="">—</option>'+
       Object.entries(options).map(([k,v])=>'<option value="'+k+'" '+(draft[id]===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>';
     switch(state.phase){
@@ -181,7 +183,60 @@
     }
   }
 
-  function refresh(){
+  // Only ask about values already visible in this attempt.
+  function coachStep(){
+    const f=state.facts;
+    if(state.phase==='fix')return [t('Escolha a mudança que corrige a diferença observada. O que deve mudar na próxima consulta?','Choose the change that addresses the mismatch. What should change on your next check?')];
+    if(state.phase==='verify'){
+      if(state.verified)return [t('A nova consulta confirmou a mudança. Repita o acesso para testar o caminho completo.','The fresh query confirmed the change. Retry the request to test the full path.')];
+      return state.before.ready.value===false?
+        [t('A correção já foi aplicada. Consulte READY outra vez. Running sozinho não garante que o Pod aceita tráfego.','Check READY again after the repair. Running alone does not mean a Pod can receive traffic.'),0]:
+        [t('Consulte os destinos de novo. Quantos IPs aparecem depois da mudança?','Check targets again. How many IPs appear after the change?'),2];
+    }
+    if(!f.readyTargets)return [t('O pedido falhou. Antes de mexer nos Pods, descubra se o Service tem algum destino pronto. Observe ENDPOINTS.','The request failed. Before changing Pods, check whether the Service has ready targets. Look at ENDPOINTS.'),2];
+    if(!f.selector)return [t('Sem destinos. Que rótulo o Service web procura? Anote o valor de app na linha Selector.','No targets. Which label does the web Service look for? Find app on the Selector line.'),1];
+    if(!f.labels||!f.ready)return [t('O Service procura app=','The Service looks for app=')+f.selector.value.app+t('. Compare LABELS com esse valor e leia READY. Use --show-labels para enxergar os rótulos.','. Compare LABELS with this value and check READY. Use --show-labels to see labels.'),0];
+    if(!f.ready.value&&(!f.path||!f.failure))return [t('Os rótulos coincidem, mas READY indica 0/1. Compare o caminho de Readiness com GET /ready e procure o código HTTP nos eventos do Pod.','The labels match but READY is 0/1. Compare the Readiness path with GET /ready and find the HTTP code in the Pod events.'),3];
+    return [f.ready.value?
+      t('Os Pods estão prontos. Compare letra por letra os valores de app no Service e nos Pods. Qual hipótese explica a ausência de destinos?','The Pods are ready. Compare the Service and Pod app values character by character. Which hypothesis explains the missing targets?'):
+      t('A aplicação atende em /ready. O que o HTTP 404 indica sobre o caminho consultado pela probe? Teste sua hipótese.','The app serves /ready. What does HTTP 404 tell you about the path the probe checks? Test your hypothesis.')];
+  }
+
+  function coach(feedback=''){
+    const box=$('#labCoach');
+    if(!box)return;
+    const toggle=$('#labCoachToggle');
+    toggle.hidden=state.phase==='done';
+    $('#labCoachNote').hidden=toggle.hidden||coachOpen;
+    if(toggle.hidden)coachOpen=false;
+    toggle.setAttribute('aria-describedby',coachOpen?'labCoachPrompt':'labCoachNote');
+    toggle.setAttribute('aria-expanded',String(coachOpen));
+    toggle.textContent=coachOpen?t('Dispensar professor','Dismiss coach'):t('Chamar professor','Ask the coach');
+    box.hidden=!coachOpen;
+    if(box.hidden){
+      box.querySelector('p').textContent='';
+      return;
+    }
+    const [prompt,index]=coachStep();
+    const message=box.querySelector('p');
+    if(message.textContent!==feedback+prompt)message.textContent=feedback+prompt;
+    const button=box.querySelector('button');
+    button.hidden=index==null;
+    button.textContent=t('Preencher comando','Fill command');
+    button.onclick=()=>{
+      const input=$('#labInput');
+      if(input.value.trim()&&input.value!==basic[index]){
+        message.textContent=t('Mantive seu comando. Para usar a sugestão, limpe a linha e clique de novo. ','Kept your command. Clear the line and click again to use the suggestion. ')+basic[index];
+      }else{
+        stopPaging();
+        input.value=basic[index];
+        message.textContent=prompt;
+      }
+      input.focus();
+    };
+  }
+
+  function refresh(feedback){
     const spec=world.scenario;
     const titles={investigate:t('Investigue','Investigate'),diagnose:t('Diagnóstico','Diagnosis'),fix:t('Corrija','Repair'),verify:t('Verifique','Verify'),done:t('Acesso restaurado','Access restored')};
     const messages={
@@ -202,10 +257,11 @@
     $('#labMessage').textContent=messages[state.message]||'';
     $('#labStatus').textContent=state.phase==='done'?(spec.rows?'OK':'HTTP 200'):state.revision?t('A verificar','Pending verification'):t('Falha','Failure');
     $('#labStatus').className=state.phase==='done'?'ok':'';
+    coach(feedback);
     diagram();
   }
 
-  function action(a){
+  function action(a,result){
     const previous=state;
     state=M.update(state,a);
     recordAction(previous,a);
@@ -215,7 +271,15 @@
       world=M.cluster(state.id,state.revision);
       selected=[];
     }
-    refresh();
+    let feedback='';
+    if(result&&coachOpen&&['investigate','diagnose','verify'].includes(state.phase)&&!state.verified){
+      if(result.err)feedback=t('O comando falhou. Confira o recurso e o nome. ','Command failed. Check the resource and name. ');
+      else if(!Object.keys(state.facts).some(key=>!previous.facts[key]))
+        feedback=result.observations.length?
+          t('Sem evidência nova. Você já consultou esses dados. ','No new evidence. You already checked these values. '):
+          t('Essa saída não mostra a evidência procurada. Se usou um filtro, tente sem ele. ','This output lacks the evidence you need. If you used a filter, try without it. ');
+    }
+    refresh(feedback);
     if(state.phase!==previous.phase||a.type==='fix'||a.type==='diagnose')$('#labTitle').focus();
   }
 
@@ -265,7 +329,7 @@
     const source=records.push(record)-1;
     print(record,source);
     selected=r.observations.map(o=>world.scenario.rows?(o.resource==='pods'?'w0':'sv'):o.resource==='services'?'sv':o.name==='web-1'?'w0':'w1');
-    action({type:'observe',observations:r.observations,source});
+    action({type:'observe',observations:r.observations,source},r);
     $('#labInput').value='';
   }
 
@@ -300,6 +364,9 @@
       <button type="button" data-page="8">${t('Página · Espaço','Page · Space')}</button>
       <button type="button" data-page="1">${t('Linha · Enter','Line · Enter')}</button>
       <button type="button" data-page="0">${t('Sair · Q','Quit · Q')}</button></div>
+      ${spec.rows?'':`<button id="labCoachToggle" type="button" aria-expanded="false" aria-controls="labCoach" aria-describedby="labCoachNote"></button>
+      <small id="labCoachNote">${t('Ajuda passo a passo. A tentativa contará como assistida.','Step-by-step help. This attempt will count as assisted.')}</small>
+      <section id="labCoach" hidden aria-labelledby="labCoachTitle"><strong id="labCoachTitle">${t('Investigação guiada','Guided investigation')}</strong><p id="labCoachPrompt" role="status" aria-atomic="true"></p><button type="button" aria-describedby="labCoachPrompt"></button></section>`}
       <form id="labCommand"><span>$</span><input id="labInput" aria-label="kubectl" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="kubectl …"><button>↵ ${t('Executar','Run')}</button></form>
       <div class="labQueries">${commands.map((c,i)=>'<button data-query="'+i+'">'+c+'</button>').join('')}</div></section></div>
       <aside class="card"><h2>${t('Evidências','Evidence')}</h2><p>${spec.rows?t('Selecione um dado para rever sua origem.','Select a finding to see its source.'):t('Saúde da aplicação','Application health')+' · <b>GET /ready</b>'}</p>
@@ -333,6 +400,26 @@
       else action({type:'diagnose',...Object.fromEntries(new FormData(e.target))});
     };
     lab.onchange=e=>{draft[e.target.name]=e.target.value};
+    const toggle=$('#labCoachToggle');
+    if(toggle){
+      toggle.onclick=()=>{
+        coachOpen=!coachOpen;
+        if(coachOpen){
+          const previous=state;
+          state=M.update(state,{type:'coach'});
+          recordAction(previous,{type:'coach'});
+        }
+        coach();
+      };
+      lab.onkeydown=e=>{
+        if(coachOpen&&e.key==='Escape'&&e.target.closest('#labCoach,#labCoachToggle')){
+          e.preventDefault();
+          e.stopPropagation();
+          toggle.click();
+          toggle.focus();
+        }
+      };
+    }
     lab.onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
