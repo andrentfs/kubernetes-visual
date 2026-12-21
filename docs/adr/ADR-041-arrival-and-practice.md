@@ -1,6 +1,6 @@
 # ADR-041 — Chegada, página Praticar e páginas dos incidentes
 
-**Proposta em 21/12/2026**
+**Aceita em 21/12/2026**
 
 ## Contexto
 
