@@ -344,4 +344,174 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/devsecops/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/devsecops/"/>
   </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/service-no-endpoints/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/service-no-endpoints/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/service-no-endpoints/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/service-no-endpoints/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/service-no-endpoints/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/service-no-endpoints/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/readiness-probe-404/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/readiness-probe-404/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/readiness-probe-404/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/readiness-probe-404/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/readiness-probe-404/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/readiness-probe-404/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/imagepullbackoff/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/imagepullbackoff/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/imagepullbackoff/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/imagepullbackoff/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/imagepullbackoff/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/imagepullbackoff/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/crashloopbackoff/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/crashloopbackoff/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/crashloopbackoff/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/crashloopbackoff/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/crashloopbackoff/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/crashloopbackoff/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/oomkilled/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/oomkilled/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/oomkilled/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/oomkilled/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/oomkilled/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/oomkilled/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/pending-insufficient-cpu/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/pending-insufficient-cpu/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/pending-insufficient-cpu/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/pending-insufficient-cpu/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/pending-insufficient-cpu/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/pending-insufficient-cpu/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/containercreating-failedmount/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/containercreating-failedmount/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/containercreating-failedmount/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/containercreating-failedmount/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/containercreating-failedmount/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/containercreating-failedmount/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/pvc-pending/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/pvc-pending/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/pvc-pending/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/pvc-pending/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/pvc-pending/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/pvc-pending/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/node-notready/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/node-notready/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/node-notready/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/node-notready/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/node-notready/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/node-notready/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/api-server-connection-refused/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/api-server-connection-refused/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/api-server-connection-refused/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/api-server-connection-refused/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/api-server-connection-refused/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/api-server-connection-refused/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/pending-no-events/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/pending-no-events/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/pending-no-events/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/pending-no-events/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/pending-no-events/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/pending-no-events/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/coredns-could-not-resolve-host/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/coredns-could-not-resolve-host/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/coredns-could-not-resolve-host/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/coredns-could-not-resolve-host/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/coredns-could-not-resolve-host/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/coredns-could-not-resolve-host/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/networkpolicy-timeout/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/networkpolicy-timeout/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/networkpolicy-timeout/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/networkpolicy-timeout/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/networkpolicy-timeout/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/networkpolicy-timeout/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/ingress-404/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/ingress-404/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/ingress-404/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/ingress-404/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/ingress-404/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/ingress-404/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/rbac-forbidden/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/rbac-forbidden/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/rbac-forbidden/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/rbac-forbidden/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/rbac-forbidden/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/rbac-forbidden/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/incidente/hpa-unknown-metrics/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/hpa-unknown-metrics/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/hpa-unknown-metrics/"/>
+  </url>
+  <url>
+    <loc>https://andrentfs.github.io/kubernetes-visual/en/incident/hpa-unknown-metrics/</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/hpa-unknown-metrics/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/hpa-unknown-metrics/"/>
+  </url>
 </urlset>

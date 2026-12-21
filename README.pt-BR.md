@@ -4,7 +4,7 @@
 
 Aprenda Kubernetes no navegador, sem configurar um cluster. Avance pelos diagramas, execute comandos no terminal simulado e veja como o estado dos recursos muda a cada passo. O curso é gratuito e está disponível em português e inglês.
 
-**[Começar o curso](https://andrentfs.github.io/kubernetes-visual/?lang=pt)** · [Investigar um incidente](https://andrentfs.github.io/kubernetes-visual/?lang=pt#sim/incident/01) · [Revisar pontos fracos](https://andrentfs.github.io/kubernetes-visual/?lang=pt#revisao)
+**[Começar o curso](https://andrentfs.github.io/kubernetes-visual/?lang=pt)** · [Praticar com incidentes](https://andrentfs.github.io/kubernetes-visual/?lang=pt#praticar) · [Revisar pontos fracos](https://andrentfs.github.io/kubernetes-visual/?lang=pt#revisao)
 
 ![Lição “Quando um node cai” servida pelo container de preview](docs/img/preview-docker.png)
 
@@ -21,7 +21,7 @@ Aprenda Kubernetes no navegador, sem configurar um cluster. Avance pelos diagram
 - **Prática** com terminal simulado nas 34 lições interativas, perguntas interativas, revisão de módulo e revisão espaçada.
 - **Simulados KCNA e KCSA** com 200 questões por prova. Cada tentativa tem 60 questões sorteadas e dura até 90 minutos. Os erros entram na revisão.
 
-**Laboratório de incidentes.** Abra a lição de troubleshooting e escolha entre 16 casos. Digite `help` para consultar os comandos do caso. Tab completa comandos de `kubectl` e `k` no laboratório e nas aulas. Veja o [catálogo](docs/IMPLEMENTATION_PLAN.md#catálogo-de-incidentes).
+**Laboratório de incidentes.** Abra **Praticar** no menu e escolha entre 16 casos. Digite `help` para consultar os comandos do caso. Tab completa comandos de `kubectl` e `k` no laboratório e nas aulas. Veja o [catálogo](docs/IMPLEMENTATION_PLAN.md#catálogo-de-incidentes).
 
 ## Desenvolvimento (Docker)
 
@@ -90,6 +90,9 @@ A [regra de integridade](.semgrep/integrity.yml) verifica scripts e folhas de es
 | `i18n/pt.js`, `i18n/en.js` | Textos (só o idioma em uso é baixado) |
 | `i18n/labels.js` | Rótulos dos diagramas, nos dois idiomas ([ADR-003](docs/adr/ADR-003-lazy-language.md)) |
 | `licao/`, `en/lesson/` | Páginas estáticas por lição, geradas por `scripts/gen-lesson-pages.mjs` ([ADR-005](docs/adr/ADR-005-lesson-pages.md)) |
+| `incidente/`, `en/incident/` | Páginas estáticas por incidente, do mesmo gerador ([ADR-041](docs/adr/ADR-041-arrival-and-practice.md)) |
+| `js/start.js`, `data/first.js` | Primeira pintura da lição 1 antes de o curso carregar. O `first.js` é gerado |
+| `js/practice.js` | Página Praticar e busca dos laboratórios, carregadas sob demanda |
 | `js/geometry.js` · `content.js` · `renderer.js` · `ui.js` | Motor isométrico e interface ([ADR-002](docs/adr/ADR-002-file-structure.md)) |
 | `js/recall/`, `data/recall/` | Perguntas das lições, revisão de módulo e revisão espaçada |
 | `js/quiz/`, `data/quiz/` | Simulados KCNA e KCSA, carregados sob demanda |

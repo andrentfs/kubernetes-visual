@@ -113,6 +113,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 
 <table><thead><tr><th>Quando</th><th>O que acontece</th></tr></thead><tbody><tr><td>0 s</td><td>O node para de avisar; nada muda no kubectl</td></tr><tr><td>~50 s</td><td>NotReady, pods saem dos Services, taints unreachable</td></tr><tr><td>~5 min 50 s</td><td>Pods despejados; o Deployment recria em outro node</td></tr><tr><td>StatefulSet</td><td>Espera confirmação: out-of-service ou --force</td></tr><tr><td>Volume RWO</td><td>Só solta com out-of-service ou após mais 6 min</td></tr></tbody></table></section>
 <a class="cta" href="../../?lang=pt#nodefail-1">▶ Abrir a lição interativa</a>
+<p><b>Pratique:</b> <a href="../../incidente/node-notready/">Node NotReady</a></p>
 <nav class="pn"><a href="../../licao/probes/" rel="prev">Lição anterior: Health checks: readiness, liveness e startup</a><a href="../../licao/helm/" rel="next">Próxima lição: Helm e Kustomize</a></nav>
 </main>
 </body>

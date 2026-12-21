@@ -810,3 +810,5 @@ Object.assign(window.TXT.pt.ui,{
  pktroute:"Rota",
  pktresponse:"Resposta"
 });
+/* Praticar, boas-vindas e aviso de erro (ADR-041) */
+Object.assign(window.TXT.pt.ui,{practiceHash:"praticar",loading:"Carregando…",helloT:"Como você quer começar?",helloNew:"Do zero, passo a passo",helloExam:"Para uma prova:",helloLab:"Resolvendo incidentes",helloX:"Fechar",metsLabel:"Indicadores do passo",reportTag:"Conteúdo",reportWhere:"Onde",reportWhat:"O que está errado",reportFix:"Como deveria ser",reportSrc:"Fonte oficial, se tiver",reportStep:"Achou um erro neste passo? Avise no GitHub",reportCase:"Achou um erro neste caso? Avise no GitHub"});

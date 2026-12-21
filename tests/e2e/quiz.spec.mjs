@@ -45,7 +45,7 @@ test('KCNA: 60 sorteadas pelos pesos; tudo certo dá 100%; revisão mostra as 60
   await expect(page.locator('.qzrev .qzexp').first()).not.toBeEmpty();
   await expect(page.locator('.qzrev .qzsee')).toHaveCount(60);
   await expect(page.locator('.qzrev .qzsee').first()).toHaveText(/^Rever: .+, passo \d+ →$/);
-  await page.locator('a[href="#quiz"]').first().click();
+  await page.locator('#cert a[href="#quiz"]').first().click();
   await expect(page.locator('.qzbest').first()).toHaveText('Seu melhor resultado: 100%');
   expect(errors).toEqual([]);
 });

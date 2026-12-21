@@ -59,6 +59,7 @@
       M.validateBackup(M.backup(data),topics,checklist());
       ranked=M.rank(topics,data,Date.now());
     };
+    const safeLast=()=>{ try { const v=localStorage.getItem('k8s-last-step'); return /^[a-z]+-\d+$/.test(v)?v:''; } catch { return ''; } };
     function draw() {
       refreshTutor=null;
       try { load(); } catch(e) { host.textContent=message(e); return; }
@@ -70,8 +71,18 @@
       }
       const done=data.done.filter(id=>L.some(l=>!l.x && l.id===id)).length, due=ranked.filter(x=>x.due).length;
       const count=(n,word)=>`<span><strong>${n}</strong> ${word}</span>`;
-      host.innerHTML=`<div class="study-stats">${count(done,t('lições concluídas','completed lessons'))}
-        ${count(due,t('perguntas pendentes','due questions'))}${count(data.external.filter(s=>s.report).length,t('avaliações externas','external reports'))}
+      // Quem ainda não estudou nada não tem o que revisar: explica como a revisão funciona e aponta o começo.
+      const reports=data.external.filter(s=>s.report).length;
+      const fresh=!done && !due && !reports && !ranked.length && !location.hash.startsWith('#estudar');
+      const last=safeLast(), lesson=last && L.find(l=>l.id===last.replace(/-\d+$/,''));
+      const start=fresh?`<section class="study-empty"><h2>${t('Sua revisão começa na primeira lição','Your review starts with your first lesson')}</h2>
+        <ol><li>${t('Estude uma lição e responda às perguntas do final.','Study a lesson and answer the questions at the end.')}</li>
+        <li>${t('O que você errar volta em 10 minutos. O que acertar volta em 1, 3, 7, 14 e 30 dias.','Missed answers come back in 10 minutes. Correct ones come back in 1, 3, 7, 14 and 30 days.')}</li>
+        <li>${t('Passe aqui todo dia. As perguntas pendentes aparecem nesta página.','Stop by every day. Due questions show up on this page.')}</li></ol>
+        <div class="study-go"><a class="pop go" href="#${lesson?last:'intro-1'}">${lesson && last!=='intro-1'?t('Continuar: ','Continue: ')+esc(lesson.title):t('Começar a primeira lição','Start the first lesson')} →</a>
+        <a class="pop" href="#${U_('practiceHash')}">${t('Praticar com um incidente','Practice on an incident')}</a></div></section>`:'';
+      host.innerHTML=start+`<div class="study-stats" ${fresh?'hidden':''}>${count(done,t('lições concluídas','completed lessons'))}
+        ${count(due,t('perguntas pendentes','due questions'))}${count(reports,t('avaliações externas','external reports'))}
         ${due?`<a href="#review-questions" id="study-jump">${t('Responder agora','Answer now')} ↓</a>`:''}</div>
         <nav class="study-links"><a href="#mapa">${t('Mapa de conhecimento','Knowledge map')}</a>
         <a href="#consistencia">${t('Consistência','Consistency')}</a>

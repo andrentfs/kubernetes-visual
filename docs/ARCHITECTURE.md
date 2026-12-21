@@ -4,28 +4,29 @@ Static site, no production build, served by GitHub Pages from the [validated sta
 
 ```
 index.html ─┬─ css/app.css
+            ├─ js/locales.js       released languages and selection rules shared with the static page generator
+            ├─ data/first.js       generated: menu and first step of lesson 1, both languages
+            ├─ js/start.js         picks the language and paints lesson 1 before the course data arrives (ADR-041)
             ├─ data/meta.js        reference Kubernetes version
             ├─ data/certs.js       CKA/CKAD/CKS domains, weights, competencies → lessons; CERTS_TAB (exam box tab rule)
             ├─ data/scenes.js      window.buildScenes(H): scenes per lesson/step (language-neutral)
             ├─ i18n/labels.js      window.TXT.{pt,en}.lbl: short diagram labels, both languages (always loaded)
-            ├─ data/recall/        exam mappings and bilingual question banks for modules 01–07
-            ├─ js/recall/srs.js    spaced review scheduler
-            ├─ js/term/lessons.js  ┐
-            ├─ js/term/practice.js │ lesson-specific suggestions and example responses
-            ├─ js/term/files.js    ├─ simulated terminal (data → window.K8STERM_DATA; engine → window.K8STERM)
-            ├─ js/term/completion.js  context-aware suggestions and keyboard handling
-            ├─ js/term/shell.js    │ lesson-local files, pipes and redirection
-            ├─ js/term/deployment.js │ optional editable scene and shared pod placement
-            ├─ js/term/engine.js   ┘
             ├─ js/geometry.js      isometric projection, colours, icons, scene helpers
-            ├─ js/locales.js       released languages and selection rules shared with the static page generator
-            └─ js/boot.js          picks the language, then loads in order (ADR-003):
+            └─ js/boot.js          loads the rest in two stages (ADR-003, ADR-041)
+                 1. the lesson
                  ├─ i18n/pt.js or en.js   UI texts, lessons, captions (only the active language)
                  ├─ js/content.js         active language, builds the lesson list L
                  ├─ js/renderer.js        paint(): diff-based SVG rendering, links, packets, camera, anti-overlap
-                 ├─ js/recall/ui.js   in-lesson questions, module checks and review (#revisao or #review)
-                 └─ js/ui.js            routing (#lesson-step, #cka, #ckad, #cks), panels, “On the exam” box (CKA/CKAD/CKS tabs), search, progress, theme, terminal wiring
+                 ├─ js/guide.js           learning paths, glossary and module navigation
+                 ├─ js/ui.js              routing (#lesson-step, #praticar, #cka, #ckad, #cks), panels, “On the exam” box (CKA/CKAD/CKS tabs), search, progress, theme, terminal wiring
+                 2. questions and terminal, then window.K8S_extras() attaches them to the open step
+                 ├─ data/recall/          exam mappings and bilingual question banks for modules 01–07
+                 ├─ js/recall/            activity, evidence, spaced review scheduler (srs.js)
+                 ├─ js/term/              lesson data, files, completion, query, shell, deployment, guide, editor, engine (window.K8STERM)
+                 └─ js/recall/ui.js       in-lesson questions, module checks and review (#revisao or #review)
 ```
+
+Practice (`#praticar` or `#practice`): `js/practice.js` lists incidents, shifts, simulators and YAML exercises, and feeds the search. It loads on demand with the incident catalog and keeps no state of its own.
 
 Mock exams (`#quiz`): `data/quiz/kcna.js` and `data/quiz/kcsa.js` (`window.K8SQUIZ`, both languages) and `js/quiz/ui.js` (`window.QUIZ`), loaded on demand when the tab opens and drawn inside `#cert`. Review loads these banks when local evidence refers to exam questions or when validating a backup. `scripts/gen-quiz-refs.mjs` writes `docs/quiz-references.md` so the CI link check covers every question link.
 

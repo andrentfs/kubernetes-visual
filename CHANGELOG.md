@@ -4,6 +4,15 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Arrival and practice
+- Open **Practice** in the top menu for the 16 incidents, SRE shifts, simulators and YAML exercises. Filter incidents by type and see which ones you solved. Search now finds labs by name, symptom or error text.
+- Read the first lesson while the terminal and questions are still loading. On a throttled phone profile the text appears in 1.0 s instead of 7.5 s, and the page no longer jumps.
+- Choose how to start on your first visit: from scratch, for an exam or by solving incidents. Review explains how it works until you finish a lesson.
+- Report a mistake from any step or incident. The link opens a GitHub issue with the location filled in.
+- Find each incident on its own page, in Portuguese and English, with symptoms, commands and a collapsed answer.
+- Follow traffic, pods and new nodes on the isometric diagram in the autoscaling playground.
+- Read small labels more easily in both themes. The **Outside CKA, CKAD and CKS** tag is legible in the dark theme.
+
 ### Guided troubleshooting
 - Select **Ask the coach** in incidents 01 and 02 to follow the evidence from Service targets to Pod labels, readiness and verification. **Get hint** gives a single hint. Dismiss the coach at any time without losing your draft. Suggested commands stay editable and run only on request.
 

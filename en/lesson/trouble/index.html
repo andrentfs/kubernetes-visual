@@ -106,6 +106,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 
 <table><thead><tr><th>Symptom</th><th>First command</th></tr></thead><tbody><tr><td>ImagePullBackOff</td><td>describe pod (Events)</td></tr><tr><td>Pending</td><td>describe pod (FailedScheduling)</td></tr><tr><td>CrashLoopBackOff</td><td>logs --previous</td></tr><tr><td>Silent Service</td><td>get endpointslices, --show-labels</td></tr><tr><td>Node NotReady</td><td>systemctl status kubelet</td></tr><tr><td>kubectl refused</td><td>crictl ps -a, manifests</td></tr></tbody></table></section>
 <a class="cta" href="../../../?lang=en#trouble-1">▶ Open the interactive lesson</a>
+<p><b>Practice:</b> <a href="../../../en/incident/service-no-endpoints/">Service with no endpoints</a> · <a href="../../../en/incident/oomkilled/">OOMKilled</a> · <a href="../../../en/incident/api-server-connection-refused/">API server: connection refused</a> · <a href="../../../en/incident/pending-no-events/">Pod Pending with no events</a></p>
 <nav class="pn"><a href="../../../en/lesson/kubeadm/" rel="prev">Previous lesson: Installing and maintaining the cluster with kubeadm</a><a href="../../../en/lesson/extend/" rel="next">Next lesson: Extensions: CRI, CNI, CSI, CRDs and Operators</a></nav>
 </main>
 </body>

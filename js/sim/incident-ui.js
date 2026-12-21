@@ -355,7 +355,7 @@
       <header class="card"><div><div class="crumb">${t('LABORATÓRIO','INCIDENT LAB')} / ${challenge?t("SURPRESA","SURPRISE"):id} · default</div>
       <h1>${spec.rows?local(spec.title):t('O cliente não acessa o Service web','The client cannot reach the web Service')}</h1>
       <p>${spec.rows?local(spec.goal):t('Os pods estão em execução. Descubra a causa e restabeleça o acesso.','The pods are running. Find the cause and restore access.')}</p></div>
-      <nav>${picker}<button data-act="reset">↺ ${t('Reiniciar','Restart')}</button> <a href="#${challenge?'revisao':window._lastLesson?.startsWith('trouble-')?window._lastLesson:'trouble-1'}">${t('Sair','Exit')} ↗</a></nav></header>
+      <nav>${picker}<button data-act="reset">↺ ${t('Reiniciar','Restart')}</button> <a href="${window.labExit('#'+(challenge?'revisao':window._lastLesson?.startsWith('trouble-')?window._lastLesson:'trouble-1'))[0]}">${t('Sair','Exit')} ↗</a></nav></header>
       <div class="labwork"><div class="card"><div id="labDiagram"></div>
       <div class="labBar"><b id="labStatus" role="status"></b><button data-act="retry">↻ ${spec.rows?t('Validar','Validate'):'GET /'}</button><button data-act="pause">${U_(paused?'resume':'pause')}</button></div></div>
       <section class="card labTerm"><b>kubectl · ${t('simulado','simulated')}</b> · Tab ↹ · <button type="button" data-act="help">help</button>
@@ -371,7 +371,7 @@
       <div class="labQueries">${commands.map((c,i)=>'<button data-query="'+i+'">'+c+'</button>').join('')}</div></section></div>
       <aside class="card"><h2>${t('Evidências','Evidence')}</h2><p>${spec.rows?t('Selecione um dado para rever sua origem.','Select a finding to see its source.'):t('Saúde da aplicação','Application health')+' · <b>GET /ready</b>'}</p>
       <dl id="labFacts"></dl><h2 tabindex="-1" id="labTitle"></h2>
-      <div id="labTask"></div><p role="status" id="labMessage"></p></aside></section>`;
+      <div id="labTask"></div><p role="status" id="labMessage"></p>${challenge?'':window.reportLink(t('Incidente ','Incident ')+id,'sim/incident/'+id,U_('reportCase'))}</aside></section>`;
     $('#labDiagram').append(viewer);
     records.forEach((r,i)=>{if(!r.hidden)print(r,i)});
     const lab=root.querySelector('.lab');

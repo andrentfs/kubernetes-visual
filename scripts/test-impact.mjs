@@ -10,14 +10,15 @@ export const groups = {
   sre: ['shift','scaling','share','layout'],
   review: ['recall','study','training','performance','insights','knowledge','share','quiz','layout'],
   simulations: ['sim','packet','disruptions','incidents','yaml','layout'],
+  practice: ['practice','incidents','layout'],
   quiz: ['quiz','recall','views','layout'],
-  lessons: ['lessons','views','motion','term-commands','layout'],
+  lessons: ['arrival','lessons','views','motion','term-commands','layout'],
   security: ['csp'],
 };
 // Main runners are disjoint. Local impact groups intentionally overlap.
 export const partitions = {
-  course: ['csp','layout','lessons','motion','views','quiz','recall'],
-  practice: ['disruptions','incidents','insights','knowledge','packet','performance','scaling',
+  course: ['arrival','csp','layout','lessons','motion','views','quiz','recall'],
+  practice: ['disruptions','incidents','insights','knowledge','packet','performance','practice','scaling',
     'share','shift','sim','study','term-commands','terminal','training','yaml'],
 };
 const rules = [
@@ -25,6 +26,7 @@ const rules = [
   [/^css\/app\.css$/, ['layout','lessons']],
   [/^js\/term\/(engine|completion|shell|files|practice|lessons|query|guide|editor)\.js$/, ['terminal']],
   [/^js\/sim\/scaling(-ui)?\.js$/, ['scaling']],
+  [/^js\/practice\.js$/, ['practice']],
   [/^js\/sim\/shift\.js$/, ['sre']],
   [/^js\/sim\/yaml\.js$/, ['scaling','lessons']],
   [/^js\/sim\/(incidents|incident-ui|catalog)\.js$/, ['terminal','simulations','review']],
