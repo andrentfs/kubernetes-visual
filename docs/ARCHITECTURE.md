@@ -22,7 +22,7 @@ index.html ─┬─ css/app.css
                  2. questions and terminal, then window.K8S_extras() attaches them to the open step
                  ├─ data/recall/          exam mappings and bilingual question banks for modules 01–07
                  ├─ js/recall/            activity, evidence, spaced review scheduler (srs.js)
-                 ├─ js/term/              lesson data, files, completion, query, shell, deployment, guide, editor, engine (window.K8STERM)
+                 ├─ js/term/              lesson data, files, completion, query (jq), jsonpath (port of client-go, ADR-042), objects (API objects from the scene), shell, deployment, guide, editor, engine (window.K8STERM)
                  └─ js/recall/ui.js       in-lesson questions, module checks and review (#revisao or #review)
 ```
 

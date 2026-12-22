@@ -260,7 +260,7 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(!EXTRAS&&!NOWAIT.te
   (st.good?`<div class="call good">${SV_GOOD}<div><small>${U_('good')}</small>${esc(st.good)}</div></div>`:'')+
   (st.warn?`<div class="call warn">${SV_WARN}<div><small>${U_('warn')}</small>${esc(st.warn)}</div></div>`:'')+
   (st.chg?`<div class="chg"><small>${U_('changed')}</small><ul>${st.chg.map(([s,t])=>`<li><i class="${s==='+'?'p':s==='-'?'m':'t'}">${s==='~'?'↝':s}</i>${esc(t)}</li>`).join('')}</ul></div>`:'')+
-  (st.cmd?`<div class="cmd"><code>${esc(st.cmd)}</code>${runBtn(les)}<button type="button" id="copy">${U_('copy')}</button></div>`:'');
+  (st.cmd?`<div class="cmd${st.cmd.length>60?' long':''}"><code>${esc(st.cmd)}</code>${runBtn(les)}<button type="button" id="copy">${U_('copy')}</button></div>`:'');
  renderExam(les);requestAnimationFrame(fitDia);
  lessonCaption(st);
  $('#learn').innerHTML=les.goals.map(([g,at])=>`<li class="${si+1>=at?'ok':''}"><i>${si+1>=at?'✓':''}</i>${esc(g)}</li>`).join('');

@@ -10,10 +10,10 @@ Learn Kubernetes in your browser without setting up a cluster. Step through anim
 
 ## What's inside
 
-- **34 lessons and 390 steps** in each language. The six core modules cover 29 lessons and 324 steps. Course progress tracks these lessons. The [Kubernetes reference version](data/meta.js) is v1.37.
+- **35 lessons and 403 steps** in each language. The six core modules cover 30 lessons and 337 steps. Course progress tracks these lessons. The [Kubernetes reference version](data/meta.js) is v1.37.
 - **Five extra lessons** with 66 steps cover Istio, Cilium, GitOps, progressive delivery and DevSecOps. See the [sources for the extras](docs/extras-references.md).
 - **Animated diagrams:** controllers creating pods, packets flowing through Services, nodes failing, probes, rollouts…
-- **Simulated terminal** in all 34 interactive lessons. Try kubectl, Helm, Falco logs and other lesson examples. The browser uses diagram data and sample output without running external commands.
+- **Simulated terminal** in all 35 interactive lessons. Try kubectl, Helm, Falco logs and other lesson examples. The browser uses diagram data and sample output without running external commands.
 - **KCNA and KCSA mock exams:** a bank of 200 original questions per exam, weighted by the official curriculum. Each attempt draws 60 by weight in 90 minutes, like the real exam, with review, docs links and “review step X” back to the lesson. Wrong answers join the spaced Review.
 - **[My performance](docs/adr/ADR-022-performance.md)** combines local results and AI feedback by topic, module and skill. Filter the last 7, 30 or 90 days and prepare targeted practice.
 - **[Adaptive review](docs/adaptive-review.md)** prioritizes weak topics and tracks local practice. Prepare a ChatGPT or Claude session, review the returned JSON and back up your progress.
@@ -97,7 +97,7 @@ The [integrity rule](.semgrep/integrity.yml) checks external scripts and stylesh
 | `js/recall/`, `data/recall/` | Lesson questions, module checks and spaced review |
 | `js/quiz/`, `data/quiz/` | KCNA and KCSA mock exams, loaded on demand |
 | `js/sim/` | Simulators, loaded on demand: `engine.js` (clock), `disruptions.js` + `compare.js`, `packet.js` + `packet-ui.js`, `nodefail.js` (model), `ui.js` (screen) |
-| `js/term/` | Simulated terminal: `lessons.js` (data), `practice.js` (lesson commands), `files.js` (example YAML), `engine.js` (interpreter) |
+| `js/term/` | Simulated terminal: `lessons.js` (data), `practice.js` (lesson commands), `files.js` (example YAML), `jsonpath.js` and `objects.js` (kubectl queries), `engine.js` (interpreter) |
 | `tests/` | `unit/`, `e2e/`, `tools/` |
 
 ## Documentation

@@ -19,7 +19,7 @@ const empty=()=>M.read(mem());
 const row=(result,at=1,id='service-p1')=>({id,at,result});
 
 test('registro bilíngue de lições, questões e 3 dimensões em cada um dos 16 incidentes',()=>{
-  assert.equal(topics.size,34+337+48);
+  assert.equal(topics.size,35+347+48);
   const en=registry('en');
   for(const [id,x] of topics){
     assert.ok(x.title && x.detail,id);

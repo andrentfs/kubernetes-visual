@@ -19,7 +19,7 @@
   var extras=['data/recall/exams.js']
     .concat([1,2,3,4,5,6,7].map(function(m){return'data/recall/m0'+m+'.js'}))
     .concat(['activity','evidence','srs'].map(function(f){return'js/recall/'+f+'.js'}))
-    .concat(['lessons','practice','files','completion','query','shell','deployment','guide','editor','engine'].map(function(f){return'js/term/'+f+'.js'}))
+    .concat(['lessons','practice','files','completion','jsonpath','query','objects','shell','deployment','guide','editor','engine'].map(function(f){return'js/term/'+f+'.js'}))
     .concat('js/recall/ui.js');
   function addAll(list,cb){list.forEach(function(src,i){add(src,i===list.length-1?cb:null)})}
   if(l==='my')add('i18n/my-data.js');

@@ -5,7 +5,7 @@
     intro:[],cluster:['intro'],images:['intro'],pods:['cluster','images'],workloads:['pods'],
     config:['pods'],storage:['pods'],service:['pods'],network:['service'],netpol:['network'],
     escala:['workloads'],sched:['pods'],rollout:['workloads','probes'],probes:['pods'],
-    nodefail:['sched','workloads'],helm:['config','workloads'],observ:['pods'],kubeadm:['cluster'],
+    nodefail:['sched','workloads'],helm:['config','workloads'],observ:['pods'],jsonpath:['pods'],kubeadm:['cluster'],
     trouble:['observ','service','probes'],extend:['cluster'],rbac:['cluster'],ecossistema:['extend'],
     tudo:['trouble','rollout'],ameacas:['cluster'],hardening:['ameacas','rbac'],sistema:['hardening'],
     isolamento:['netpol','rbac'],supply:['images','ameacas'],runtime:['isolamento','supply'],

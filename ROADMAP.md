@@ -6,7 +6,7 @@ The [investigation flow](docs/adr/ADR-011-guided-incidents.md) and [isolated ter
 
 ## Terminal practice
 
-Open the full-screen lesson terminal and try `help jq` for a nine-step introduction to jq and JSONPath, with a final challenge about Pod placement. See the [Portuguese walkthrough](docs/guides/jq-jsonpath.md).
+Open **JSONPath in practice** in module 03 to build queries piece by piece, with a task in most steps and a final challenge that saves the answer to a file. For jq, see the [Portuguese walkthrough](docs/guides/jq-jsonpath.md).
 
 [ADR-039](docs/adr/ADR-039-advanced-terminal.md) includes local virtual files, basic Bash pipelines, directories, file copies, output and error redirection and paging. The pilot includes contextual completion, editable Deployment diagrams and recovery checks using saved output. Open `k edit deploy/api` in Scaling step 1 or Pods step 7 to change replicas and image. Use `vim api.yaml` to edit a saved copy. Try `help pods` for a guided exercise or compare a saved manifest with the current scene using `k get deploy api -o yaml | diff -u api.yaml -` after saving `api.yaml` in a compatible step.
 

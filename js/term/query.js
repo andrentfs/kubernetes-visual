@@ -1,71 +1,52 @@
 // Read-only projections for lesson data. No evaluation of user-supplied code.
 window.K8SQuery=(()=>{
  const tr=(lang,pt,en)=>lang==='pt'?pt:en;
- const render=value=>typeof value==='string'?value:JSON.stringify(value);
  const name=/^\.([A-Za-z_][\w-]*)/;
- function walk(root,path,jq){
+ function walk(root,path){
   let values=[root],steps=0;
   if(path==='.')return values;
-  if(!jq&&path==='..image'){
-   const images=[];
-   function visit(v){
-    if(!v||typeof v!=='object')return;
-    if(Object.hasOwn(v,'image'))images.push(v.image);
-    Object.values(v).forEach(visit);
-   }
-   visit(root);
-   return images;
-  }
   if(path.startsWith('.['))path=path.slice(1);
   if(!path)throw Error();
   while(path){
    if(++steps>24)throw Error();
    const field=name.exec(path);
    const index=/^\[(-?\d+|\*|)\]/.exec(path);
-   const filter=!jq&&/^\[\?\(@((?:\.[\w-]+)+)\s*(==|!=)\s*("[^"]*"|true|false|\d+)\)\]/.exec(path);
-   const token=field||index||filter;
-   if(!token||index&&index[1]===(jq?'*':''))throw Error();
+   const token=field||index;
+   if(!token||index&&index[1]==='*')throw Error();
    path=path.slice(token[0].length);
    values=values.flatMap(obj=>{
     if(field){
      if(obj!==null&&typeof obj==='object'&&!Array.isArray(obj)&&Object.hasOwn(obj,field[1]))return [obj[field[1]]];
-     if(jq&&obj!==null&&(typeof obj!=='object'||Array.isArray(obj)))throw Error();
-     return jq?[null]:[];
+     if(obj!==null&&(typeof obj!=='object'||Array.isArray(obj)))throw Error();
+     return [null];
     }
     if(!Array.isArray(obj))throw Error();
-    if(filter)return obj.filter(x=>compare(x,filter,false));
-    if(!index[1]||index[1]==='*')return obj;
+    if(!index[1])return obj;
     const v=obj.at(Number(index[1]));
-    return v===undefined?(jq?[null]:[]):[v];
+    return [v===undefined?null:v];
    });
   }
   return values;
  }
- function compare(obj,m,jq){
-  const got=walk(obj,m[1],jq)[0],want=JSON.parse(m[3]);
+ function compare(obj,m){
+  const got=walk(obj,m[1])[0],want=JSON.parse(m[3]);
   return m[2]==='=='?got===want:got!==want;
  }
- function project(root,format,lang){
-  if(format==='json')return {txt:JSON.stringify(root,null,2)};
+ /** -o json, jsonpath e custom-columns. Mensagens iguais às do kubectl; a dica em português ou inglês vai em note. */
+ function project(root,format,lang,{items=[root],noHeaders}={}){
+  const J=window.K8SJsonPath;
+  if(format==='json')return {txt:JSON.stringify(J.sorted(root),null,4)};
+  const [,kind,template='']=/^([a-z-]+)(?:=([\s\S]*))?$/.exec(format)||[];
+  if(kind==='custom-columns')return {txt:J.columns(template,items,noHeaders)};
+  if(!template)return {err:1,txt:'error: template format specified but no template given'};
   try{
-   const expression=format.slice('jsonpath='.length);
-   const loop=/^\{range ([^{}]+)\}(.+)\{end\}$/.exec(expression);
-   const body=loop?loop[2]:expression;
-   const parts=body.match(/\{[^{}]+\}/g);
-   if(!parts||parts.join('')!==body||parts.length>24)throw Error();
-   let txt='';
-   const rows=loop?walk(root,loop[1],false):[root];
-   for(const obj of rows){
-    for(const part of parts){
-     const key=part.slice(1,-1);
-     txt+=key.startsWith('"')?JSON.parse(key):walk(obj,key,false).map(render).join(' ');
-     if(txt.length>65536)throw Error();
-    }
-   }
-   return {txt:txt.replace(/\n$/,'')};
-  }catch{
-   return {err:1,txt:tr(lang,'JSONPath inválido ou fora da prática. Tente ','Invalid or unsupported JSONPath. Try ')+
-    "k get pods -o jsonpath='{.items[*].metadata.name}'"};
+   const txt=J.run(template,root).replace(/\n$/,'');
+   return {txt,note:!template.includes('{')?tr(lang,'# Sem { } o kubectl imprime o texto como está. Envolva o caminho em chaves: ','# Without { } kubectl prints the text as is. Wrap the path in braces: ')+"'{"+template+"}'":
+    txt.trim()?undefined:tr(lang,'# Saída vazia: o kubectl não avisa quando o campo não existe. Confira o caminho com -o json.','# Empty output: kubectl does not warn when a field is missing. Check the path with -o json.')};
+  }catch(e){
+   if(!e.jsonpath)throw e;
+   return {err:1,txt:(e.exec?'error: error executing jsonpath '+JSON.stringify(template)+': Error executing template: '+e.message+'. Printing more information for debugging the template:\n\ttemplate was:\n\t\t'+template+'\n\tobject given to jsonpath engine was:\n\t\t(…)':
+    'error: error parsing jsonpath '+template+', '+e.message)+'\n'+tr(lang,'# Dica: help jsonpath','# Tip: help jsonpath')};
   }
  }
  function jq(text,expr,raw,lang){
@@ -79,7 +60,7 @@ window.K8SQuery=(()=>{
    if(stages.length>16)throw Error();
    for(const stage of stages){
     const select=/^select\(\s*((?:\.[\w-]+)+)\s*(==|!=)\s*("[^"]*"|true|false|\d+)\s*\)$/.exec(stage);
-    if(select)values=values.filter(x=>compare(x,select,true));
+    if(select)values=values.filter(x=>compare(x,select));
     else if(stage==='length')values=values.map(v=>{
      if(typeof v==='string')return [...v].length;
      if(typeof v==='number')return Math.abs(v);
@@ -93,7 +74,7 @@ window.K8SQuery=(()=>{
     });
     else{
      if(!stage.startsWith('.'))throw Error();
-     values=values.flatMap(v=>walk(v,stage,true));
+     values=values.flatMap(v=>walk(v,stage));
     }
    }
    return {txt:values.map(v=>raw&&typeof v==='string'?v:JSON.stringify(v,null,2)).join('\n')};

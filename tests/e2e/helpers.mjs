@@ -31,7 +31,7 @@ export async function installStepVisitor(page, block) {
   await page.evaluate(({modules,all}) => {
     const lessons=window.__dbg.L();
     if (lessons.some(l=>all.filter(n=>n===l.mod).length!==1) ||
-        lessons.reduce((sum,l)=>sum+l.steps.length,0)<390) throw Error('Cobertura incompleta das lições');
+        lessons.reduce((sum,l)=>sum+l.steps.length,0)<403) throw Error('Cobertura incompleta das lições');
     window.sweepLessons=lessons.filter(l=>modules.includes(l.mod));
     if (!window.sweepLessons.length) throw Error('Bloco vazio');
     window.visitLessonStep = async (lesson, index) => {

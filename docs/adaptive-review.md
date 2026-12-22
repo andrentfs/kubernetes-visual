@@ -112,7 +112,7 @@ A memória é opcional. Ao marcar **Incluir memória do tutor**, confira e edite
 
 ## Mapa de conhecimento
 
-Abra **Mapa de conhecimento** na lateral, em Revisão ou em Meu desempenho. A rota `#mapa` inclui as 34 lições. Expanda um módulo e selecione uma lição para consultar pré-requisitos sugeridos e lições que dependem dela. Também é possível usar Tab e Enter. Selecionar uma relação que o filtro esconde volta a mostrar todos os estados.
+Abra **Mapa de conhecimento** na lateral, em Revisão ou em Meu desempenho. A rota `#mapa` inclui as 35 lições. Expanda um módulo e selecione uma lição para consultar pré-requisitos sugeridos e lições que dependem dela. Também é possível usar Tab e Enter. Selecionar uma relação que o filtro esconde volta a mostrar todos os estados.
 
 Os totais de cada ramo usam o catálogo completo, mesmo quando há um filtro. Cada pergunta de lição ou simulado e cada dimensão de laboratório tem um identificador. A barra mostra a distribuição desses itens pelos cinco estados. Uma avaliação externa da lição inteira aparece separadamente. Abra uma competência para conferir até cinco tentativas recentes ou praticar. O mapa mede a cobertura dos exercícios disponíveis, sem atribuir uma nota à lição inteira.
 

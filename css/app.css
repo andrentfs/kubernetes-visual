@@ -1279,11 +1279,21 @@ html[data-k8s=dark] .study-share img[src$="/openai.svg"]{filter:invert(1)}
 .term .term-expand:hover,.term .term-expand[aria-pressed=true]{background:#34404f;color:#bbd7ff}
 .term .query-guide{margin:6px 12px;color:#e9e0d2;font-size:13px;line-height:1.55}
 .term .query-guide summary{cursor:pointer;padding:6px 0;color:#a6d0ff;font-weight:700}
-.term .query-guide section{padding:10px 0;border-block:1px solid #484137}
+.term .query-guide section{padding:10px 0;border-top:1px solid #484137}
+.term .query-guide section:last-child{border-bottom:1px solid #484137}
+.term .query-guide p{margin:8px 0;color:#e2d8c9;max-width:90ch}
+.term .query-guide code:not([hidden]){display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:#12110f;color:#b9ddaa;padding:8px 10px;border-radius:6px}
+.term .qg-cmd{color:#a59c8e!important;margin-top:8px}
+.term .qg-cmd span{color:#d9efcd}
+.term .qg-cmd mark{background:#cfe3b2;color:#192614;font-weight:700;border-radius:4px;padding:1px 2px}
+.term .qg-res small{display:block;color:#b8aea0;font-size:12px}
+.term .qg-res pre{font:inherit;margin:4px 0 0;padding:8px 10px;border-left:3px solid #6d8f5d;background:#201e1a;color:#efe7da;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:12;max-height:190px;overflow:auto}
+.term .qg-res pre.empty{color:#b8aea0;border-color:#5b5348}
+.term .qg-task p{color:#f2cf8d;font-weight:700}
+.term .query-guide output.ok:not(:empty){color:#b9ddaa;font-weight:700}
+.term .tlink a{color:#a6d0ff;text-underline-offset:3px}
 .term .qg-title,.term .qg-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .term .qg-title span{color:#f2c766;font-size:12px}
-.term .query-guide p{margin:6px 0;color:#ddd2c3}
-.term .query-guide code:not([hidden]){display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:#12110f;color:#b9ddaa;padding:8px 10px;border-radius:6px}
 .term .qg-actions{margin-top:10px;gap:6px}
 .term .qg-actions button{font:inherit;font-size:12px;color:inherit;background:#302d29;border:1px solid #726b60;border-radius:6px;cursor:pointer;padding:7px 10px}
 .term .qg-actions button:disabled{opacity:.45;cursor:default}
@@ -1388,3 +1398,9 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 #study .study-go .pop.go{background:var(--ink);color:var(--card)}
 /* Janelas de até 1400 px: os indicadores continuam em uma linha com a barra de rolagem visível (Windows, Linux). */
 @media(min-width:1001px) and (max-width:1400px){.met{padding:4px 7px 5px}.met small{font-size:10.5px;gap:4px}}
+/* Comandos longos (JSONPath): o texto usa a largura toda e os botões descem. */
+.cmd.long{flex-wrap:wrap;padding:10px}
+.cmd.long code{flex:1 1 100%}
+.cmd.long #copy{margin-left:auto}
+/* Uma pergunta sobre o assunto da lição, com a consulta que responde (ADR-042). */
+.term .tchips .task-q{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 0;color:#f2cf8d}

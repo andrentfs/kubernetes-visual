@@ -37,7 +37,7 @@ h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
 .st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
 .st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
 .nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
-pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
 nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
 </style>
@@ -90,7 +90,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <section class="st"><h3><span>Step 8 · Concept</span>Output made to measure</h3>
 <p>-o wide shows IP and node; -o yaml shows the whole object. -o jsonpath='{.items[*].metadata.name}' pulls out just what you want.</p>
 <p>-o custom-columns builds a table with the columns you pick, and --sort-by sorts by any field.</p>
-<p class="nt key"><b>Key idea:</b> The exam often asks “save list X to file Y”. jsonpath and custom-columns get it done fast.</p>
+<p class="nt key"><b>Key idea:</b> When a task asks for a list in a file, jsonpath and custom-columns get it done fast. The next lesson, JSONPath in practice, builds these commands piece by piece.</p>
 <pre><code>kubectl get pods -o custom-columns=NAME:.metadata.name,NODE:.spec.nodeName</code></pre></section>
 <section class="st"><h3><span>Step 9 · Trade-off</span>Trade-off: APIs that get retired</h3>
 <p>Every object has an apiVersion. Beta versions get replaced and, after a warning period, removed. Ingress in extensions/v1beta1 stopped existing in 1.22; today it’s networking.k8s.io/v1.</p>
@@ -116,7 +116,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 
 <table><thead><tr><th>Question</th><th>Command</th></tr></thead><tbody><tr><td>What did the app say?</td><td>logs (-c, --previous, -f)</td></tr><tr><td>What happened?</td><td>get events, describe</td></tr><tr><td>How much does it use?</td><td>top pods/nodes</td></tr><tr><td>I need to get in</td><td>exec, debug</td></tr><tr><td>I need to test</td><td>port-forward</td></tr></tbody></table></section>
 <a class="cta" href="../../../?lang=en#observ-1">▶ Open the interactive lesson</a>
-<nav class="pn"><a href="../../../en/lesson/helm/" rel="prev">Previous lesson: Helm and Kustomize</a><a href="../../../en/lesson/kubeadm/" rel="next">Next lesson: Installing and maintaining the cluster with kubeadm</a></nav>
+<nav class="pn"><a href="../../../en/lesson/helm/" rel="prev">Previous lesson: Helm and Kustomize</a><a href="../../../en/lesson/jsonpath/" rel="next">Next lesson: JSONPath in practice</a></nav>
 </main>
 </body>
 </html>

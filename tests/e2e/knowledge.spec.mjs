@@ -5,7 +5,7 @@ test('mapa navega entre dependências e exibe evidência sem duplicação',async
   const errors=await open(page,'intro-1','pt');
   await page.evaluate(()=>K8SEvidence.record([['service-p1','erro']]));
   await page.click('#side [data-nav=mapa]');
-  await expect(page.locator('#km-tree [id^="km-"]')).toHaveCount(34);
+  await expect(page.locator('#km-tree [id^="km-"]')).toHaveCount(35);
   await page.click('[data-state="2"]');
   await page.locator('#km-service > summary').click();
   await expect(page.locator('#km-service details')).toHaveCount(1);

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadSite } from '../tools/load.mjs';
 
-const { K8STERM, K8S_REF } = loadSite(['data/meta.js', 'js/term/lessons.js','js/term/practice.js', 'js/term/files.js','js/term/query.js','js/term/shell.js', 'js/term/deployment.js','js/term/engine.js']);
+const { K8STERM, K8S_REF } = loadSite(['data/meta.js', 'js/term/lessons.js','js/term/practice.js', 'js/term/files.js','js/term/jsonpath.js','js/term/query.js','js/term/objects.js','js/term/shell.js', 'js/term/deployment.js','js/term/engine.js']);
 
 // Cena mínima: 3 nodes e pods apoiados neles (host = id do slab).
 const slab = (id, lb, st) => ({ t: 'slab', id, lb, st });
@@ -452,6 +452,7 @@ test('query errors give guidance and explain distinguishes fields',()=>{
  assert.equal(run('k explain pod.missing').err,1);
  assert.match(run('k get pods | jq .').txt,/-o json/);
  assert.equal(run("k get pods -o json | jq '.items.metadata.name'").err,1);
- assert.equal(run("k get pods -o jsonpath='{.items[].metadata.name}'").err,1);
+ // [] vale como o primeiro item no kubectl (tests/unit/jsonpath-official.json).
+ assert.equal(run("k get pods -o jsonpath='{.items[].metadata.name}'").txt,run("k get pods -o jsonpath='{.items[0].metadata.name}'").txt);
  assert.equal(run("k get pods -o json | jq '.constructor'").txt,'null');
 });

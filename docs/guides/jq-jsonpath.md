@@ -1,6 +1,6 @@
 # Seu primeiro filtro de Pods
 
-Abra **Escala automática → passo 1**. No terminal, clique em **Aprender jq e JSONPath** ou digite `help jq`. O botão de expandir permite usar toda a tela. **Preencher comando** deixa a linha pronta para você editar. Pressione Enter para executar.
+Para aprender JSONPath peça por peça, abra a lição **JSONPath na prática**, no módulo 03. Este roteiro compara o JSONPath com o `jq` em **Escala automática → passo 1**. Digite os comandos no terminal. O botão de expandir permite usar toda a tela.
 
 ## 1. Descubra a forma dos dados
 

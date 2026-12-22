@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const MAX_CHARS=65536,MAX_FILES=32,MAX_STAGES=16;
-const filters=['cat','tac','more','less','head','tail','grep','wc','sort','uniq','base64','tee','diff','jq'];
+const filters=['cat','tac','more','less','head','tail','grep','wc','sort','uniq','base64','tee','diff','jq','tr'];
 const lines=text=>text===''?[]:text.split('\n');
 // A stored line carries only the observations from its original command.
 // Synthetic lines (echo, totals and errors) are plain strings.
@@ -42,7 +42,8 @@ function parse(line,fail){
   const c=line[i];
   if(c==='\\'&&quote!=="'"){
    if(++i===line.length)fail('Escape incompleto.','Incomplete escape.');
-   raw+=c+line[i];word+=line[i];continue;
+   // Entre aspas duplas, só \\ " $ e ` perdem a barra, como no bash. O \n de tr "\n" chega inteiro.
+   raw+=c+line[i];word+=(quote&&!'\\"$`'.includes(line[i])?c:'')+line[i];continue;
   }
   if(quote){raw+=c;if(c===quote)quote='';else word+=c;continue;}
   if(c==='"'||c==="'"){raw+=c;quote=c;continue;}
@@ -267,6 +268,16 @@ function create({example,names,command,filter,readonly,editable=false}){
       result.diff=!brief&&!same;
       rows=same?[]:brief?[explain('Arquivos diferentes','Files differ',lang)+': '+paths.join(' / ')]:
         unified(paths[0],paths[1],a,b);
+     }else if(cmd==='tr'){
+      const drop=rest[0]==='-d',sets=(drop?rest.slice(1):rest).map(set=>{
+       const chars=set.replace(/\\(.)/g,(m,x)=>({n:'\n',t:'\t','\\':'\\'}[x]??x)).replace(/([a-zA-Z0-9])-([a-zA-Z0-9])/g,(m,a,b)=>{
+        let out='';for(let c=a.charCodeAt(0);c<=b.charCodeAt(0);c++)out+=String.fromCharCode(c);return out||m});
+       return [...chars];
+      });
+      if(!piped||sets.length!==(drop?1:2)||sets.some(set=>!set.length||set[0]==='-'||set.join('').startsWith('[:')))
+       fail("Use tr ORIGEM DESTINO depois de um pipe. Ex.: tr ' ' '\\n'","Use tr FROM TO after a pipe. Example: tr ' ' '\\n'");
+      const [from,to=[]]=sets;
+      rows=lines([...join(rows)].map(c=>{const i=from.lastIndexOf(c);return i<0?c:drop?'':to[Math.min(i,to.length-1)]}).join(''));
      }else if(cmd==='tee'){
       const targets=rest.filter(a=>a!=='-a');
       for(const file of targets)save(file,rows,rest.includes('-a'));

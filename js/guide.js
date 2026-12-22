@@ -3,10 +3,10 @@ const courseGuide=(()=>{
  const tr=(pt,en)=>LANG==='pt'?pt:en;
  const paths=[
   ['Fundamentos','Foundations',null,'Identifique os componentes do cluster e publique uma aplicação.','Identify cluster components and expose an application.','intro cluster images pods workloads service'],
-  ['CKA','CKA',0,'Administre nós, armazenamento e permissões do cluster.','Manage nodes, storage and cluster permissions.','kubeadm sched storage network rbac nodefail trouble'],
+  ['CKA','CKA',0,'Administre nós, armazenamento e permissões do cluster.','Manage nodes, storage and cluster permissions.','kubeadm sched storage network rbac nodefail trouble jsonpath'],
   ['CKAD','CKAD',0,'Configure uma aplicação, teste sua saúde e atualize a versão.','Configure an application, check its health and roll out a new version.','workloads config storage probes service rollout helm'],
   ['Redes','Networking',0,'Siga uma requisição e identifique onde o tráfego pode ser bloqueado.','Trace a request and identify where traffic can be blocked.','service network netpol cilium istio'],
-  ['Diagnóstico','Troubleshooting',0,'Use sinais de saúde e eventos para localizar uma falha.','Use health signals and events to isolate a failure.','probes observ sched nodefail trouble'],
+  ['Diagnóstico','Troubleshooting',0,'Use sinais de saúde e eventos para localizar uma falha.','Use health signals and events to isolate a failure.','probes observ jsonpath sched nodefail trouble'],
   ['Operações avançadas','Advanced operations',1,'Planeje capacidade e automatize entregas no cluster.','Plan capacity and automate cluster delivery.','escala extend helm gitops entrega devsecops'],
   ['CKS','CKS',1,'Revise permissões e proteja a aplicação da imagem à execução.','Review permissions and protect applications from image to runtime.','ameacas rbac hardening sistema isolamento supply runtime']
  ];

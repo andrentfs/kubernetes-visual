@@ -102,7 +102,7 @@
       if(['get','describe','patch','scale'].includes(verb)&&normalized.length===3&&
         (aliases[kind]||kind)==='deployments')suggest(deployments);
       const last=normalized.at(-1);
-      if(verb==='get'&&['-o','--output'].includes(last))suggest(['wide','yaml',...(['pods','deployments'].includes(aliases[kind]||kind)?['json','jsonpath=']:[])]);
+      if(verb==='get'&&['-o','--output'].includes(last))suggest(['wide','yaml','json','jsonpath=','custom-columns=']);
       if(verb==='create'&&['deployment','deploy'].includes(kind)&&normalized.length>=4)suggest(['--image=','--replicas=']);
       if(verb==='scale'&&kind)suggest(['--replicas=']);
       if(s.editableApi&&(!namespace||namespace==='default')){
