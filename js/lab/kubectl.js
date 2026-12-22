@@ -594,8 +594,10 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
  const rejected=()=>Object.assign(new ApiError('Invalid','The request is invalid: the server rejected our request due to an error in our request'),{generic:true});
  const json6902=(o,ops)=>{
   for(const op of ops){
-   const path=(op.path||'').split('/').slice(1).map(x=>x.replace(/~1/g,'/').replace(/~0/g,'~'));let at=o;
-   for(const p of path.slice(0,-1)){at=at?.[p];if(at===undefined)throw rejected()}
+   const path=(op.path||'').split('/').slice(1).map(x=>x.replace(/~1/g,'/').replace(/~0/g,'~'));
+   // Só campos do próprio objeto: /__proto__/x não pode alcançar o protótipo comum da página.
+   if(path.some(p=>['__proto__','constructor','prototype'].includes(p)))throw rejected();
+   const at=path.slice(0,-1).reduce((x,p)=>{if(!x||typeof x!=='object'||!Object.hasOwn(x,p))throw rejected();return x[p]},o);
    const k=path.at(-1);
    if(op.op==='remove'){if(!(k in at))throw rejected();Array.isArray(at)?at.splice(+k,1):delete at[k]}
    else if(Array.isArray(at)&&op.op==='add')k==='-'?at.push(op.value):at.splice(+k,0,op.value);

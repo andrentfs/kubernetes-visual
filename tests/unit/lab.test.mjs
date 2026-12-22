@@ -93,3 +93,15 @@ test('laboratório · o que não é simulado avisa em vez de inventar', () => {
   const s = LAB.session({ lang: 'en' });
   for (const c of ['kubectl port-forward pod/x 80', 'kubectl create token default', 'kubectl kustomize .']) assert.match(s.exec(c).txt, /not simulated/i, c);
 });
+
+test('laboratório · patch JSON não alcança o protótipo dos objetos', () => {
+  const s = LAB.session();
+  s.exec('kubectl create deployment a --image=nginx');
+  for (const path of ['/__proto__/hit', '/metadata/constructor/prototype/hit']) {
+    const r = s.exec(`kubectl patch deployment a --type=json -p '[{"op":"add","path":"${path}","value":"x"}]'`);
+    assert.ok(r.err, path);
+  }
+  assert.equal(s.exec('kubectl get deployment a -o json').txt.includes('"hit"'), false);
+  assert.equal(s.K.ctx.hit, undefined);
+  assert.equal(s.exec(`kubectl patch deployment a --type=json -p '[{"op":"replace","path":"/spec/replicas","value":2}]'`).txt, 'deployment.apps/a patched');
+});
