@@ -9,6 +9,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 - Query nodes, Services, RBAC, volumes, Secrets and more with `-o json`, `jsonpath`, `custom-columns` and `--sort-by` in every lesson. Results and error messages match kubectl.
 - See one question about the topic in most lessons, with the command that answers it. RBAC asks who has `cluster-admin`; scheduling asks which nodes have taints.
 - The jq and JSONPath course no longer appears in other lessons. Type `help jsonpath` for an example and a link.
+- The rolling update lesson now shows one `api` Deployment with a ReplicaSet per version, as in a cluster. `kubectl rollout status`, `history` and `undo` use the real messages, including the progress deadline error.
 - `kubectl top --sort-by` now puts the highest usage first, and taints, labels and cordons from the scheduling lesson appear in `kubectl get` and `describe`.
 
 ### Arrival and practice

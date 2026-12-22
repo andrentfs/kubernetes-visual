@@ -103,3 +103,22 @@ test('ADR-042 · cada pergunta de lição tem PT, EN e um comando de consulta', 
     assert.match(cmd, /^kubectl (get|top) .*(jsonpath|custom-columns|--sort-by)/, lesson);
   }
 });
+
+test('rollout · um Deployment api com um ReplicaSet por versão, como num cluster', () => {
+  const v1 = ['n0', 'n1', 'n2'].map((h, i) => pod('r3' + 'abc'[i], 'v1', h)), next = pod('r4a', 'v2.1', 'n0', 'pend');
+  load('rollout', 10, [...v1, next]);
+  assert.deepEqual(run('kubectl get deploy').txt.split('\n').map(l => l.split(/\s+/).slice(0, 4)), [['NAME', 'READY', 'UP-TO-DATE', 'AVAILABLE'], ['api', '3/3', '1', '3']]);
+  assert.deepEqual(run('kubectl get rs').txt.split('\n').slice(1).map(l => l.split(/\s+/).slice(1, 4).join('/')), ['0/0/0', '3/3/3', '1/1/0']);
+  assert.match(run('kubectl get pods').txt, /0\/1\s+Running/);
+  assert.equal(run('kubectl rollout status deployment/api').txt, 'Waiting for deployment "api" rollout to finish: 1 out of 3 new replicas have been updated...');
+  assert.match(run('kubectl rollout history deployment/api').txt, /\n2 .*\n3 .*\n4 /);
+  assert.equal(run('kubectl rollout undo deployment/api --to-revision=9').txt, 'error: unable to find specified revision 9 in history');
+  assert.match(run('kubectl rollout undo deployment/api --to-revision=4').txt, /skipped rollback \(current template already matches revision 4\)/);
+  assert.equal(run("kubectl get deploy api -o jsonpath='{.spec.template.spec.containers[0].image} {.status.updatedReplicas}/{.status.replicas}'").txt, 'loja/api:2.1 1/4');
+  load('rollout', 12, [...v1, next]);
+  assert.deepEqual([run('kubectl rollout status deployment/api').txt, run('kubectl rollout status deployment/api').err], ['error: deployment "api" exceeded its progress deadline', 1]);
+  assert.match(run('kubectl describe deploy api').txt, /3 desired \| 1 updated \| 4 total \| 3 available \| 1 unavailable[\s\S]*Progressing\s+False\s+ProgressDeadlineExceeded/);
+  load('rollout', 11, [...v1.slice(1), next]);
+  assert.match(run('kubectl get deploy').txt, /api\s+2\/3\s+1\s+2/);
+  assert.match(run('kubectl describe deploy api').txt, /1 max unavailable, 0 max surge/);
+});

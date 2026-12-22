@@ -23,7 +23,7 @@ return h=>{
   const last=p.restarts&&['CrashLoopBackOff','Running'].includes(p.status)?{terminated:{exitCode:p.reason==='OOMKilled'||p.status==='Running'?137:1,reason:p.reason==='OOMKilled'?'OOMKilled':'Error'}}:undefined;
   const scheduled=p.node&&p.node!=='<none>',node=scheduled&&s.nodes.find(n=>n.name===p.node);
   const isReady=ready===names.length;
-  return obj('v1','Pod',p,{labels:p.labels,owners:o?[o.kind==='Deployment'?{apiVersion:'apps/v1',kind:'ReplicaSet',name:o.name+'-'+h.hs(o.name+s.lesson,9)}:{apiVersion:o.kind==='Job'?'batch/v1':'apps/v1',kind:o.kind,name:o.name}]:undefined},{
+  return obj('v1','Pod',p,{labels:p.labels,owners:o?[o.kind==='Deployment'?{apiVersion:'apps/v1',kind:'ReplicaSet',name:h.rsName(o,s.lesson)}:{apiVersion:o.kind==='Job'?'batch/v1':'apps/v1',kind:o.kind,name:o.name}]:undefined},{
    spec:clean({containers:known?names.map((name,i)=>clean({name,image:image(name,i),resources:p.sys?undefined:{limits:{cpu:'500m',memory:p.reason==='OOMKilled'?'256Mi':'512Mi'},requests:{cpu:String(p.cpu||'250m'),memory:'128Mi'}}})):[],
     nodeName:scheduled?p.node:undefined,serviceAccountName:p.sys?undefined:'default',
     volumes:p.claim?[{name:'data',persistentVolumeClaim:{claimName:p.claim}}]:undefined}),
@@ -34,10 +34,12 @@ return h=>{
  }
  const plain=labels=>Object.fromEntries(Object.entries(labels||{}).filter(([k])=>k!=='pod-template-hash'));
  const template=x=>({metadata:{labels:plain(x.labels)},spec:{containers:[{name:x.name.replace(/-v[\d.]+$/,''),image:x.image}]}});
- function deployment(x){
-  return obj('apps/v1','Deployment',x,{labels:plain(x.labels),age:x.age||'2d'},{
-   spec:{replicas:x.replicas,selector:{matchLabels:plain(x.labels)},strategy:{type:'RollingUpdate',rollingUpdate:{maxSurge:'25%',maxUnavailable:'25%'}},template:template(x)},
-   status:clean({replicas:x.replicas,updatedReplicas:x.replicas,readyReplicas:x.ready||undefined,availableReplicas:x.ready||undefined,unavailableReplicas:x.replicas-x.ready||undefined})});
+ function deployment(x,s){
+  const n=h.depStatus(s,x),how=s.so.strategy,moving=n.updated<x.replicas||n.total>n.updated;
+  return obj('apps/v1','Deployment',x,{labels:plain(x.labels),age:x.age||'2d',annotations:x.revs?{'deployment.kubernetes.io/revision':String(Math.max(...Object.values(x.revs).map(r=>r[0])))}:undefined},{
+   spec:{replicas:x.replicas,selector:{matchLabels:plain(x.labels)},strategy:how?.type?{type:how.type}:{type:'RollingUpdate',rollingUpdate:{maxSurge:how?.surge??'25%',maxUnavailable:how?.unavailable??'25%'}},template:template(x)},
+   status:clean({replicas:n.total,updatedReplicas:n.updated||undefined,readyReplicas:n.ready||undefined,availableReplicas:n.ready||undefined,unavailableReplicas:n.unavailable||undefined,
+    conditions:[{type:'Available',status:n.enough?'True':'False',reason:n.enough?'MinimumReplicasAvailable':'MinimumReplicasUnavailable'},{type:'Progressing',status:s.so.deadline?'False':'True',reason:s.so.deadline?'ProgressDeadlineExceeded':moving?'ReplicaSetUpdated':'NewReplicaSetAvailable'}]})});
  }
  function service(x,s){
   const ports=String(x.port).split(',').map(p=>{const m=/^(\d+)(?::(\d+))?\/(\w+)$/.exec(p);return m?clean({port:Number(m[1]),nodePort:m[2]?Number(m[2]):undefined,protocol:m[3],targetPort:x.target||(x.selector?Number(m[1]):6443)}):null}).filter(Boolean);
@@ -94,8 +96,9 @@ return h=>{
  const kinds=['pods','deployments','replicasets','services','endpointslices','nodes','ingress','pvc','pv','storageclasses','configmaps','secrets','networkpolicies','namespaces','roles','rolebindings','clusterroles','clusterrolebindings'];
  /** rows: itens do estado que o get já filtrou por nome, rótulo e namespace. */
  function build(R,rows,s){
-  const make={pods:x=>pod(x,s),deployments:deployment,services:x=>service(x,s),endpointslices:x=>slice(x,s),nodes:x=>node(x,s),ingress,pvc,pv,storageclasses:sc,configmaps:cm,secrets:secret,networkpolicies:np,namespaces:ns,
-   replicasets:x=>{const d=deployment(x);return{...d,kind:'ReplicaSet',metadata:{...d.metadata,name:x.name+'-'+h.hs(x.name+s.lesson,9)},spec:{replicas:x.replicas,template:template(x)},status:clean({replicas:x.replicas,readyReplicas:x.ready||undefined})}}}[R];
+  const make={pods:x=>pod(x,s),deployments:x=>deployment(x,s),services:x=>service(x,s),endpointslices:x=>slice(x,s),nodes:x=>node(x,s),ingress,pvc,pv,storageclasses:sc,configmaps:cm,secrets:secret,networkpolicies:np,namespaces:ns,
+   replicasets:x=>obj('apps/v1','ReplicaSet',x,{labels:{...plain(x.labels),'pod-template-hash':x.name.slice(x.app.length+1)},age:x.age||'2d',annotations:x.revision?{'deployment.kubernetes.io/revision':String(x.revision)}:undefined,owners:[{apiVersion:'apps/v1',kind:'Deployment',name:x.app}]},{
+    spec:{replicas:x.replicas,template:template({...x,name:x.app})},status:clean({replicas:x.replicas,readyReplicas:x.ready||undefined})})}[R];
   return RB.test(R)?rows.map(value=>({ref:value,value})):by(rows,make);
  }
  return{build,rbac,kinds,isRbac:R=>RB.test(R)};

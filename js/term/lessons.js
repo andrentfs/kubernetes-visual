@@ -7,6 +7,9 @@
    Carregar ANTES de js/term/engine.js. */
 (function(){
 const NP=(ns,name,sel,ing,eg,types)=>({ns,name,sel,ing:ing||(types.includes('Ingress')?'Allowing ingress traffic:\n  <none> (Selected pods are isolated for ingress connectivity)':null),eg,types});
+// Pods da lição de rollout: desligando, no ar sem estar pronto, e os que já rodam há uma semana.
+const DOWN={status:'Terminating',ready:false,phase:'Running',reason:''},UP={status:'Running',ready:false,phase:'Running',unsched:false,reason:''};
+const WEEK={r3a:{age:'7d'},r3b:{age:'7d'},r3c:{age:'7d'}};
 const OV={
  jsonpath:{
   all:{fx:[[/\bsecret db-cred\b/,{secret:{name:'db-cred',data:{password:'czNuaDQ=',username:'bG9qYQ=='}}}]],names:{a0:'api-7d9',a1:'api-x2k',w0:'web-5f6',w1:'web-q8z'},pods:{a0:{age:'5d'},a1:{age:'2h'},w0:{age:'1d'},w1:{age:'40s'}}},
@@ -137,6 +140,24 @@ const OV={
   8:{apiDown:true,chips:['kubectl get pods','crictl ps -a | grep kube-apiserver','systemctl status kubelet']},
   9:{apiDown:true,apiExited:true,chips:['crictl ps -a | grep kube-apiserver','crictl logs 7f3e2a9c1b4d','cat /etc/kubernetes/manifests/kube-apiserver.yaml | grep etcd']},
   10:{schedDown:true,chips:['kubectl get pods','kubectl get pods -n kube-system','kubectl describe pod '+'$P0']},
+ },
+ // Um Deployment api com um ReplicaSet por versão. revs: {versão:[revisão, idade do ReplicaSet]}; a maior revisão é a atual.
+ // st corrige o que o diagrama simplifica: o pod novo já está no node, só não está pronto.
+ rollout:{
+  1:{revs:{v1:[1,'2d']}},
+  2:{revs:{v1:[1,'2d'],v2:[2,'4s']},strategy:{type:'Recreate',unavailable:0},pods:{r1a:{st:DOWN},r1b:{st:DOWN},r1c:{st:DOWN}}},
+  3:{revs:{v1:[1,'2d'],v2:[2,'3s']},pods:{r2a:{st:{status:'ContainerCreating',phase:'Pending',unsched:false,reason:'',age:'3s'},ip:'<none>'}}},
+  4:{revs:{v1:[1,'2d'],v2:[2,'9s']},pods:{r2a:{st:{...UP,reason:'starting',age:'9s'}}}},
+  5:{revs:{v1:[1,'2d'],v2:[2,'25s']},pods:{r2a:{age:'25s'}}},
+  6:{revs:{v1:[1,'2d'],v2:[2,'70s']},pods:{r2a:{age:'70s'},r2b:{age:'40s'},r2c:{st:{...UP,reason:'starting',age:'9s'}}}},
+  7:{revs:{v1:[1,'2d'],v2:[2,'3m']},pods:{r2a:{age:'3m'},r2b:{age:'2m'},r2c:{age:'90s'}}},
+  8:{revs:{v1:[1,'2d'],v2:[2,'33m']},pods:{r2a:{age:'33m',bug:true},r2b:{age:'32m'},r2c:{age:'31m',bug:true}}},
+  9:{revs:{v2:[2,'35m'],v1:[3,'2d']}},
+  10:{revs:{v2:[2,'7d'],v1:[3,'9d'],'v2.1':[4,'2m']},pods:{...WEEK,r4a:{noDb:true,st:{...UP,reason:'readiness',age:'2m'}}}},
+  11:{revs:{v2:[2,'7d'],v1:[3,'9d'],'v2.1':[4,'2m']},strategy:{surge:0,unavailable:1},pods:{...WEEK,r4a:{noDb:true,st:{...UP,reason:'readiness',age:'2m'}}}},
+  12:{revs:{v2:[2,'7d'],v1:[3,'9d'],'v2.1':[4,'11m']},deadline:true,pods:{...WEEK,r4a:{noDb:true,st:{...UP,reason:'readiness',age:'11m'}}}},
+  13:{revs:{v2:[2,'7d'],'v2.1':[4,'2h'],v1:[5,'9d']},pods:{...WEEK,r3b:{ready:false,age:'7d'}}},
+  14:{revs:{v2:[2,'7d'],'v2.1':[4,'2h'],v1:[5,'9d']},pods:WEEK},
  },
  // Imagens que os comandos e o diagrama citam. O admission recusa o miner, então ele não existe no cluster.
  supply:{

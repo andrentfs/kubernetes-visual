@@ -53,4 +53,4 @@ Fatos sobre provas e documentação, com data de consulta, estão em [jsonpath-r
 
 - Um recurso que ainda não tem objeto responde com a lista dos tipos que têm.
 - O `jq` do terminal continua sendo um subconjunto.
-- Na lição de rollout, cada versão ainda aparece como um Deployment (`loja-v1`, `loja-v2`). Num cluster, seriam dois ReplicaSets do Deployment `api`. Corrigir isso muda vários comandos da simulação e fica para outra mudança.
+- Na lição de rollout, os objetos seguem o cluster: um Deployment `api` com um ReplicaSet por versão, revisões e as mensagens do `kubectl rollout status`. As lições de blue/green e canary usam dois Deployments, que é como essas estratégias funcionam sem uma ferramenta de entrega.
