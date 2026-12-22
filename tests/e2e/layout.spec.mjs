@@ -42,7 +42,7 @@ test('menu lateral: alça na borda recolhe; coluna de ícones com dicas, submenu
 
   // dica no mouse em cima; relevo só no hover
   const m3 = page.locator('#rail .rb[data-m="2"]');
-  await expect(m3).toHaveAttribute('data-tip', /^03\. Operação · \d\/7$/);
+  await expect(m3).toHaveAttribute('data-tip', /^03\. Operação · \d\/8$/);
   await expect(m3).toHaveClass(/cur/);
   await page.locator('#railOpen').hover();
   if (fine) {
@@ -57,7 +57,7 @@ test('menu lateral: alça na borda recolhe; coluna de ícones com dicas, submenu
   await m3.click();
   const fly = page.locator('#fly');
   await expect(fly).toBeVisible();
-  await expect(fly.locator('.les')).toHaveCount(7);
+  await expect(fly.locator('.les')).toHaveCount(8);
   await expect(fly.locator('.les.on')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(fly.locator('.les').nth(1)).toBeFocused();

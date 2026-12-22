@@ -6,7 +6,7 @@ The [investigation flow](docs/adr/ADR-011-guided-incidents.md) and [isolated ter
 
 ## Terminal practice
 
-Open the full-screen lesson terminal and try `help jq` for a nine-step introduction to jq and JSONPath, with a final challenge about Pod placement. See the [Portuguese walkthrough](docs/guides/jq-jsonpath.md).
+Open **JSONPath in practice** in module 03 to build queries piece by piece, with a task in most steps and a final challenge that saves the answer to a file. For jq, see the [Portuguese walkthrough](docs/guides/jq-jsonpath.md).
 
 [ADR-039](docs/adr/ADR-039-advanced-terminal.md) includes local virtual files, basic Bash pipelines, directories, file copies, output and error redirection and paging. The pilot includes contextual completion, editable Deployment diagrams and recovery checks using saved output. Open `k edit deploy/api` in Scaling step 1 or Pods step 7 to change replicas and image. Use `vim api.yaml` to edit a saved copy. Try `help pods` for a guided exercise or compare a saved manifest with the current scene using `k get deploy api -o yaml | diff -u api.yaml -` after saving `api.yaml` in a compatible step.
 
@@ -18,13 +18,13 @@ Open **07. Extras → Autoscaling Playground → SRE on call** for the simulated
 
 Open the course sidebar for seven paths with recommended prerequisites, goals and completion counts. Choose a lesson to see links to adjacent lessons in that path below the bookmarks. The selected path lasts until reload. Completed lessons still count across paths.
 
-The glossary includes 15 terms in Portuguese and English. Search by term or definition in the sidebar glossary, or type a term in the header search. Each entry links to a lesson and official documentation. Scaling entries also link to the playground.
+The glossary includes 183 terms in Portuguese and English. Search by term or definition in the sidebar glossary, or type a term in the header search. Each entry links to a lesson and official documentation. Scaling entries also link to the playground.
 
 ## Personalized learning
 
 [Spaced review](docs/adr/ADR-008-retrieval-and-spaced-review.md) now filters due questions by KCNA and KCSA. The sidebar counts all pending questions.
 
-[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. The knowledge map and surprise incidents are available in Review. Review also includes study streaks, weekly and monthly comparisons, and readiness by certification domain. More practical labs are needed for full coverage of CKA, CKAD and CKS.
+[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. The knowledge map and surprise incidents are available in Review. Review also includes study streaks, weekly and monthly comparisons, and readiness by certification domain. [ADR-043](docs/adr/ADR-043-practical-lab.md) adds hands-on tasks and timed practice exams for CKA, CKAD and CKS. [ADR-044](docs/adr/ADR-044-node-side-of-the-lab.md) brings them to 57 tasks, with etcd, kubeadm, control plane manifests, Helm and Kustomize. CRDs, Gateway API, Falco and image scanning are not simulated yet.
 
 ## Progress by phase
 

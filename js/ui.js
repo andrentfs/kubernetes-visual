@@ -75,6 +75,9 @@ function savedStep(route){
  const step=lesson && lesson.steps[Number(match[2])-1];
  return step ? {route,lesson,step,index:match[2]} : null;
 }
+/** Boas-vindas da primeira visita (start.js decide se aparece). Some ao escolher, fechar ou mudar de passo. */
+function endHello(){const h=$('#hello');if(!h||h.hidden)return;h.hidden=true;try{localStorage.setItem('k8s-start','1')}catch(e){}fitSoon()}
+$('#hello').addEventListener('click',e=>{if(e.target.closest('a,button'))endHello()});
 function resumeLesson(){
  try{
   const last=savedStep(localStorage.getItem('k8s-last-step'));
@@ -134,6 +137,10 @@ const go=(li,si)=>{PEND=[li,si];location.hash=window._lastLesson=`${L[li].id}-${
 const CT=()=>window.CERTTXT[LANG];let VIEW='learn';
 let CHK=new Set();try{CHK=new Set(JSON.parse(localStorage.getItem('k8s-chk')||'[]'))}catch(e){}
 const lidx=id=>L.findIndex(l=>l.id===id);
+/** Provas práticas na página da certificação (ADR-044): as tarefas de cada competência e a prova completa. */
+const labLinks=(k,at)=>Object.entries(window.K8SLABTASKS||{}).filter(([,x])=>x[3][k]===at).map(([id,x])=>`<a class="lktask" href="#sim/lab/${id}">${U_('labTask')}: ${esc(x[LANG==='pt'?0:1])}</a>`).join('');
+function labCard(k){let best=null;try{best=JSON.parse(localStorage.getItem('k8s-lab')||'null')?.best?.[k]}catch{}
+ return`<section class="card csec labgo"><h2>${U_('labTitle')}</h2><p>${U_('labText')}</p>${Array.isArray(best)?`<p><b>${U_('labBest')}: ${+best[0]}%</b></p>`:''}<div class="lxActs"><a class="pop go" href="#sim/exam/${k}">${U_('labStart')}</a><a class="pop" href="#sim/lab">${U_('labTrain')}</a></div></section>`}
 function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd4ad','#d1e9c2','#e2d6f4','#fde3a7','#f6c9cf'];
  const all=C.weights.flatMap(([d])=>C.comp[d].map(c=>k+':'+d+':'+c[0])),done=all.filter(x=>CHK.has(x)).length;
  const cov=C.weights.reduce((a,[d,w])=>{const cs=C.comp[d];return a+w*cs.reduce((s,c)=>s+(c[2]==='full'?1:c[2]==='partial' ? 0.5 : 0),0)/cs.length},0);
@@ -142,21 +149,54 @@ function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd
  return `<section class="card chero"><div><div class="crumb">${esc(T.tabs[k])}</div><h1>${esc(X.t)}</h1><p>${esc(X.lede)}</p></div>
  <div class="ring2">${R2(cov,'var(--green3)')}<div><b>${esc(T.ui.coverage)}</b><small>${done}/${all.length} ${esc(T.ui.studied)}</small><div class="pbar" style="margin:8px 0 0"><i style="width:${all.length?done/all.length*100:0}%;background:var(--k8s)"></i></div></div></div></section>
  <div class="cgrid"><section class="card csec"><h2>${esc(T.ui.domains)}</h2><div class="wbar">${C.weights.map(([d,w],i)=>`<div class="wrow"><span>${esc(X.dom[d])}</span><i><b style="width:${w/30*100}%;background:${cols[i]}"></b></i><em>${w}%</em></div>`).join('')}</div>
- ${C.weights.map(([d,w],i)=>`<div class="dom"><h3><i class="sw" style="background:${cols[i]}"></i>${esc(X.dom[d])}<span class="pct">${w}% ${esc(T.ui.weight)}</span></h3><ul class="comp">${C.comp[d].map(([c,ls,st,pl])=>{const id=k+':'+d+':'+c;return`<li><input type="checkbox" data-c="${id}" ${CHK.has(id)?'checked':''} aria-label="${esc(T.ui.mark)}"><div>${esc(X.c[c])}<div class="lk">${ls.map(l=>{const i=lidx(l);return i<0?'':`<button type="button" data-go="${i}">${esc(L[i].title)}</button>`}).join('')}${st!=='full'&&pl?`<span>+ ${esc(T.plan[pl])}</span>`:''}</div></div><span class="tag ${st}">${esc(T.st[st])}</span></li>`}).join('')}</ul></div>`).join('')}</section>
- <aside class="cside" style="display:grid;gap:18px"><section class="card csec"><h2>${esc(T.ui.facts)}</h2><dl class="facts">${X.facts.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
+ ${C.weights.map(([d,w],i)=>`<div class="dom"><h3><i class="sw" style="background:${cols[i]}"></i>${esc(X.dom[d])}<span class="pct">${w}% ${esc(T.ui.weight)}</span></h3><ul class="comp">${C.comp[d].map(([c,ls,st,pl])=>{const id=k+':'+d+':'+c;return`<li><input type="checkbox" data-c="${id}" ${CHK.has(id)?'checked':''} aria-label="${esc(T.ui.mark)}"><div>${esc(X.c[c])}<div class="lk">${ls.map(l=>{const i=lidx(l);return i<0?'':`<button type="button" data-go="${i}">${esc(L[i].title)}</button>`}).join('')}${st!=='full'&&pl?`<span>+ ${esc(T.plan[pl])}</span>`:''}${labLinks(k,d+'-'+c)}</div></div><span class="tag ${st}">${esc(T.st[st])}</span></li>`}).join('')}</ul></div>`).join('')}</section>
+ <aside class="cside" style="display:grid;gap:18px">${labCard(k)}<section class="card csec"><h2>${esc(T.ui.facts)}</h2><dl class="facts">${X.facts.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
  <section class="card csec"><h2>${esc(T.ui.tips)}</h2><div class="tips">${X.tips.map(([a,b])=>`<div class="tip"><b>${esc(a)}</b><p>${esc(b)}</p></div>`).join('')}</div></section>
  <section class="card csec"><h2>${esc(T.ui.roadmap)}</h2><ul class="rm">${plans.map((p,i)=>`<li><i>${i+1}</i>${esc(p)}</li>`).join('')}</ul></section></aside></div><p class="csrc">${esc(T.ui.src.replace('{f}',(window.CERTS_META||{}).files?.[k]||'').replace('{d}',new Date(((window.CERTS_META||{}).checked||'2026-11-27')+'T12:00:00').toLocaleDateString(window.K8SLocales.languages[LANG].date,{day:'numeric',month:'short',year:'numeric'})))} <a href="${(window.CERTS_META||{}).source}" target="_blank" rel="noopener">github.com/cncf/curriculum</a></p>`}
-function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';document.querySelectorAll('#tabs button').forEach(b=>{b.querySelector('span').textContent=CT().tabs[b.dataset.v];b.setAttribute('aria-current',b.dataset.v===v?'page':'false')});if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'&&v!=='yaml'&&v!=='scaling'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
+// Laboratórios e simuladores fazem parte de “Praticar”; a revisão tem menu próprio.
+const TABOF={incident:'practice',scaling:'practice',yaml:'practice',lab:'practice'};
+function tabLabels(v){document.querySelectorAll('#tabs button').forEach(b=>{const k=b.dataset.v,n=b.querySelector('span'),short=CT().short?.[k];n.textContent=CT().tabs[k];b.setAttribute('aria-label',CT().tabs[k]);b.title=CT().tabs[k];short?n.dataset.s=short:delete n.dataset.s;b.setAttribute('aria-current',k===(TABOF[v]||v)?'page':'false')})}
+function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';tabLabels(v);if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'&&v!=='yaml'&&v!=='scaling'&&v!=='practice'&&v!=='lab'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI();
+  if(!window.K8SLABTASKS)window.K8S_load(['data/lab/index.js'],()=>{if(VIEW===v){$('#cert').innerHTML=certView(v);applyUI()}})}}
 /** Simulados KCNA/KCSA: carregados sob demanda na primeira vez que a aba abre. */
 function openQuiz(sub){setView('quiz');window.K8S_load(['data/quiz/kcna.js','data/quiz/kcsa.js','js/quiz/ui.js'],()=>{if(VIEW==='quiz'&&window.QUIZ)QUIZ.open(sub)})}
+/** Página “Praticar”. Os laboratórios abertos a partir dela voltam para ela (labExit). */
+const PRACTICE_FILES=['js/sim/incidents.js','js/sim/catalog.js','data/lab/index.js','js/practice.js'];
+/** Provas práticas e treino por tarefa (ADR-043). */
+const LAB_FILES=['assets/vendor/js-yaml/js-yaml.umd.min.js','data/lab/schema.js','data/lab/explain.js','data/lab/help.js','data/lab/host.js','data/lab/tasks.js','js/lab/cluster.js','js/lab/kubectl.js','js/lab/kustomize.js','js/lab/host.js','js/lab/helm.js','js/lab/session.js','js/lab/vim.js','js/lab/ui.js'];
+let LABBACK=false;
+window.labExit=(href,label)=>LABBACK?['#'+U_('practiceHash'),CT().tabs.practice]:[href,label];
+function openPractice(){
+ window.ScalingUI?.close();window.INCIDENTUI?.close();if(window.SIMUI?.active)SIMUI.close();window.K8STERM?.cancelOutput();
+ cur=null;setView('practice');applyUI();
+ window.K8S_load(PRACTICE_FILES,()=>{if(VIEW==='practice')window.PRACTICE?.open($('#cert'))});
+ scrollTo(0,0);
+}
 function openSim(id){
-  setView('learn');
+  setView('learn');tabLabels('practice');
   const files=['js/sim/engine.js','js/sim/nodefail.js','js/sim/ui.js'];
   if(id==='packet')files.push('js/sim/packet.js','js/sim/packet-ui.js');
   if(id==='compare')files.push('js/sim/disruptions.js','js/sim/compare.js');
   window.K8S_load(files,()=>location.hash==='#sim/'+id&&window.SIMUI&&SIMUI.open(id));
 }
-function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)RECALLUI.close();
+/* Perguntas e terminal chegam depois da lição (ADR-041). Até lá dá para ler e navegar; as rotas que precisam deles esperam. */
+let EXTRAS=false,HELD=false;
+// Avisar um erro: abre uma issue já preenchida com o lugar. Só sai do site se a pessoa clicar.
+const reportUrl=(where,hash)=>'https://github.com/andrentfs/kubernetes-visual/issues/new?'+new URLSearchParams({template:'content_error.md',title:`[${U_('reportTag')}] ${where}`,
+ body:`**${U_('reportWhere')}:** ${where}\nhttps://andrentfs.github.io/kubernetes-visual/?lang=${LANG}#${hash}\n\n**${U_('reportWhat')}:**\n\n\n**${U_('reportFix')}:**\n\n\n**${U_('reportSrc')}:**\n`});
+window.reportLink=(where,hash,label)=>`<a class="report" target="_blank" rel="noopener" href="${esc(reportUrl(where,hash))}">${esc(label)} ↗</a>`;
+const NOWAIT=/^(?:$|cka$|ckad$|cks$|[a-z]+-\d+$)/;
+function holdView(){HELD=true;document.body.classList.add('vcert','painted');$('#cert').hidden=false;$('#cert').innerHTML=`<p class="wait" role="status">${esc(U_('loading'))}</p>`;tabLabels();applyUI()}
+const runBtn=les=>EXTRAS&&window.K8STERM&&K8STERM.has(les.id)?`<button type="button" id="runT" title="${esc(K8STERM.T().run)}">▶</button>`:'';
+function stepExtras(les,li,si,st){
+ if(!EXTRAS)return;
+ if(!$('#runT')&&$('#copy'))$('#copy').insertAdjacentHTML('beforebegin',runBtn(les));
+ if(window.RECALLUI){RECALLUI.afterRender(les,li,si);RECALLUI.mount()}
+ if(window.K8STERM){const o=LANG;LANG='en';let se;try{se=st.s()}finally{LANG=o}K8STERM.step({lesson:les.id,step:si,title:st.h,cmd:st.cmd,sc:se,lang:LANG,hostOf})}
+}
+function show(){PEND=null;const hv=location.hash.slice(1);if(!EXTRAS&&!NOWAIT.test(hv)){holdView();return}if(window.RECALLUI)RECALLUI.close();window.LABUI?.close();
+ LABBACK=/^sim\//.test(hv)&&(VIEW==='practice'||LABBACK&&VIEW!=='learn');
+ if(hv==='praticar'||hv==='practice'){openPractice();return}
  const drill=/^sim\/oncall(?:\/(0[1-9]|1[01]|12(?:\/[1-9])?))?$/.exec(hv);
  const scaling=/^sim\/scaling(?:\/(vpa|queue|oncall))?$/.exec(hv);
  window.ScalingUI?.close();
@@ -182,6 +222,15 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)REC
   return;
  }
  window.INCIDENTUI?.close();
+ const exam=/^sim\/(lab(?:\/[a-z-]+)?|exam\/(?:cka|ckad|cks))$/.exec(hv);
+ if(exam){
+  if(window.SIMUI?.active)SIMUI.close();
+  window.K8STERM.cancelOutput();
+  cur=null;setView('lab');applyUI();
+  window.K8S_load(LAB_FILES,()=>{if(location.hash==='#'+hv)window.LABUI?.open(exam[1])});
+  scrollTo(0,0);
+  return;
+ }
  const yaml=/^sim\/yaml(?:\/(image|service|port|ingress|probe|cpu))?$/.exec(hv);
  if(yaml){
   if(window.SIMUI?.active)SIMUI.close();
@@ -227,8 +276,8 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)REC
   (st.good?`<div class="call good">${SV_GOOD}<div><small>${U_('good')}</small>${esc(st.good)}</div></div>`:'')+
   (st.warn?`<div class="call warn">${SV_WARN}<div><small>${U_('warn')}</small>${esc(st.warn)}</div></div>`:'')+
   (st.chg?`<div class="chg"><small>${U_('changed')}</small><ul>${st.chg.map(([s,t])=>`<li><i class="${s==='+'?'p':s==='-'?'m':'t'}">${s==='~'?'↝':s}</i>${esc(t)}</li>`).join('')}</ul></div>`:'')+
-  (st.cmd?`<div class="cmd"><code>${esc(st.cmd)}</code>${window.K8STERM&&K8STERM.has(les.id)?`<button type="button" id="runT" title="${esc(K8STERM.T().run)}">▶</button>`:''}<button type="button" id="copy">${U_('copy')}</button></div>`:'');
- renderExam(les);requestAnimationFrame(fitDia);if(window.RECALLUI){RECALLUI.afterRender(les,li,si);RECALLUI.mount()}
+  (st.cmd?`<div class="cmd${st.cmd.length>60?' long':''}"><code>${esc(st.cmd)}</code>${runBtn(les)}<button type="button" id="copy">${U_('copy')}</button></div>`:'');
+ renderExam(les);requestAnimationFrame(fitDia);
  lessonCaption(st);
  $('#learn').innerHTML=les.goals.map(([g,at])=>`<li class="${si+1>=at?'ok':''}"><i>${si+1>=at?'✓':''}</i>${esc(g)}</li>`).join('');
  const last=si===les.steps.length-1,end=last&&li===L.length-1,nl=end?U_('end'):last?`${U_('nextLesson')}: ${L[li+1].title}`:`${U_('next')}: ${les.steps[si+1].n}`;
@@ -238,7 +287,8 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(window.RECALLUI)REC
  // folheando: passo pedido < 350 ms depois do anterior → desenha pronto, sem entrada nem câmera
  const tNow=performance.now(),quick=tNow-(window._lastPaint||-1e9)<350;window._lastPaint=tNow;
  paint(st.s(),fresh,quick);
- if(window.K8STERM){const o=LANG;LANG='en';let se;try{se=st.s()}finally{LANG=o}K8STERM.step({lesson:les.id,step:si,title:st.h,cmd:st.cmd,sc:se,lang:LANG,hostOf})}}
+ $('#report').innerHTML=reportLink(`${les.title} · ${U_('step')} ${si+1}: ${st.h}`,`${les.id}-${si+1}`,U_('reportStep'));
+ stepExtras(les,li,si,st);document.body.classList.add('painted')}
 /* Barra de passos: esconde os nomes (modo "apertado") só quando a palavra mais longa não cabe no espaço de cada passo. */
 function dotsFit(d,les){const em=d.querySelector('em'),c=(window._mc=window._mc||document.createElement('canvas').getContext('2d'));if(!em)return;c.font=getComputedStyle(em).font;const cw=d.clientWidth;
  // O modo vale para o curso todo (mesma regra em todas as lições): decide pela lição mais apertada, nesta largura de tela.
@@ -276,23 +326,27 @@ function setLang(l){
   LANG=window.K8S_LANG=l;buildL();cur=null;show();
  });
 }
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(v==='learn'){location.hash=window._lastLesson||`${L[0].id}-1`}else location.hash=v});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(v==='learn'){location.hash=window._lastLesson||`${L[0].id}-1`}else location.hash=v==='practice'?U_('practiceHash'):v});
 $('#cert').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){location.hash=`${L[+g.dataset.go].id}-1`}});
 $('#cert').addEventListener('change',e=>{const c=e.target.closest('[data-c]');if(!c)return;c.checked?CHK.add(c.dataset.c):CHK.delete(c.dataset.c);try{localStorage.setItem('k8s-chk',JSON.stringify([...CHK]))}catch(err){}setView(VIEW)});
 $('#langB').addEventListener('click',e=>{e.stopPropagation();const m=$('#langM');m.toggleAttribute('data-instant',e.detail===0);m.hidden=!m.hidden});
 $('#langM').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setLang(b.dataset.l);$('#langM').hidden=true}});
 document.addEventListener('click',()=>{$('#langM').hidden=true});
 const q=$('#q'),sres=$('#sres');
+// Os laboratórios entram na busca a partir do primeiro uso do campo (o índice é carregado sob demanda).
+const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function labHits(t){const w=plain(t),named=([,title,kind])=>plain(kind+' '+title).includes(w)?0:1;return (window.PRACTICE?.items?.()||[]).filter(([,,,hay])=>plain(hay).includes(w)).sort((a,b)=>named(a)-named(b)).slice(0,4).map(([href,a,b])=>`<button type="button" class="slab" data-href="${href}">▶ ${esc(a)}<small>${esc(b)}</small></button>`).join('')}
 function search(){const t=q.value.trim().toLowerCase();if(!t){sres.hidden=true;return}const out=[];
  L.forEach((l,li)=>{if(l.title.toLowerCase().includes(t))out.push([li,0,l.title,TX().mods[l.mod]]);l.steps.forEach((st,si)=>{if(out.length>=10)return;const hay=[st.h,st.n,...st.p,st.key||'',st.good||'',st.warn||''].join(' ').toLowerCase();if(hay.includes(t))out.push([li,si,st.h,l.title+' · '+U_('step')+' '+(si+1)])})});
- const word=courseGuide.result(t);
+ const word=courseGuide.result(t)+(t.length>1?labHits(t):'');
  sres.innerHTML=word+(out.length?out.slice(0,10).map(([li,si,a,b])=>`<button type="button" data-li="${li}" data-si="${si}">${esc(a)}<small>${esc(b)}</small></button>`).join(''):word?'':`<p>${U_('noResults')}</p>`);sres.hidden=false}
 function chooseResult(b){
  q.value='';sres.hidden=true;q.blur();
  if(b.dataset.word)courseGuide.open('words',b.dataset.word);
+  else if(b.dataset.href)location.hash=b.dataset.href.slice(1);
  else go(+b.dataset.li,+b.dataset.si);
 }
-q.addEventListener('input',search);q.addEventListener('focus',search);
+q.addEventListener('input',search);q.addEventListener('focus',()=>{search();if(!window.PRACTICE||!window.K8S_GLOSSARY)window.K8S_load([courseGuide.FILE,...PRACTICE_FILES],()=>{if(document.activeElement===q)search()})});
 sres.addEventListener('mousedown',e=>e.preventDefault());
 sres.addEventListener('click',e=>{
  const b=e.target.closest('button');
@@ -323,9 +377,9 @@ sres.addEventListener('keydown',searchKeys);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();(document.querySelector('#course-guide[open] input')||q).focus()}},true);
 const MOON='M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',SUN='M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z';
 const isDark=()=>{const t=document.documentElement.dataset.k8s;if(t)return t==='dark';const m=getComputedStyle(document.body).backgroundColor.match(/\d+(\.\d+)?/g);if(!m)return false;const[r,g,b]=m.map(Number);return (r*.299+g*.587+b*.114)<128};
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>syncTheme());new MutationObserver(()=>syncTheme()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style','class']});
+new MutationObserver(()=>syncTheme()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style','class']});
 const syncTheme=()=>{$('#themeI').setAttribute('d',isDark()?SUN:MOON);$('#theme').dataset.ta=isDark()?'themeLight':'themeDark';applyUI()};
-try{const t=localStorage.getItem('k8s-theme');if(t)document.documentElement.dataset.k8s=t}catch(e){}
+// O site abre no tema claro, qualquer que seja o do sistema. start.js aplica o que a pessoa escolheu neste botão.
 $('#theme').addEventListener('click',()=>{const t=isDark()?'light':'dark';document.documentElement.dataset.k8s=t;try{localStorage.setItem('k8s-theme',t)}catch(e){}syncTheme()});
 function lessonCaption(st){
  $('#cap').innerHTML=st.c?`<small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4M4 4h12l-2 4 2 4H4"/></svg>${U_('inDiagram')}</small>${esc(st.c)}`:'';
@@ -333,6 +387,9 @@ function lessonCaption(st){
 function lessonMetrics(les,st){
  $('#mets').innerHTML=les.ml.map((lb,i)=>{let v=st.m[i]||'—',t='';if(v[0]==='!'){t='bad';v=v.slice(1)}else if(v[0]==='+'){t='ok';v=v.slice(1)}return`<div class="met ${t}"><small>${micon(lb)}${esc(lb)}</small><b>${esc(v)}</b></div>`}).join('');
 }
+// No celular os indicadores rolam para o lado: só então a faixa entra na ordem do Tab.
+function metsFocus(){const m=$('#mets'),on=m.scrollWidth>m.clientWidth+1;if(on){m.tabIndex=0;m.setAttribute('role','group');m.setAttribute('aria-label',U_('metsLabel'))}else{m.removeAttribute('tabindex');m.removeAttribute('role');m.removeAttribute('aria-label')}}
+new ResizeObserver(metsFocus).observe($('#mets'));
 function practiceScene(view){
  if(!cur||VIEW!=='learn')return;
  const [li,si]=cur,les=L[li],st=les.steps[si];
@@ -362,8 +419,14 @@ function practiceScene(view){
  }));
  paint({e,f:[]},false,false);
 }
-window.K8STERM&&K8STERM.init({scene:practiceScene,hi:ids=>{ids.forEach(id=>{const g=live.get(id);if(!g)return;g.querySelectorAll(':scope>.thg').forEach(x=>x.remove());const c=document.createElementNS('http://www.w3.org/2000/svg','g');c.setAttribute('class','thg');c.setAttribute('aria-hidden','true');c.innerHTML=g.innerHTML;g.prepend(c);g.classList.add('thi');clearTimeout(g._thi);g._thi=setTimeout(()=>{c.remove();g.classList.remove('thi')},3300)})}});
-window.__dbg={L:()=>L,S,tl};window.__audit=()=>{if(!lastScene)return[];const{sc,by}=lastScene,out=[],bl=sc.e.filter(e=>e.t==='block');
+window.K8S_extras=()=>{
+ EXTRAS=true;document.body.classList.add('extras');
+ window.K8STERM&&K8STERM.init({scene:practiceScene,hi:ids=>{ids.forEach(id=>{const g=live.get(id);if(!g)return;g.querySelectorAll(':scope>.thg').forEach(x=>x.remove());const c=document.createElementNS('http://www.w3.org/2000/svg','g');c.setAttribute('class','thg');c.setAttribute('aria-hidden','true');c.innerHTML=g.innerHTML;g.prepend(c);g.classList.add('thi');clearTimeout(g._thi);g._thi=setTimeout(()=>{c.remove();g.classList.remove('thi')},3300)})}});
+ window.__dbg={L:()=>L,S,tl};  // os testes esperam por este marcador: tudo carregado
+ if(HELD){HELD=false;show()}
+ else if(cur&&VIEW==='learn'){const[li,si]=cur;stepExtras(L[li],li,si,L[li].steps[si])}
+};
+window.__audit=()=>{if(!lastScene)return[];const{sc,by}=lastScene,out=[],bl=sc.e.filter(e=>e.t==='block');
  const hex=e=>{const[x,y]=P(e.x,e.y),a=e.s*UX,b=e.s*UY,Y=y-(e.z||0),H=e.h;return[[x,Y-b-H],[x+a,Y-H],[x+a,Y],[x,Y+b],[x-a,Y],[x-a,Y-H]]};
  const inside=(p,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const[xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi))c=!c}return c};
  [...(sc.l||[]).map(x=>[x[0],x[1]]),...(sc.f||[]).map(x=>[x[0],x[1]])].forEach(([p0,q0])=>{if(!by[p0]||!by[q0])return;const[p,q,dr]=route(p0,q0,by,sc),m=dr.match(/M([-\d.]+) ([-\d.]+)L([-\d.]+) ([-\d.]+)/).slice(1).map(Number),L=Math.hypot(m[2]-m[0],m[3]-m[1]);
@@ -377,7 +440,7 @@ window.__dbg={L:()=>L,S,tl};window.__audit=()=>{if(!lastScene)return[];const{sc,
   const ol=g.querySelector(':scope>path.ol');if(ol){const q=ol.getBBox(),ix=q.width*.14,iy=q.height*.1;bodies.push({id:e.id,r:[x0+q.x+ix,Y0+q.y+iy,x0+q.x+q.width-ix,Y0+q.y+q.height-iy]})}});
  pills.forEach((a,i)=>{pills.slice(i+1).forEach(b=>{if(ov(a.r,b.r))out.push(`label "${a.t}" × "${b.t}"`)});bodies.forEach(b=>{if(b.id!==a.id&&ov(a.r,b.r))out.push(`label "${a.t}" × ${b.id}`)})});
  return out};
-addEventListener('hashchange',show);
+addEventListener('hashchange',()=>{endHello();show()});
 resumeLesson();
 show();syncTheme();
 

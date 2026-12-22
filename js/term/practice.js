@@ -67,8 +67,7 @@ const examples={
  rollout:{
   'kubectl rollout status deploy/web':'deployment "web" successfully rolled out',
   'kubectl rollout history deploy/web':'deployment.apps/web\nREVISION  CHANGE-CAUSE\n1         <none>\n2         <none>',
-  'kubectl rollout undo deploy/web --to-revision=1':'deployment.apps/web rolled back',
-  'kubectl rollout undo deployment/api':'deployment.apps/api rolled back'
+  'kubectl rollout undo deploy/web --to-revision=1':'deployment.apps/web rolled back'
  },
  helm:{
   'helm list -A':'NAME   NAMESPACE  REVISION  STATUS    CHART\nloja   loja       2         deployed  nginx-18.0.0\nweb    web        1         deployed  nginx-18.0.0',
@@ -211,20 +210,8 @@ window.K8STERM_DATA.practice=(s,line,lang)=>{
   const cpu=samples.length?Math.round(samples.reduce((sum,p)=>sum+p.cpuPercent,0)/samples.length)+'%':'<unknown>';
   return 'NAME   REFERENCE        TARGETS   MINPODS   MAXPODS   REPLICAS\napi    Deployment/api   '+cpu+'/70%   2         10        '+api.length;
  }
- if(s.lesson==='rollout'&&/^kubectl rollout status deploy(?:ment)?\/api$/.test(line)){
-  if(n>=10&&n<=12)return 'Waiting for deployment "api" rollout to finish: 1 replica unavailable';
-  if(n>=3&&n<=6||n===9)return 'Waiting for deployment "api" rollout to finish: updating replicas';
-  return 'deployment "api" successfully rolled out';
- }
  if(s.lesson==='rbac'){
-  const admin=n<=2;
-  if(line==='kubectl get roles -n loja')return n<5?'No resources found in loja namespace.':'NAME          AGE\nleitor-pods   1m';
-  if(line==='kubectl get rolebindings -n loja')return n<6?'No resources found in loja namespace.':'NAME          ROLE              AGE\nana-leitora   Role/leitor-pods   1m';
-  if(/^kubectl get clusterrolebindings(?: -o wide)?(?: \| grep cluster-admin)?$/.test(line)){
-   const binding='cluster-admin   ClusterRole/cluster-admin   system:masters';
-   return (line.includes('|')?'':'NAME            ROLE                        SUBJECTS\n')+binding+(admin?'\nana-admin       ClusterRole/cluster-admin   ana':'');
-  }
-  if(line==='kubectl delete pods --all -n financeiro')return admin?'pod "financeiro-0" deleted\npod "financeiro-1" deleted':'Error from server (Forbidden): ana cannot delete pods in financeiro';
+  if(line==='kubectl delete pods --all -n financeiro')return n<=2?'pod "financeiro-0" deleted\npod "financeiro-1" deleted':'Error from server (Forbidden): ana cannot delete pods in financeiro';
  }
  if(s.lesson==='entrega'&&line==='kubectl argo rollouts get rollout api'){
   return 'Name: api\nStatus: '+(n===6?'Degraded\nCanary weight: 0% · 5xx 4% > 1%':n===2?'Progressing\nCanary weight: 10%':'Healthy');
@@ -234,6 +221,6 @@ window.K8STERM_DATA.practice=(s,line,lang)=>{
  }
 };
 for(const [lesson,chips] of Object.entries(tools)){
- OV[lesson]={all:{chips,examples:examples[lesson]}};
+ OV[lesson]={...OV[lesson],all:{...OV[lesson]?.all,chips,examples:examples[lesson]}};
 }
 })();

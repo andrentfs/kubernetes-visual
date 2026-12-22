@@ -140,7 +140,7 @@ for (const lang of ['pt', 'en']) {
   test('todas as lições · caixa “Na prova” e três abas · '+lang, async ({ page }) => {
     const errors = await open(page, 'intro-1', lang);
     const lessons = await page.evaluate(() => L.map(l => ({ id: l.id, tips: { cka: !!l.exam, ckad: !!l.examD, cks: !!l.examS } })));
-    expect(lessons).toHaveLength(34); // 29 do curso + 5 extras (Istio, Cilium, GitOps, Entrega progressiva, DevSecOps)
+    expect(lessons).toHaveLength(35); // 30 do curso + 5 extras (Istio, Cilium, GitOps, Entrega progressiva, DevSecOps)
     for (const { id, tips } of lessons) {
       await page.evaluate(h => { location.hash = h; }, `${id}-1`);
       await expect(page.locator('#title')).not.toBeEmpty();
@@ -256,13 +256,13 @@ test('tela cheia mostra o texto do passo, navega, oculta com T e devolve o cart�
 
 // Pasta "07. Extras" (Istio e Cilium): fora das provas e fora da contagem do curso.
 for (const [lang, tag] of [['pt', 'fora da CKA, CKAD e CKS'], ['en', 'not on CKA, CKAD or CKS']]) {
-  test(`extras (${lang}): pasta 07 com selo, progresso do curso continua em 29`, async ({ page }) => {
+  test(`extras (${lang}): pasta 07 com selo, progresso do curso continua em 30`, async ({ page }) => {
     const errors = await open(page, 'istio-1', lang);
     const n = await page.evaluate(() => ({ all: L.length, core: CORE().length, extra: L.filter(l => l.x).map(l => l.id) }));
-    expect(n).toEqual({ all: 34, core: 29, extra: ['istio', 'cilium', 'gitops', 'entrega', 'devsecops'] });
-    await expect(page.locator('#side .th span')).toContainText('29');
+    expect(n).toEqual({ all: 35, core: 30, extra: ['istio', 'cilium', 'gitops', 'entrega', 'devsecops'] });
+    await expect(page.locator('#side .th span')).toContainText('30');
     await expect(page.locator('#side details[data-m="6"] summary .xtag')).toHaveText(tag);
-    await expect(page.locator('#side .progc .ph span')).toHaveText(/\/ 29$/);
+    await expect(page.locator('#side .progc .ph span')).toHaveText(/\/ 30$/);
     await expect(page.locator('#prog')).toHaveText(lang === 'pt' ? 'Extra 1 de 5' : 'Extra 1 of 5');
     await page.evaluate(() => { location.hash = 'istio-5'; });
     await expect(page.locator('#leg')).toContainText(lang === 'pt' ? 'tráfego criptografado' : 'encrypted traffic');
@@ -411,16 +411,42 @@ test('glossary supports search, official references and mobile lesson links',asy
   await page.setViewportSize({width:390,height:800});
   await page.locator('#menu').click();
   await page.locator('[data-guide=words]').click();
-  await expect(guide.locator('article')).toHaveCount(15);
-  await guide.locator('input').fill('queued messages');
-  await guide.locator('a[href="#escala-1"]').click();
-  await expect(page).toHaveURL(/#escala-1$/);
+  const total=await page.evaluate(()=>K8S_GLOSSARY.length);
+  await expect(guide.locator('.count')).toHaveText(total+' terms');
+  await expect(guide.locator('h3').first()).toHaveText('In this lesson');
+  await guide.locator('input').fill('based on what the Pods without a place');
+  await expect(guide.locator('article')).toHaveCount(1);
+  await guide.locator('a[href="#escala-8"]').click();
+  await expect(page).toHaveURL(/#escala-8$/);
   await expect(guide).toBeHidden();
+});
+
+test('glossário acha termo por sigla ou apelido e mostra antes os da lição aberta',async ({page})=>{
+  const errors=await open(page,'jsonpath-1','pt');
+  await page.locator('[data-guide=words]').click();
+  const guide=page.locator('#course-guide'),input=guide.locator('input'),first=guide.locator('article b').first();
+  await expect(guide.locator('h3').first()).toHaveText('Nesta lição');
+  await expect(first).toHaveText('JSONPath');
+  for(const [typed,name] of [['jsonpath','JSONPath'],['pvc','PersistentVolumeClaim (PVC)'],['toleration','Taints e tolerations'],['malha','Service mesh'],['kube-apiserver','API server'],['rótulo','Label']]){
+    await input.fill(typed);
+    await expect(first).toHaveText(name);
+  }
+  await input.fill('jsonpath');
+  await expect(guide.locator('article').first().locator('a').first()).toHaveAttribute('href','#jsonpath-3');
+  await input.fill('zzzz');
+  await expect(guide.locator('article')).toHaveCount(0);
+  await expect(guide).toContainText('Nada encontrado');
+  await page.keyboard.press('Escape');
+  await page.locator('#q').fill('jsonp');
+  await page.locator('#sres [data-word=JSONPath]').click();
+  await expect(first).toHaveText('JSONPath');
+  expect(errors).toEqual([]);
 });
 
 test('keyboard search can skip the glossary and open a lesson',async ({page})=>{
   await open(page,'intro-1','pt');
   await page.locator('#q').fill('ConfigMap');
+  await expect(page.locator('[data-word=ConfigMap]')).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('[data-word=ConfigMap]')).toBeFocused();
   await page.keyboard.press('ArrowDown');

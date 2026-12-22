@@ -24,6 +24,10 @@ const NP={base:()=>[node(0,{id:'ns1',lb:'ns: loja'}),node(1,{id:'nsx',lb:'ns: te
 const EX={kl:()=>pod('kl',1,1,'other','kubelet',{ic:'srv',z:12}),cri:()=>blk('cri',...at(30,-15),'orange','CRI · containerd',{s:2.1,h:30,ic:'box'}),cni:()=>blk('cni',...at(16,-20),'violet','CNI',{s:2,h:28,ic:'svc'}),csi:()=>blk('csi',...at(30,-3),'yellow','CSI',{s:2,h:28,ic:'db'})};
 const KX=()=>blk('kc',...at(1,-25),'orange','kubectl',{s:2.1,h:32,ic:'term'});
 const IM={stack:(n,st={},ox=0,pre='',min)=>{const names=min?['distroless','app','config']:['FROM node:22','WORKDIR /app','COPY package.json','RUN npm ci','COPY . .'],cols=['blue','paper','paper','orange','green'],p=pre?pre[0]:'';return names.slice(0,n).map((lb,i)=>({id:p+'L'+i,t:'slab',x:at(ox,-4)[0],y:at(ox,-4)[1],w:5.5,d:5.5,th:10,z:i*36,lr:1,c:st[i]==='new'?'green':st[i]==='distroless'?'blue':(cols[i]||'paper'),lb:i===n-1&&pre?pre+' · '+lb:lb,st:st[i]==='new'?'new':''}))}};
+/* JSONPath: os pods da lição (a0, a1, w0 e um Pending) e as peças do caminho, com a peça da vez em verde. */
+const JP={
+ pods:(on=[])=>[pod('a0',0,1),pod('a1',1,1),pod('w0',2,1,'web','web'),{...pod('w1',2,1,'pend','web',{z:0,b:['Pending']}),x:at(38,-9)[0],y:at(38,-9)[1]}].map((p,i)=>on.includes(i)&&p.st!=='pend'?{...p,st:'hi'}:p),
+ path:(parts,on,mid=16.9,dx=Math.min(11,39/parts.length))=>parts.map((lb,i)=>blk('j'+i,...at(mid+(i-(parts.length-1)/2)*dx,-15),i===on?'green':'paper',lb,{s:parts.length>4?2.2:2.9,h:parts.length>4?34:40,st:i===on?'hi':''}))};
 const RB={API:at(17,-15),
 base:(o={})=>{const r=[node(0,{id:'ns1',lb:'ns: loja'}),node(2,{id:'ns2',lb:'ns: financeiro'}),blk('apis',...RB.API,'violet','API server',{ic:'shield'}),
  pod('l0',0,0,o.sa?'new':'ok','api',o.sa?{b:['sa: loja-api','ok']}:{}),pod('l1',0,2,'web','secret',{ic:'lock'}),
@@ -189,6 +193,21 @@ observ:{min:12,lvl:'int',mod:2,steps:[
 {k:'conceito',cmd:'curl -s http://api:8080/metrics | head',s:()=>({e:[...nodes({},2),pod('a0',0,1,'ok','api',{b:['/metrics']}),pod('a1',1,1,'ok','api',{b:['/metrics']}),blk('pm',...at(9.3,-17),'orange','Prometheus',{s:2.2,h:30,ic:'gauge',b:['scrape 15s']})],f:[['pm','a0',2],['pm','a1',2]]})},
 {k:'conceito',s:()=>({e:[...nodes({},2),pod('a0',0,1,'ok','api',{b:['SDK']}),pod('a1',1,1,'ok','web',{ic:'web',b:['SDK']}),blk('oc',...at(9.3,-17),'violet','collector',{s:2.1,h:30,ic:'loop',b:['OTLP']}),blk('pm',...at(-6,-14),'orange','Prometheus',{s:2,h:28,ic:'gauge'}),blk('jg',...at(26,-14),'blue','Jaeger',{s:2,h:28,ic:'link'})],f:[['a0','oc',1],['a1','oc',1],['oc','pm',2],['oc','jg',2]]})},
 {k:'resumo',s:()=>({e:[KB(),...nodes({},2),blk('ms',...at(9.3,-15),'violet','metrics-server',{s:2.2,h:30,ic:'gauge'}),pod('a0',0,1,'ok','api',{m:35}),pod('a1',1,1,'ok','api',{m:40})],f:[['a0','kc',1],['a1','kc',1]]})}
+]},
+jsonpath:{min:15,lvl:'int',mod:2,steps:[
+{k:'contexto',cmd:"kubectl get pods -o wide",s:()=>({e:[kub('-o wide'),...cp(['api']),...nodes(),...JP.pods()],f:[['api','kc',2]]})},
+{k:'conceito',cmd:"kubectl get pods -o json",s:()=>({e:[...nodes(),...JP.pods([0,1,2]),...JP.path(['List','.items'],1,16.9)],l:[['j0','j1']],f:[['j1','a1',1]]})},
+{k:'conceito',cmd:"kubectl get pods -o jsonpath='{.items[0].metadata.name}'",s:()=>({e:[...nodes(),...JP.pods([0]),...JP.path(['.items','[0]','.metadata','.name'],1)],l:[['j0','j1'],['j1','j2'],['j2','j3']]})},
+{k:'conceito',cmd:"kubectl get pods -o jsonpath='{.items[*].metadata.name}'",s:()=>({e:[...nodes(),...JP.pods([0,1,2,3]),...JP.path(['.items','[*]','.metadata','.name'],1)],l:[['j0','j1'],['j1','j2'],['j2','j3']]})},
+{k:'problema',cmd:"kubectl get pods -o jsonpath='{.items[*].metadata.name}{.items[*].status.podIP}'",s:()=>({e:[...nodes(),...JP.pods(),blk('j0',...at(8,-15),'orange','.name',{s:2.8,h:40,ic:'log',b:['4']}),blk('j1',...at(25,-15),'red','.podIP',{s:2.8,h:40,ic:'log',b:['3','bad']})]})},
+{k:'solucao',cmd:"kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{\"\\t\"}{.status.podIP}{\"\\n\"}{end}'",s:()=>({e:[...nodes(),...JP.pods([0]),...JP.path(['range','.name','\\t','.podIP','\\n','end'],0)]})},
+{k:'conceito',cmd:"kubectl explain pod.status",s:()=>({e:[...nodes(),...JP.pods(),...JP.path(['pod','.status','.podIP'],2)],l:[['j0','j1'],['j1','j2']]})},
+{k:'conceito',cmd:"kubectl get pods -o jsonpath='{.items[?(@.status.phase==\"Running\")].metadata.name}'",s:()=>({e:[...nodes(),...JP.pods([0,1,2]),...JP.path(['.items','[?( )]','.metadata','.name'],1)],l:[['j0','j1'],['j1','j2'],['j2','j3']]})},
+{k:'conceito',cmd:"kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{\"\\t\"}{.status.conditions[?(@.type==\"Ready\")].status}{\"\\n\"}{end}'",s:()=>({e:[...nodes({0:{st:'hi'},1:{st:'hi'},2:{st:'down'}}),...JP.pods(),...JP.path(['range','conditions','[?( )]','.status'],2)],l:[['j0','j1'],['j1','j2'],['j2','j3']]})},
+{k:'conceito',cmd:"kubectl get pods --sort-by=.spec.nodeName -o custom-columns=POD:.metadata.name,NODE:.spec.nodeName",s:()=>({e:[...nodes(),...JP.pods(),...JP.path(['POD','NODE'],1,16.9),blk('srt',...at(16.9,-27),'violet','sort-by',{s:2.6,h:38,ic:'gauge'})],l:[['srt','j0'],['srt','j1']]})},
+{k:'conceito',cmd:"kubectl get secret db-cred -o jsonpath='{.data.password}' | base64 -d",s:()=>({e:[...nodes(),...JP.pods(),blk('sec',...at(-2,-15),'yellow','Secret',{s:2.7,h:40,ic:'lock',b:['db-cred']}),...JP.path(['.data','.password','base64 -d'],2,20)],l:[['sec','j0'],['j0','j1'],['j1','j2']]})},
+{k:'tradeoff',cmd:"kubectl get pods -o json | jq '.items | length'",s:()=>({e:[...nodes(),...JP.pods(),blk('kc',...at(3,-15),'orange','kubectl',{s:2.7,h:40,ic:'term',b:['jsonpath','ok']}),blk('js',...at(16.9,-15),'paper','JSON',{s:2.5,h:36,ic:'log'}),blk('jq',...at(30.8,-15),'violet','jq',{s:2.5,h:36,ic:'term',b:['.items | length']})],l:[['kc','js'],['js','jq']]})},
+{k:'resumo',cmd:"kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{\"\\t\"}{.spec.nodeName}{\"\\n\"}{end}' > pods.txt",s:()=>({e:[kub('> pods.txt'),...cp(['api']),...nodes(),...JP.pods([0,1,2,3])],f:[['api','kc',2]]})}
 ]},
 kubeadm:{min:15,lvl:'int',mod:3,steps:[
 {k:'contexto',s:()=>({e:[...KA.n(),...[0,1,2].flatMap(i=>[pod('rt'+i,i,1,'other','containerd',{ic:'box'}),pod('kl'+i,i,3,'other','kubelet',{ic:'srv'})]),blk('pk',...at(15,-15),'paper','kubeadm',{s:2.2,h:30,ic:'term',b:['swap off · ip_forward=1']})]})},
@@ -599,4 +618,4 @@ return[
 ]})()}
 
 };};
-window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','kubeadm','trouble','extend','rbac','ecossistema','tudo','ameacas','hardening','sistema','isolamento','supply','runtime','istio','cilium','gitops','entrega','devsecops'];
+window.LESSON_ORDER=['intro','cluster','images','pods','workloads','config','storage','service','network','netpol','escala','sched','rollout','probes','nodefail','helm','observ','jsonpath','kubeadm','trouble','extend','rbac','ecossistema','tudo','ameacas','hardening','sistema','isolamento','supply','runtime','istio','cilium','gitops','entrega','devsecops'];

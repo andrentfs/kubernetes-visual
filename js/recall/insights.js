@@ -160,7 +160,8 @@
   function matrix(exam){
     if (labs[exam]) return root.CERTS[exam].weights.map(([domain,weight])=>({
       domain,weight,skills:root.CERTS[exam].comp[domain].map(([key,lessons])=>({
-        key,lesson:lessons[0],ids:(labs[exam][key]||[]).map(n=>'lab:'+n+':correcao')
+        key,lesson:lessons[0],ids:[...(labs[exam][key]||[]).map(n=>'lab:'+n+':correcao'),
+          ...Object.entries(root.K8SLABTASKS||{}).filter(([,x])=>x[3][exam]===domain+'-'+key).map(([id])=>'task:'+id)]
       }))
     }));
     return Object.entries(root.RECALL_EXAMS[exam].d).map(([domain,d])=>({
@@ -229,7 +230,7 @@
       }
       host.querySelector('#exam-report').innerHTML=`<h2>${id.toUpperCase()} · ${score===null?t('Dados insuficientes','Insufficient data'):score+'% '+t('de retenção ponderada','weighted retention')}</h2>
         <p>${t('Últimos 90 dias de prática local.','Last 90 days of local practice.')}</p>
-        <p>${practical?t('Apenas tentativas de correção no simulador contam. Um acerto exige recuperação verificada. Os casos exercitam parte de cada competência.','Only simulated repairs count. Success requires verified recovery. Cases exercise part of each skill.'):
+        <p>${practical?t('Contam as correções no simulador de incidentes e as tarefas das provas práticas, no treino ou na prova. Um acerto exige o estado final conferido. As atividades exercitam parte de cada competência.','Repairs in the incident simulator and practice exam tasks count, whether you practise them or take the exam. Success requires the checked final state. Activities exercise part of each skill.'):
           t('Questões de aula e simulado agrupadas por subtema.','Lesson and mock exam questions grouped by subtopic.')}</p>
         <details><summary>${t('Como interpretar os resultados','How to read the results')}</summary>
           <p>${t('Cobertura do curso conta atividades mapeadas. Sua cobertura conta competências praticadas. Autonomia usa o último resultado de cada competência praticada. Retenção exige acertos espaçados.','Course coverage counts mapped activities. Your coverage counts skills practiced. Independence uses the latest outcome per practiced skill. Retention requires spaced successes.')}</p>

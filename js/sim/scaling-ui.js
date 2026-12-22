@@ -6,6 +6,51 @@
   let minutes=durations[0];
   let timer,lesson='escala-1';
   const close=()=>{clearInterval(timer);timer=null;};
+  // O diagrama das lições é um só: aqui ele é emprestado, como no laboratório de incidentes, e devolvido em leave().
+  let home;
+  function borrow(box){
+    const viewer=$('#svw');
+    if(!home)home={parent:viewer.parentNode,next:viewer.nextSibling,label:$('#sv').getAttribute('aria-label')};
+    box.prepend(viewer);
+  }
+  function leave(){
+    close();
+    if(!home)return;
+    home.parent.insertBefore($('#svw'),home.next);
+    $('#sv').setAttribute('aria-label',home.label);
+    home=null;
+  }
+  /** Desenha o estado atual: usuários → Ingress → Service → pods nos nodes (ou RabbitMQ → consumidores).
+      Cabem três nodes e seis pods por node; o resto vira contagem, e a lista abaixo mostra tudo. */
+  function diagram(s,before){
+    const queue=s.mode==='queue',total=s.nodes.length,shown=Math.min(3,total),mid=1.7+7.6*(shown-1);
+    const more=total>3?total-2:0,entities=[],edges=[];
+    const blocked=!queue&&(s.route!=='open'||!s.ready),zero=t('0 destinos','0 endpoints');
+    for(let i=0;i<shown;i++){
+      const rest=more&&i===2,count=rest?s.placement.slice(2).reduce((a,b)=>a+b,0):s.placement[i];
+      entities.push(node(i,{lb:rest?'+'+more+' nodes':'node-'+(i+1),st:before&&i>=before.nodes.length?'new':''}));
+      const fit=count>6?5:count,old=before?.placement[i]??0;
+      for(let k=0;k<fit;k++){
+        const id='sp'+i+'-'+k,kind=s.route==='probe'?'plain':before&&k>=old?'new':queue?'v2':'web';
+        entities.push(pod(id,i,k,kind,queue?'worker':'web',{ic:queue?'loop':'web'}));
+        if(!blocked||s.route==='port')edges.push(['sv',id,1,blocked?'bad':'req']);
+      }
+      if(count>fit)entities.push(pod('sp'+i+'-more',i,5,'other','+'+(count-fit)));
+    }
+    if(queue)entities.push(blk('sv',...at(mid,-9),'violet','RabbitMQ',{ic:'box',b:[s.queue+t(' na fila',' queued'),s.queue?'':'ok']}));
+    else{
+      entities.push(users(Math.min(9,Math.max(1,Math.ceil(s.rps/100))),...at(mid-12,-9)),
+        blk('ing',...at(mid,-9),'yellow','Ingress',{ic:'globe',b:s.route==='ingress'?['404','bad']:null}),
+        blk('sv',...at(mid+12,-9),'orange','Service',{ic:'svc',b:blocked&&s.route!=='ingress'&&s.route!=='port'?[zero,'bad']:s.route==='port'?[':'+(s.targetPort??8080),'bad']:null}));
+      if(s.rps)edges.unshift(['u','ing',2,s.route==='ingress'?'bad':'req'],...(s.route==='ingress'?[]:[['ing','sv',2,blocked&&s.route!=='port'?'bad':'req']]));
+      else edges.length=0;
+    }
+    if(s.pending)entities.push(pod('sp-wait',0,0,'pend',queue?'worker':'web',{b:[s.pending+' Pending','bad']}));
+    const wait=entities.find(e=>e.id==='sp-wait');
+    if(wait)[wait.x,wait.y,wait.z]=[...at(mid+(queue?12:23),-9),0];
+    paint({e:entities,f:edges},false,true);
+    $('#sv').setAttribute('aria-label',t('Diagrama','Diagram')+` · ${total} nodes · ${s.ready}/${s.desired} pods`+(s.pending?` · ${s.pending} Pending`:''));
+  }
   const time=sec=>Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
   const percent=n=>n===null?'—':Math.round(n*10)/10+'%';
 
@@ -111,7 +156,7 @@
     const choices=(id,title,values,unit='')=>field(id,title,values.map(v=>[v,v+unit]));
     document.title='Autoscaling · Kubernetes Visual';
     root.innerHTML=`<article class="yaml-lab scaling">
-      <a href="#${lesson}">← ${t('Voltar à lição','Back to lesson')}</a> · <a href="#sim/yaml">${t('Editar YAML','Edit YAML')}</a>
+      ${(([href,label])=>`<a href="${href}">← ${label}</a>`)(window.labExit('#'+lesson,t('Voltar à lição','Back to lesson')))} · <a href="#sim/yaml">${t('Editar YAML','Edit YAML')}</a>
       <h1>Playground · Autoscaling</h1>
       <nav class="yaml-actions">${[['hpa','HPA · Pods'],['oncall',t('Treino SRE','SRE practice')],['drill',t('Plantão SRE','SRE on call')],['vpa','VPA · CPU / RAM'],['queue','KEDA · RabbitMQ']].map(([id,label])=>
         `<a href="#sim/${id==='drill'?'oncall/'+activeCase:'scaling'+(id==='hpa'?'':'/'+id)}" ${mode===id?'aria-current="page"':''}>${label}</a>`).join('')}</nav>
@@ -155,6 +200,7 @@
         </section>
         <section class="card sc-board">
           <div class="sc-flow"></div>
+          <div id="scDiagram"><button type="button" id="sc-motion"></button></div>
           <div class="sc-metrics"></div>
           ${hpa?`<section class="sc-sre">
             <strong id="sc-alert" role="status"></strong>
@@ -189,6 +235,11 @@
           :t('Exemplo de VPA com aplicação imediata. Usamos 20% de margem, CPU de 100m a 1000m e memória estimada de 64 Mi mais 1 Mi por req/s por pod.','Example VPA with immediate updates. We use 20% headroom, CPU from 100m to 1000m and estimated memory of 64 Mi plus 1 Mi per req/s per pod.')}</p>
         <p>${scenario?.ramRequest?t('Cada node oferece 1024 Mi por 1000m de CPU. O agendamento considera os pedidos de ambos os recursos. A CPU do painel indica uso em relação ao pedido.','Each node provides 1024 Mi per 1000m CPU. Scheduling considers both requests. Dashboard CPU shows usage relative to requests.'):t('Modelo didático. O agendamento considera apenas pedidos de CPU. O grupo do Cluster Autoscaler usa nodes de 1000m. Karpenter pode escolher 2000m. Nodes extras vazios saem após dois ciclos. Mudar para capacidade fixa remove os extras. Tempos, tamanhos e políticas são ilustrativos.','Teaching model. Scheduling uses CPU requests only. The Cluster Autoscaler group uses 1000m nodes. Karpenter can choose 2000m. Empty extra nodes leave after two cycles. Fixed capacity removes extra nodes. Timing, sizes and policies are illustrative.')}</p>
       </details></article>`;
+    borrow(find('#scDiagram'));
+    let drawn=null;
+    const motion=find('#sc-motion'),motionLabel=()=>{motion.textContent=(paused?'▶ ':'Ⅱ ')+(paused?t('Animar','Animate'):t('Pausar animação','Pause animation'))};
+    motion.onclick=()=>{$('#pause').click();motionLabel()};
+    motionLabel();
     const controls=root.querySelectorAll('[data-setting]');
     const count=find('#sc-count'),strategy=find('#sc-strategy');
     const showShift=drill?window.SREShift.mount(root,edit,scenario,()=>{
@@ -278,6 +329,8 @@
         }
         estimate();
       }
+      diagram(s,drawn);
+      drawn={nodes:[...s.nodes],placement:[...s.placement]};
       let id=0;
       find('.yaml-nodes').innerHTML=s.nodes.map((cpu,i)=>{
         const count=s.placement[i],used=count*s.request;
@@ -356,5 +409,5 @@
     };
     draw();
   }
-  window.ScalingUI={open,close};
+  window.ScalingUI={open,close:leave};
 })();

@@ -43,3 +43,13 @@ test('index.html carrega só o loader de idioma, não os dois arquivos de texto 
   assert.ok(html.includes('src="js/boot.js"'));
   assert.ok(!/src="i18n\/(pt|en)\.js"/.test(html));
 });
+
+test('ADR-041 · os scripts da primeira etapa são pedidos juntos no <head>', () => {
+  const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
+  const boot = readFileSync(resolve(ROOT, 'js/boot.js'), 'utf8');
+  const lesson = [...boot.match(/var lesson=\[(.*?)\];/)[1].matchAll(/'(js\/[^']+)'/g)].map(m => m[1]);
+  const wanted = [...[...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), ...lesson];
+  const preloaded = [...html.split('</head>')[0].matchAll(/<link rel="preload" href="([^"]+)" as="script">/g)].map(m => m[1]);
+  assert.ok(lesson.includes('js/ui.js'));
+  assert.deepEqual(preloaded, wanted);
+});

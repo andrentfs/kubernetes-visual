@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JSONPath in practice — Kubernetes Visual</title>
+<meta name="description" content="Pull just the data you need out of kubectl: read the JSON, build the path piece by piece and deliver the answer in the requested format. Lesson from the visual, interactive Kubernetes course.">
+<meta name="author" content="André Luiz">
+<link rel="canonical" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/jsonpath/">
+<link rel="icon" href="https://andrentfs.github.io/kubernetes-visual/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/licao/jsonpath/">
+<link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/lesson/jsonpath/">
+<link rel="alternate" hreflang="x-default" href="https://andrentfs.github.io/kubernetes-visual/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kubernetes Visual">
+<meta property="og:title" content="JSONPath in practice">
+<meta property="og:description" content="Pull just the data you need out of kubectl: read the JSON, build the path piece by piece and deliver the answer in the requested format.">
+<meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/en/lesson/jsonpath/">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="JSONPath in practice">
+<meta name="twitter:description" content="Pull just the data you need out of kubectl: read the JSON, build the path piece by piece and deliver the answer in the requested format.">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"JSONPath in practice","description":"Pull just the data you need out of kubectl: read the JSON, build the path piece by piece and deliver the answer in the requested format.","url":"https://andrentfs.github.io/kubernetes-visual/en/lesson/jsonpath/","inLanguage":"en","isAccessibleForFree":true,"timeRequired":"PT15M","educationalLevel":"Intermediate","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<style>
+body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
+a{color:#1d4ed8}.bc{font-size:.85rem;color:#6b6259}.bc a{color:inherit}
+h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
+.chips span{display:inline-block;border:1.5px solid #211e1b;border-radius:99px;padding:.05rem .6rem;margin:0 .3rem .3rem 0;font-size:.8rem;background:#fffaf3}
+.cta{display:inline-block;margin:1rem 0;padding:.7rem 1.1rem;background:#cfe7b9;color:#211e1b;border:2px solid #211e1b;border-radius:10px;box-shadow:3px 3px 0 #211e1b;text-decoration:none;font-weight:700}
+.st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
+.st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
+.nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
+nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
+</style>
+</head>
+<body>
+<main>
+<p class="bc"><a href="../../../?lang=en">Kubernetes Visual</a> / Operations · <a href="../../../licao/jsonpath/" hreflang="pt-BR">Versão em português</a></p>
+<h1>JSONPath in practice</h1>
+<p class="lede">Pull just the data you need out of kubectl: read the JSON, build the path piece by piece and deliver the answer in the requested format.</p>
+<p class="chips"><span>15 min</span><span>Intermediate</span><span>13 steps</span></p>
+<a class="cta" href="../../../?lang=en#jsonpath-1">▶ Open the interactive lesson</a>
+<p><small>This is the text version. The interactive lesson has the animated diagram for each step.</small></p>
+<h2>You will learn</h2>
+<ul><li>Read the JSON that kubectl returns</li><li>Build a path to any field</li><li>Print one result per line with range</li><li>Find field names with explain</li><li>Filter items and conditions</li><li>Create columns and sort</li></ul>
+<h2>Step by step</h2>
+<section class="st"><h3><span>Step 1 · Context</span>When the table isn’t enough</h3>
+<p>kubectl get pods prints a ready-made table. It’s fine to look at, but not when someone asks for “just the names and IPs, one per line, in a file”.</p>
+<p>JSONPath points to one piece of the answer. It ships with kubectl, so there is nothing to install.</p>
+<p class="nt key"><b>Key idea:</b> The cluster’s answer is a tree. JSONPath is the address of the branch you want.</p>
+<pre><code>kubectl get pods -o wide</code></pre></section>
+<section class="st"><h3><span>Step 2 · Concept</span>First, look at the tree</h3>
+<p>With -o json, kubectl shows the API server’s full answer. Braces { } hold named fields. Brackets [ ] hold a list.</p>
+<p>Ask for several pods and you get a List object, with the pods in the items field. Ask for one pod by name and you get the pod itself, with no items.</p>
+<p class="nt warn"><b>Watch out:</b> The most common mistake is using .items with kubectl get pod &lt;name&gt;. A single resource has no items, so the output is empty.</p>
+<pre><code>kubectl get pods -o json</code></pre></section>
+<section class="st"><h3><span>Step 3 · Concept</span>Your first path: a single name</h3>
+<p>Read it left to right, opening one box at a time: items, the first pod, metadata and, inside it, name.</p>
+<p>In the terminal panel, click Next piece and watch the output change with each part.</p>
+<p class="nt warn"><b>Watch out:</b> Without the braces, kubectl prints the text .items[0].metadata.name itself and shows no error.</p>
+<table><thead><tr><th>Piece</th><th>What it does</th></tr></thead><tbody><tr><td>'…'</td><td>Single quotes: the shell leaves the content alone</td></tr><tr><td>{ }</td><td>What’s inside is evaluated. What’s outside is plain text</td></tr><tr><td>.items</td><td>Opens the list</td></tr><tr><td>[0]</td><td>Takes the first item. Counting starts at 0</td></tr><tr><td>.metadata.name</td><td>Goes into metadata and reads the name</td></tr></tbody></table>
+<pre><code>kubectl get pods -o jsonpath='{.items[0].metadata.name}'</code></pre></section>
+<section class="st"><h3><span>Step 4 · Concept</span>One, some or all</h3>
+<p>What goes inside the brackets says which items you want. [*] visits all of them.</p>
+<p>The result comes out on a single line, with a space between values.</p>
+<p class="nt good"><b>Good to know:</b> A position that doesn’t exist gives an error: “array index out of bounds”. A field that doesn’t exist gives empty output, with no error.</p>
+<table><thead><tr><th>Write</th><th>You get</th></tr></thead><tbody><tr><td>[0]</td><td>The first</td></tr><tr><td>[-1]</td><td>The last</td></tr><tr><td>[0:2]</td><td>The first two. The end is excluded</td></tr><tr><td>[*]</td><td>All of them</td></tr></tbody></table>
+<pre><code>kubectl get pods -o jsonpath='{.items[*].metadata.name}'</code></pre></section>
+<section class="st"><h3><span>Step 5 · Problem</span>Names on one side, IPs on the other</h3>
+<p>With two paths in the same expression, kubectl prints every name and, stuck to them, every IP.</p>
+<p>The numbers don’t even match: four names and three IPs, because the Pending pod has no IP yet. You can’t tell which IP belongs to whom.</p>
+<p class="nt warn"><b>Watch out:</b> Each pair of braces walks the whole list on its own. To join fields from the same pod, use a loop.</p>
+<pre><code>kubectl get pods -o jsonpath='{.items[*].metadata.name}{.items[*].status.podIP}'</code></pre></section>
+<section class="st"><h3><span>Step 6 · Solution</span>range: one pod per line</h3>
+<p>range opens a loop and end closes it. In between, each path starts at the current item. That’s why you write .metadata.name, without .items.</p>
+<p>Text in double quotes is printed as is: {&quot;\t&quot;} is a TAB, and {&quot;\n&quot;} breaks the line.</p>
+<p class="nt key"><b>Key idea:</b> Keep this template: {range .items[*]} fields {&quot;\n&quot;}{end}. It solves almost every “one per line” request.</p>
+<pre><code>kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{&quot;\t&quot;}{.status.podIP}{&quot;\n&quot;}{end}'</code></pre></section>
+<section class="st"><h3><span>Step 7 · Concept</span>Don’t know the field name? Ask</h3>
+<p>kubectl explain shows the fields of each resource and what they mean. Start with explain pod and go down: explain pod.spec, explain pod.status.</p>
+<p>The path is almost the same: pod.status.podIP becomes .status.podIP. The resource name goes away, and a list gets .items[*] in front.</p>
+<p class="nt good"><b>Good to know:</b> Case matters: .status.podIP works, and .status.podip returns nothing.</p>
+<pre><code>kubectl explain pod.status</code></pre></section>
+<section class="st"><h3><span>Step 8 · Concept</span>Only what passes the test</h3>
+<p>[?( )] walks the list and keeps the items that pass the test. @ is the current item.</p>
+<p>Text goes in double quotes. Numbers, true and false go without quotes.</p>
+<p class="nt warn"><b>Watch out:</b> kubectl’s JSONPath doesn’t support regular expressions or “contains”. To pick by label, -l app=web is simpler.</p>
+<table><thead><tr><th>Test</th><th>Keeps</th></tr></thead><tbody><tr><td>@.status.phase==&quot;Running&quot;</td><td>Running pods</td></tr><tr><td>@.status.phase!=&quot;Running&quot;</td><td>All the others</td></tr><tr><td>@.spec.replicas&gt;2</td><td>Deployments with more than 2 replicas</td></tr><tr><td>@.metadata.labels.app</td><td>Items that have the app label</td></tr></tbody></table>
+<pre><code>kubectl get pods -o jsonpath='{.items[?(@.status.phase==&quot;Running&quot;)].metadata.name}'</code></pre></section>
+<section class="st"><h3><span>Step 9 · Concept</span>A list inside another</h3>
+<p>Each node has a list called conditions. To know whether it’s ready, find the item whose type is Ready and read its status.</p>
+<p>There are two walks: range goes through the nodes, and [?( )] searches inside each one.</p>
+<p class="nt good"><b>Good to know:</b> The same template finds the node IP: .status.addresses[?(@.type==&quot;InternalIP&quot;)].address.</p>
+<p class="nt warn"><b>Watch out:</b> A dot in a field name needs a backslash: .metadata.labels.kubernetes\.io/hostname.</p>
+<pre><code>kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{&quot;\t&quot;}{.status.conditions[?(@.type==&quot;Ready&quot;)].status}{&quot;\n&quot;}{end}'</code></pre></section>
+<section class="st"><h3><span>Step 10 · Concept</span>A custom table, already sorted</h3>
+<p>custom-columns builds a table: a title and a path for each column. The path starts at the item, so it takes no .items and no braces.</p>
+<p>--sort-by sorts by any field and also works with the regular table. Oldest to newest: --sort-by=.metadata.creationTimestamp.</p>
+<p class="nt good"><b>Good to know:</b> A field that doesn’t exist shows as &lt;none&gt;. To drop the header, use --no-headers.</p>
+<pre><code>kubectl get pods --sort-by=.spec.nodeName -o custom-columns=POD:.metadata.name,NODE:.spec.nodeName</code></pre></section>
+<section class="st"><h3><span>Step 11 · Concept</span>Reading a value from a Secret</h3>
+<p>A Secret’s values live in .data, encoded in base64. describe shows only their size.</p>
+<p>Take the field with JSONPath and pipe it to base64 -d. It’s a single resource, so there is no .items.</p>
+<p class="nt good"><b>Good to know:</b> If the key name has a dot, use the backslash: {.data.tls\.crt}.</p>
+<p class="nt warn"><b>Watch out:</b> base64 is not encryption. Whoever can read the Secret can read the password.</p>
+<pre><code>kubectl get secret db-cred -o jsonpath='{.data.password}' | base64 -d</code></pre></section>
+<section class="st"><h3><span>Step 12 · Trade-off</span>Trade-off: when to use each</h3>
+<p>JSONPath ships with kubectl and handles finding, filtering and formatting. It doesn’t count, add up or support regular expressions.</p>
+<p>jq does all of that, but it’s a separate program. The official CKA and CKAD tips page lists yq among the terminal tools and doesn’t mention jq (checked 21 Dec 2026).</p>
+<p class="nt key"><b>Key idea:</b> For the exam, practice JSONPath and custom-columns. Leave jq for day-to-day work.</p>
+<table><thead><tr><th>I need…</th><th>Use</th></tr></thead><tbody><tr><td>One field, or one per line</td><td>jsonpath</td></tr><tr><td>A table with titles</td><td>custom-columns</td></tr><tr><td>Only some, by label</td><td>-l app=web</td></tr><tr><td>A count</td><td>--no-headers | wc -l</td></tr><tr><td>A regular expression or math</td><td>jq</td></tr></tbody></table>
+<pre><code>kubectl get pods -o json | jq '.items | length'</code></pre></section>
+<section class="st"><h3><span>Step 13 · Summary</span>Summary: one order for any request</h3>
+<p>When a new request comes in, don’t try to write the whole command at once. Follow the order and check each stage.</p>
+<p class="nt good"><b>Good to know:</b> The terminal panel has a final challenge that puts it all together.</p>
+<table><thead><tr><th>Stage</th><th>Command</th></tr></thead><tbody><tr><td>1. See the tree</td><td>-o json | more</td></tr><tr><td>2. Find the field</td><td>explain pod.status</td></tr><tr><td>3. Test with one item</td><td>{.items[0]…}</td></tr><tr><td>4. Visit all of them</td><td>{range .items[*]}…{end}</td></tr><tr><td>5. Save and check</td><td>&gt; pods.txt, then cat pods.txt</td></tr></tbody></table>
+<pre><code>kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{&quot;\t&quot;}{.spec.nodeName}{&quot;\n&quot;}{end}' &gt; pods.txt</code></pre></section>
+<a class="cta" href="../../../?lang=en#jsonpath-1">▶ Open the interactive lesson</a>
+<nav class="pn"><a href="../../../en/lesson/observ/" rel="prev">Previous lesson: Observability and debugging</a><a href="../../../en/lesson/kubeadm/" rel="next">Next lesson: Installing and maintaining the cluster with kubeadm</a></nav>
+</main>
+</body>
+</html>

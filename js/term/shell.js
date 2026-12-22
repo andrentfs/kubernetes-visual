@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const MAX_CHARS=65536,MAX_FILES=32,MAX_STAGES=16;
-const filters=['cat','tac','more','less','head','tail','grep','wc','sort','uniq','base64','tee','diff','jq'];
+const filters=['cat','tac','more','less','head','tail','grep','wc','sort','uniq','base64','tee','diff','jq','tr'];
 const lines=text=>text===''?[]:text.split('\n');
 // A stored line carries only the observations from its original command.
 // Synthetic lines (echo, totals and errors) are plain strings.
@@ -42,7 +42,8 @@ function parse(line,fail){
   const c=line[i];
   if(c==='\\'&&quote!=="'"){
    if(++i===line.length)fail('Escape incompleto.','Incomplete escape.');
-   raw+=c+line[i];word+=line[i];continue;
+   // Entre aspas duplas, só \\ " $ e ` perdem a barra, como no bash. O \n de tr "\n" chega inteiro.
+   raw+=c+line[i];word+=(quote&&!'\\"$`'.includes(line[i])?c:'')+line[i];continue;
   }
   if(quote){raw+=c;if(c===quote)quote='';else word+=c;continue;}
   if(c==='"'||c==="'"){raw+=c;quote=c;continue;}
@@ -97,9 +98,27 @@ function unified(left,right,a,b){
  for(;i<a.length;i++)out.push(' '+a[i]);
  return out;
 }
-function create({example,names,command,filter,readonly,editable=false}){
- const files=new Map(),dirs=new Set(['','examples']);
+// full: o terminal do laboratório prático (ADR-043). O comando aceita entrada pelo pipe, o filter() resolve também os filtros
+// de extra, mkdir, rm, echo e printf aceitam as opções comuns e o limite é maior. home e folders: pastas que já existem.
+const WITH_VALUE={cut:'dfcb',base64:'w',head:'nc',tail:'nc',awk:'Fv',grep:'ABCe'};
+/** Separa opções e padrão do nome do arquivo, que vem por último. */
+function operands(cmd,args){
+ let i=0,script=cmd==='awk'||cmd==='sed'||cmd==='grep'&&!args.includes('-e')?1:0;
+ for(;i<args.length;i++){
+  const w=args[i];
+  if(w==='--'){i+=1+script;break}
+  if(/^-./.test(w)){if(w.length===2&&(WITH_VALUE[cmd]||'').includes(w[1]))i++;continue}
+  if(script-->0)continue;
+  break;
+ }
+ return[args.slice(0,i),args.slice(i)];
+}
+function create({example,names,command,filter,readonly,editable=false,extra=[],own={},full=false,home='',folders=[]}){
+ const maxChars=full?1048576:MAX_CHARS,maxFiles=full?200:MAX_FILES;
+ const tools=[...filters,...extra,...Object.keys(own)],start=()=>{dirs.clear();for(const d of ['',...(home?[]:['examples']),...folders])dirs.add(d);cwd=home};
+ const files=new Map(),dirs=new Set();
  let cwd='';
+ start();
  const parent=key=>key.split('/').slice(0,-1).join('/');
  const base=key=>key.split('/').at(-1);
  const original=key=>{
@@ -117,12 +136,12 @@ function create({example,names,command,filter,readonly,editable=false}){
   const before=new Map(files);
   const limit=()=>{throw new LimitError(explain('Limite da prática atingido. Arquivos preservados.','Practice limit reached. Files preserved.',lang));};
   const missing=key=>fail(key+': arquivo ou diretório inexistente',key+': No such file or directory');
-  const path=value=>{
+  const path=(value,loose)=>{
    if(!value||value.length>256||/[\x00-\x1f]/.test(value))
     fail('Caminho inválido.','Invalid path.');
    const parts=value.startsWith('/')||!cwd?[]:cwd.split('/');
    for(const part of value.split('/')){
-    if(!dirs.has(parts.join('/')))missing(parts.join('/'));
+    if(!loose&&!dirs.has(parts.join('/')))missing(parts.join('/'));
     if(!part||part==='.')continue;
     if(part==='..'){
      if(!parts.length)fail('Limite da prática.','Outside practice directory.');
@@ -151,7 +170,7 @@ function create({example,names,command,filter,readonly,editable=false}){
    const next=append?[...(files.get(key)||[]),...rows]:rows.slice();
    let size=join(next).length+next.length;
    for(const [file,data] of files)if(file!==key&&file!==move)size+=join(data).length+data.length;
-   if(size>MAX_CHARS||(!move&&!files.has(key)&&files.size>=MAX_FILES))limit();
+   if(size>maxChars||(!move&&!files.has(key)&&files.size>=maxFiles))limit();
    if(move&&move!==key)files.delete(move);
    files.set(key,next);
   };
@@ -161,7 +180,7 @@ function create({example,names,command,filter,readonly,editable=false}){
    for(const [index,{args,redirects}] of stages.entries()){
     if(editable&&(['vi','vim'].includes(args[0])||(['k','kubectl'].includes(args[0])&&args.includes('edit')))&&
        (stages.length!==1||redirects.length))fail('Abra o editor sem pipe ou redirecionamento.','Open the editor without pipes or redirection.');
-    if(index&&!filters.includes(args[0]))fail('Filtro não simulado: '+args[0],'Unsupported filter: '+args[0]);
+    if(index&&!tools.includes(args[0])&&!(full&&['k','kubectl'].includes(args[0])))fail('Filtro não simulado: '+args[0],'Unsupported filter: '+args[0]);
     const seen=new Set();
     for(const [op,name] of redirects){
      if(seen.has(op[0]))fail('Redirecionamento repetido.','Repeated redirection.');
@@ -193,7 +212,7 @@ function create({example,names,command,filter,readonly,editable=false}){
       const key=writable(name),initial=join(files.get(key)||[]);
       return {txt:'',editor:{name,initial,save(value){
        try{
-        if(value.length>MAX_CHARS)limit();
+        if(value.length>maxChars)limit();
         save('/'+key,lines(value.replace(/\n$/,'')),false);
         return {txt:explain('Arquivo salvo','File saved',lang)+' · '+name};
        }catch(e){
@@ -202,25 +221,69 @@ function create({example,names,command,filter,readonly,editable=false}){
        }
       }}};
      }
-     if(cmd==='echo')rows=[rest.join(' ')];
+     if(cmd==='echo'){
+      const opts=full&&/^-[ne]+$/.test(rest[0]||'')?rest.shift():'',said=rest.join(' ');
+      rows=lines(opts.includes('e')?said.replace(/\\n/g,'\n').replace(/\\t/g,'\t'):said);
+      if(!rows.length)rows=[''];
+      if(opts.includes('n'))rows.noNewline=true;
+     }else if(cmd==='printf'&&full){
+      const [format='',...values]=rest,slots=(format.match(/%[sd]/g)||[]).length;
+      let said='';do{said+=format.replace(/%[sd]/g,()=>values.shift()??'')}while(slots&&values.length);
+      said=said.replace(/\\n/g,'\n').replace(/\\t/g,'\t').replace(/%%/g,'%');
+      rows=lines(said.replace(/\n$/,''));
+      if(!/\n$/.test(said))rows.noNewline=true;
+     }
      else if(cmd==='pwd')rows=['/'+cwd];
      else if(cmd==='cd'||cmd==='ls'){
-      const args=cmd==='ls'?rest.filter(v=>v!=='-l'):rest;
+      const args=cmd==='ls'?rest.filter(v=>v!=='-l'&&!(full&&/^-[lahrt1]+$/.test(v))):rest;
+      if(full&&cmd==='ls'&&args.length>1){for(const f of args)if(!files.has(path(f)))fail('Informe só um diretório.','Provide one directory.');rows=[args.join('  ')];continue}
       if(args.length>1)fail('Informe só um diretório.','Provide one directory.');
-      const dir=path(args[0]||(cmd==='cd'?'/':'.'));
+      const dir=path(args[0]||(cmd==='cd'?'/'+home:'.'));
+      if(full&&cmd==='ls'&&files.has(dir)){rows=[args[0]];continue}
       if(!dirs.has(dir))missing(dir);
       if(cmd==='cd'){cwd=dir;rows=[];}
       else{
        const all=entries(dir);
        rows=rest.includes('-l')?all.map(f=>(f.endsWith('/')?'dr-xr-xr-x':original(dir?dir+'/'+f:f)!=null?'-r--r--r--':'-rw-r--r--')+'  aluno  '+f):all.length?[all.join('  ')]:[];
       }
+     }else if(full&&(cmd==='mkdir'||cmd==='rm')){
+      const names=rest.filter(v=>!v.startsWith('-')),opts=rest.filter(v=>v.startsWith('-')).join('');
+      if(!names.length)fail('Uso: '+cmd+' nome','Usage: '+cmd+' name');
+      for(const name of names){
+       if(cmd==='mkdir'){
+        const parts=path(name,opts.includes('p')).split('/'),dir=parts.join('/');
+        if(dirs.has(dir)||files.has(dir)){if(opts.includes('p')&&dirs.has(dir))continue;fail('A pasta já existe: '+name,'File exists: '+name)}
+        if(!opts.includes('p')&&!dirs.has(parts.slice(0,-1).join('/')))missing(dir);
+        parts.forEach((_,i)=>dirs.add(parts.slice(0,i+1).join('/')));
+       }else{
+        const key=path(name);
+        if(opts.includes('r')&&dirs.has(key)&&key){for(const f of [...files.keys()])if(f.startsWith(key+'/'))files.delete(f);for(const d of [...dirs])if(d===key||d.startsWith(key+'/'))dirs.delete(d)}
+        else if(!files.delete(key)&&!opts.includes('f'))missing(key);
+       }
+      }
+      rows=[];
+     }else if(full&&(cmd==='cp'||cmd==='mv')&&rest.some(v=>/^-/.test(v)||dirs.has(path(v)))){
+      // cp e mv com opções ou com pastas.
+      const opts=rest.filter(v=>/^-/.test(v)).join(''),list=rest.filter(v=>!/^-/.test(v)),dest=list.pop(),into=dest&&dirs.has(path(dest));
+      if(!list.length||list.length>1&&!into)fail('Uso: '+cmd+' origem destino','Usage: '+cmd+' source target');
+      for(const src of list){
+       const from=path(src),to=into?path(dest)+'/'+base(from):path(dest);
+       if(files.has(from)){save('/'+to,files.get(from),false,cmd==='mv'?from:null);continue}
+       if(!dirs.has(from))missing(from);
+       if(cmd==='cp'&&!/[raR]/.test(opts))fail('cp: use -r para copiar uma pasta: '+src,"cp: -r not specified; omitting directory '"+src+"'");
+       if((to+'/').startsWith(from+'/'))fail('Destino inválido.','Invalid destination.');
+       if(!dirs.has(parent(to)))missing(parent(to));
+       for(const d of [...dirs])if(d===from||d.startsWith(from+'/')){dirs.add(to+d.slice(from.length));if(cmd==='mv')dirs.delete(d)}
+       for(const [f,data] of [...files])if(f.startsWith(from+'/')){if(cmd==='mv')files.delete(f);else if(files.size>=maxFiles)limit();files.set(to+f.slice(from.length),data)}
+      }
+      rows=[];
      }else if(['mkdir','touch','cp','mv','rm'].includes(cmd)){
       const [src,dest]=rest,copy=cmd==='cp'||cmd==='mv';
       if(rest.length!==(copy?2:1)||rest.some(v=>v.startsWith('-')))
        fail('Uso: '+cmd+(copy?' origem destino':' nome'),'Usage: '+cmd+(copy?' source target':' name'));
       if(cmd==='mkdir'){
        const key=writable(src,true);
-       if(files.has(key)||dirs.size>=MAX_FILES+2)fail('Não foi possível criar o diretório.','Cannot create directory.');
+       if(files.has(key)||dirs.size>=maxFiles+2)fail('Não foi possível criar o diretório.','Cannot create directory.');
        dirs.add(key);
       }else if(cmd==='touch')save(src,[],true);
       else if(cmd==='rm'){if(!files.delete(writable(src)))missing(src);}
@@ -238,7 +301,7 @@ function create({example,names,command,filter,readonly,editable=false}){
       for(const file of sources){
        const data=file==='-'?rows:read(file);
        size+=join(data).length+data.length;
-       if(size>MAX_CHARS)limit();
+       if(size>maxChars)limit();
        combined.push(...(cmd==='tac'?data.slice().reverse():data));
        if(file!=='-'&&!files.has(path(file)))result.note=readonly();
       }
@@ -267,13 +330,34 @@ function create({example,names,command,filter,readonly,editable=false}){
       result.diff=!brief&&!same;
       rows=same?[]:brief?[explain('Arquivos diferentes','Files differ',lang)+': '+paths.join(' / ')]:
         unified(paths[0],paths[1],a,b);
+     }else if(cmd==='tr'){
+      const drop=rest[0]==='-d',sets=(drop?rest.slice(1):rest).map(set=>{
+       const chars=set.replace(/\\(.)/g,(m,x)=>({n:'\n',t:'\t','\\':'\\'}[x]??x)).replace(/([a-zA-Z0-9])-([a-zA-Z0-9])/g,(m,a,b)=>{
+        let out='';for(let c=a.charCodeAt(0);c<=b.charCodeAt(0);c++)out+=String.fromCharCode(c);return out||m});
+       return [...chars];
+      });
+      if(!piped||sets.length!==(drop?1:2)||sets.some(set=>!set.length||set[0]==='-'||set.join('').startsWith('[:')))
+       fail("Use tr ORIGEM DESTINO depois de um pipe. Ex.: tr ' ' '\\n'","Use tr FROM TO after a pipe. Example: tr ' ' '\\n'");
+      const [from,to=[]]=sets;
+      rows=lines([...join(rows)].map(c=>{const i=from.lastIndexOf(c);return i<0?c:drop?'':to[Math.min(i,to.length-1)]}).join(''));
      }else if(cmd==='tee'){
       const targets=rest.filter(a=>a!=='-a');
       for(const file of targets)save(file,rows,rest.includes('-a'));
-     }else if(filters.includes(cmd)){
-      const flags=rest.slice();
-      let file;
-      if(cmd==='grep'){
+     }else if(Object.hasOwn(own,cmd)){rows=own[cmd](rest,rows,read,m=>{throw new InputError(m)},(name,data)=>save(name,data,false));if(rows.code)result.code=rows.code;if(rows.said)errors.push(rows.said);}
+     else if(tools.includes(cmd)){
+      let flags=rest.slice(),file;
+      if(full&&(WITH_VALUE[cmd]||extra.includes(cmd))){
+       let named;[flags,named]=operands(cmd,rest);
+       // grep em vários arquivos ou em pastas (-r): o nome vem antes de cada linha, menos com -h.
+       const deep=cmd==='grep'&&flags.some(f=>/^-[a-zA-Z]*[rR]/.test(f));
+       if(cmd==='grep'&&(named.length>1||deep)){
+        const list=(named.length?named:['.']).flatMap(f=>{const key=path(f);if(!dirs.has(key))return[f];if(!deep)fail('grep: '+f+' é uma pasta','grep: '+f+': Is a directory');return[...files.keys()].filter(k=>!key||k.startsWith(key+'/')).sort().map(k=>f.replace(/\/$/,'')+'/'+k.slice(key?key.length+1:0))});
+        const only=flags.some(f=>/^-[a-zA-Z]*l/.test(f)),bare=flags.some(f=>/^-[a-zA-Z]*h/.test(f)),opts=flags.map(f=>/^-[a-zA-Z]+$/.test(f)?f.replace(/[rRlhH]/g,''):f).filter(f=>f!=='-');
+        rows=list.flatMap(f=>{const data=read(f),hit=data.length?filter(data,['grep',...opts]):[];return only?hit.length?[f]:[]:hit.map(l=>bare?l:f+':'+text(l))});continue;
+       }
+       if(named.length>1)fail('Informe um arquivo por vez.','One file at a time.');
+       file=named[0];
+      }else if(cmd==='grep'){
        let i=0;
        while(flags[i]?.startsWith('-'))i+=/^-[ABC]$/.test(flags[i])?2:1;
        if(flags[i]==null)fail('Informe o texto para grep.','Missing grep pattern.');
@@ -300,17 +384,17 @@ function create({example,names,command,filter,readonly,editable=false}){
         unique.push(opts.includes('c')?(i-start)+' '+text(rows[start]):rows[start]);
        }
        rows=unique;
-      }else if(['head','tail','grep','base64'].includes(cmd)){
+      }else if(['head','tail','grep','base64',...extra].includes(cmd)){
        if(rows.length)rows=filter(rows,[cmd,...flags]);
       }else fail('Opções não simuladas.','Unsupported options.');
      }else{
-      if(piped)fail('Este comando não aceita entrada de arquivo.','This command does not support file input.');
-      result=command(source,name=>join(read(name)));
+      if(piped&&!full)fail('Este comando não aceita entrada de arquivo.','This command does not support file input.');
+      result=command(source,name=>join(read(name)),piped?join(rows):null);
       if(result.clear)return result;
       if(result.err)throw new InputError(result.txt);
       rows=fromCommand(result);
      }
-     if(rows.length>10000||join(rows).length>MAX_CHARS)limit();
+     if(rows.length>10000||join(rows).length>maxChars)limit();
     }catch(e){
      if(e instanceof LimitError||!(e instanceof InputError))throw e;
      rows=[];
@@ -333,7 +417,11 @@ function create({example,names,command,filter,readonly,editable=false}){
    return {err:1,txt:e.message};
   }
  }
- return {execute,reset(){files.clear();dirs.clear();dirs.add('');dirs.add('examples');cwd='';},names(fragment=''){
+ return {execute,reset(){files.clear();start();},file:name=>files.has(name)?join(files.get(name)):null,put:(name,text)=>{files.set(name,lines(text.replace(/\n$/,'')))},unlink:name=>files.delete(name),
+  /* pastas inteiras que entram e saem: as de cada node do laboratório (js/lab/host.js) */
+  lift(roots){const out={files:{},dirs:[]},inside=k=>roots.some(r=>k===r||k.startsWith(r+'/'));for(const [k,v] of [...files])if(inside(k)){out.files[k]=join(v);files.delete(k)}for(const d of [...dirs])if(inside(d)){out.dirs.push(d);dirs.delete(d)}if(!dirs.has(cwd))cwd=home;return out},
+  plant(tree){for(const d of tree.dirs)dirs.add(d);for(const [k,v] of Object.entries(tree.files))files.set(k,lines(v.replace(/\n$/,'')))},
+  kind:name=>files.has(name)?'file':dirs.has(name)?'dir':null,cwd:()=>'/'+cwd,names(fragment=''){
   const prefix=fragment.slice(0,fragment.lastIndexOf('/')+1);
   const parts=prefix.startsWith('/')||!cwd?[]:cwd.split('/');
   for(const part of prefix.split('/')){

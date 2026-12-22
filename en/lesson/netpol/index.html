@@ -37,7 +37,7 @@ h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
 .st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
 .st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
 .nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
-pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
 nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
 </style>
@@ -96,6 +96,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 
 <table><thead><tr><th>Field</th><th>What for</th></tr></thead><tbody><tr><td>podSelector</td><td>Which pods the rule protects</td></tr><tr><td>policyTypes</td><td>Ingress, Egress or both</td></tr><tr><td>from / to</td><td>Who may talk</td></tr><tr><td>namespaceSelector</td><td>Filters by namespace</td></tr><tr><td>ports</td><td>Protocol and port</td></tr></tbody></table></section>
 <a class="cta" href="../../../?lang=en#netpol-1">▶ Open the interactive lesson</a>
+<p><b>Practice:</b> <a href="../../../en/incident/networkpolicy-timeout/">NetworkPolicy: timeout</a></p>
 <nav class="pn"><a href="../../../en/lesson/network/" rel="prev">Previous lesson: Cluster networking: CNI, Services and CoreDNS</a><a href="../../../en/lesson/escala/" rel="next">Next lesson: Autoscaling</a></nav>
 </main>
 </body>

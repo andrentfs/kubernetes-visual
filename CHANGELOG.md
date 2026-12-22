@@ -4,6 +4,39 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Practice exams
+- Take a 2-hour practice exam for CKA, CKAD or CKS in a terminal. Tasks are in English, weights follow the official curriculum and the report shows a score for each domain with links to the lessons.
+- Practice any of the 57 tasks on its own, with a hint, a solution, instant grading and a Portuguese translation. Grading looks at the cluster, so any correct path counts.
+- The simulated cluster changes with each command: `create`, `apply`, `edit`, `patch`, `set`, `scale`, `rollout`, `label`, `taint`, `drain`, `auth can-i`, `exec` and more. Output matches kubectl v1.37 in 330 recorded commands.
+- Add `--help` to any command, or type `kubectl help`, to read the kubectl v1.37 help with its examples. Tab suggests the options of each command.
+- `kubectl explain` shows the description, type and accepted values of each field.
+- Back up and restore etcd, upgrade the cluster with `kubeadm`, and fix a control plane that doesn't start. Edit the files in `/etc/kubernetes/manifests`: a mistake takes the cluster down, and `crictl logs` shows why.
+- Install, upgrade and roll back charts with `helm`, and build overlays with `kubectl kustomize` and `apply -k`.
+- Harden the cluster in new CKS tasks: audit logs, encryption at rest, kubelet and API server settings, checksums, AppArmor, RuntimeClass and cloud metadata.
+- Practice exam results now count toward certification readiness. The CKA, CKAD and CKS pages link each competency to its tasks and show your best score.
+- The CKS page shows the passing score, 67%.
+- `create secret tls`, `create secret docker-registry`, `create token`, `auth can-i --list`, `logs --all-containers`, `run --overrides`, `-f` in `get`, `describe`, `label` and `patch`, `sed -i`, `sha256sum`, `$(command)` and `mkdir -p` with several levels now work.
+- `kubectl get endpoints`, `set subject` and headless Services work in practice exams. Pod addresses are always valid.
+- Edit files with common vim keys, paste heredocs, use pipes with `grep`, `awk`, `cut` and `sed`, and connect to a node with `ssh`.
+- A running exam continues after a reload. Lab progress is part of the backup, and older backups still work.
+
+### JSONPath
+- Learn JSONPath in its own lesson, **JSONPath in practice**, in module 03. Build each command piece by piece, see the output so far, then solve a task. The terminal checks your output, so any correct command counts.
+- Query nodes, Services, RBAC, volumes, Secrets and more with `-o json`, `jsonpath`, `custom-columns` and `--sort-by` in every lesson. Results and error messages match kubectl.
+- See one question about the topic in most lessons, with the command that answers it. RBAC asks who has `cluster-admin`; scheduling asks which nodes have taints.
+- The jq and JSONPath course no longer appears in other lessons. Type `help jsonpath` for an example and a link.
+- The rolling update lesson now shows one `api` Deployment with a ReplicaSet per version, as in a cluster. `kubectl rollout status`, `history` and `undo` use the real messages, including the progress deadline error.
+- `kubectl top --sort-by` now puts the highest usage first, and taints, labels and cordons from the scheduling lesson appear in `kubectl get` and `describe`.
+
+### Arrival and practice
+- Open **Practice** in the top menu for the 16 incidents, SRE shifts, simulators and YAML exercises. Filter incidents by type and see which ones you solved. Search now finds labs by name, symptom or error text.
+- Read the first lesson while the terminal and questions are still loading. In lab measurements the text appears in 0.4 s instead of 5.1 s on a desktop connection, and in 1.0 s instead of 7.3 s on a slow phone. The page no longer jumps.
+- Choose how to start on your first visit: from scratch, for an exam or by solving incidents. Review explains how it works until you finish a lesson.
+- Report a mistake from any step or incident. The link opens a GitHub issue with the location filled in.
+- Find each incident on its own page, in Portuguese and English, with symptoms, commands and a collapsed answer.
+- Follow traffic, pods and new nodes on the isometric diagram in the autoscaling playground.
+- Read small labels more easily in both themes. The **Outside CKA, CKAD and CKS** tag is legible in the dark theme.
+
 ### Guided troubleshooting
 - Select **Ask the coach** in incidents 01 and 02 to follow the evidence from Service targets to Pod labels, readiness and verification. **Get hint** gives a single hint. Dismiss the coach at any time without losing your draft. Suggested commands stay editable and run only on request.
 
@@ -12,20 +45,22 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 - Publish a Burmese translation preview with English source text and shareable links for individual corrections. The course language selector still offers Portuguese and English.
 
 ### Lesson navigation
-- Choose from seven learning paths in the sidebar and look up 15 glossary terms with lesson links and official references in Portuguese and English.
+- The site always opens in the light theme. Use the theme button to switch to dark; your choice is kept on this browser.
+- Choose from seven learning paths in the sidebar.
+- Look up 183 terms in the glossary, covering every lesson, in Portuguese and English. Search by name, acronym or synonym. Each term opens the step that explains it and links to an official source, and the terms of the open lesson come first.
 - Resume the last step on the home page, bookmark steps and restart lesson progress from Backup. Bookmarks and reading position stay on this browser.
 
 ### Spaced review
 - Filter due questions by KCNA or KCSA. Shared questions count once and keep the same answer across filters.
 
 ### Simulated terminal
-- Expand the lesson terminal and type `help jq` or `help jsonpath` for guided practice with live Pod data. Inspect fields with `kubectl explain` and compare filters in nine steps.
+- Expand the lesson terminal to use the whole screen. Inspect fields with `kubectl explain`.
 - Edit replicas and image together with `k edit deploy/api` in compatible Pods and Scaling steps. Preview changes and correct invalid fields before applying. Use `vim file.yaml` to edit a lesson file separately.
 - Compare saved output with live queries using `diff -u`, sort numbers and count duplicates. Try `help pods` for editable examples. In lessons, Ctrl+R searches history and Escape restores the draft.
 - Practice changing replicas and images in supported Pods and Scaling scenes. Restore the diagram without deleting saved files.
 - Verify a fix from saved command output in incident labs. Only displayed lines from the current revision count.
 - Save lesson snapshots in virtual files, filter them with pipes and page through results with `more`. Type `help` for examples.
-- Practice in all 34 interactive lessons. Compare permissions across RBAC steps and explore simulated Helm releases, audit entries and runtime alerts.
+- Practice in all 35 interactive lessons. Compare permissions across RBAC steps and explore simulated Helm releases, audit entries and runtime alerts.
 
 ### Autoscaling playground
 - Choose guided steps, general clues or manual hints. Compare completed shifts and track incoming, completed and rejected purchases separately from connection retries.

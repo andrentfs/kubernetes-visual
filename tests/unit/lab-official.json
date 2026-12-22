@@ -1,0 +1,1700 @@
+{
+ "version": "v1.37.4",
+ "recorded": "2026-12-22",
+ "commands": [
+  [
+   "kubectl get pods",
+   "No resources found in default namespace.",
+   0
+  ],
+  [
+   "kubectl get pods,svc -n nope",
+   "No resources found in nope namespace.",
+   0
+  ],
+  [
+   "kubectl get foo",
+   "error: the server doesn't have a resource type \"foo\"",
+   1
+  ],
+  [
+   "kubectl get pod nope",
+   "Error from server (NotFound): pods \"nope\" not found",
+   1
+  ],
+  [
+   "kubectl create namespace dev",
+   "namespace/dev created",
+   0
+  ],
+  [
+   "kubectl create ns dev",
+   "Error from server (AlreadyExists): namespaces \"dev\" already exists",
+   1
+  ],
+  [
+   "kubectl create deployment web --image=nginx:1.27 --replicas=3",
+   "deployment.apps/web created",
+   0
+  ],
+  [
+   "kubectl create deployment web --image=nginx:1.27",
+   "error: failed to create deployment: deployments.apps \"web\" already exists",
+   1
+  ],
+  [
+   "kubectl get deployment web",
+   "NAME  READY  UP-TO-DATE  AVAILABLE  AGE\nweb  3/3  3  3  AGE",
+   0
+  ],
+  [
+   "kubectl get deployment web -o wide",
+   "NAME  READY  UP-TO-DATE  AVAILABLE  AGE  CONTAINERS  IMAGES  SELECTOR\nweb  3/3  3  3  AGE  nginx  nginx:1.27  app=web",
+   0
+  ],
+  [
+   "kubectl get deploy web --no-headers",
+   "web  3/3  3  3  AGE",
+   0
+  ],
+  [
+   "kubectl get deploy web -o name",
+   "deployment.apps/web",
+   0
+  ],
+  [
+   "kubectl get deploy,rs",
+   "NAME  READY  UP-TO-DATE  AVAILABLE  AGE\ndeployment.apps/web  3/3  3  3  AGE\n\nNAME  DESIRED  CURRENT  READY  AGE\nreplicaset.apps/web-RS  3  3  3  AGE",
+   0
+  ],
+  [
+   "kubectl get pods --show-labels",
+   "NAME  READY  STATUS  RESTARTS  AGE  LABELS\nweb-RS-POD  1/1  Running  0  AGE  app=web,pod-template-hash=RS\nweb-RS-POD  1/1  Running  0  AGE  app=web,pod-template-hash=RS\nweb-RS-POD  1/1  Running  0  AGE  app=web,pod-template-hash=RS",
+   0
+  ],
+  [
+   "kubectl get pods -l app=web --no-headers",
+   "web-RS-POD  1/1  Running  0  AGE\nweb-RS-POD  1/1  Running  0  AGE\nweb-RS-POD  1/1  Running  0  AGE",
+   0
+  ],
+  [
+   "kubectl get pods -l app=nope",
+   "No resources found in default namespace.",
+   0
+  ],
+  [
+   "kubectl get pods -l 'app in (web,api)' --no-headers",
+   "web-RS-POD  1/1  Running  0  AGE\nweb-RS-POD  1/1  Running  0  AGE\nweb-RS-POD  1/1  Running  0  AGE",
+   0
+  ],
+  [
+   "kubectl get rs -l app=web",
+   "NAME  DESIRED  CURRENT  READY  AGE\nweb-RS  3  3  3  AGE",
+   0
+  ],
+  [
+   "kubectl create deployment api --image=nginx:1.27 --replicas=2 --port=80 --dry-run=client -o yaml",
+   "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: api\n  name: api\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: api\n  strategy: {}\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n      - image: nginx:1.27\n        name: nginx\n        ports:\n        - containerPort: 80\n        resources: {}\nstatus: {}",
+   0
+  ],
+  [
+   "kubectl create deployment two --image=nginx --image=redis:7 --dry-run=client -o yaml",
+   "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: two\n  name: two\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: two\n  strategy: {}\n  template:\n    metadata:\n      labels:\n        app: two\n    spec:\n      containers:\n      - image: nginx\n        name: nginx\n        resources: {}\n      - image: redis:7\n        name: redis\n        resources: {}\nstatus: {}",
+   0
+  ],
+  [
+   "kubectl create deployment cmd --image=busybox --dry-run=client -o yaml -- sleep 3600",
+   "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: cmd\n  name: cmd\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: cmd\n  strategy: {}\n  template:\n    metadata:\n      labels:\n        app: cmd\n    spec:\n      containers:\n      - command:\n        - sleep\n        - \"3600\"\n        image: busybox\n        name: busybox\n        resources: {}\nstatus: {}",
+   0
+  ],
+  [
+   "kubectl create deployment noimg",
+   "error: required flag(s) \"image\" not set",
+   1
+  ],
+  [
+   "kubectl run p1 --image=nginx:1.27 --dry-run=client -o yaml",
+   "apiVersion: v1\nkind: Pod\nmetadata:\n  labels:\n    run: p1\n  name: p1\nspec:\n  containers:\n  - image: nginx:1.27\n    name: p1\n    resources: {}\n  dnsPolicy: ClusterFirst\n  restartPolicy: Always",
+   0
+  ],
+  [
+   "kubectl run p1 --image=nginx:1.27 --labels=app=x,tier=y --port=80 --env=A=1 --env=B=two --dry-run=client -o yaml",
+   "apiVersion: v1\nkind: Pod\nmetadata:\n  labels:\n    app: x\n    tier: \"y\"\n  name: p1\nspec:\n  containers:\n  - env:\n    - name: A\n      value: \"1\"\n    - name: B\n      value: two\n    image: nginx:1.27\n    name: p1\n    ports:\n    - containerPort: 80\n    resources: {}\n  dnsPolicy: ClusterFirst\n  restartPolicy: Always",
+   0
+  ],
+  [
+   "kubectl run p1 --image=busybox --restart=Never --dry-run=client -o yaml -- sh -c 'echo hi; sleep 5'",
+   "apiVersion: v1\nkind: Pod\nmetadata:\n  labels:\n    run: p1\n  name: p1\nspec:\n  containers:\n  - args:\n    - sh\n    - -c\n    - echo hi; sleep 5\n    image: busybox\n    name: p1\n    resources: {}\n  dnsPolicy: ClusterFirst\n  restartPolicy: Never",
+   0
+  ],
+  [
+   "kubectl run p1 --image=busybox --command --dry-run=client -o yaml -- sleep 60",
+   "apiVersion: v1\nkind: Pod\nmetadata:\n  labels:\n    run: p1\n  name: p1\nspec:\n  containers:\n  - command:\n    - sleep\n    - \"60\"\n    image: busybox\n    name: p1\n    resources: {}\n  dnsPolicy: ClusterFirst\n  restartPolicy: Always",
+   0
+  ],
+  [
+   "kubectl run p1 --image=nginx:1.27",
+   "pod/p1 created",
+   0
+  ],
+  [
+   "kubectl run p1 --image=nginx:1.27",
+   "Error from server (AlreadyExists): pods \"p1\" already exists",
+   1
+  ],
+  [
+   "kubectl run p1 --image=nginx:1.27 --dry-run=client",
+   "pod/p1 created (dry run)",
+   0
+  ],
+  [
+   "kubectl run p1b --image=nginx:1.27 --dry-run=server",
+   "pod/p1b created (server dry run)",
+   0
+  ],
+  [
+   "kubectl run P_1 --image=nginx:1.27",
+   "The Pod \"P_1\" is invalid:\n* metadata.name: Invalid value: \"P_1\": a lowercase RFC 1123 subdomain must consist of lower case alphanumeric characters, '-' or '.', and must start and end with an alphanumeric character (e.g. 'example.com', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*')\n* spec.containers[0].name: Invalid value: \"P_1\": a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')",
+   1
+  ],
+  [
+   "kubectl run",
+   "error: required flag(s) \"image\" not set",
+   1
+  ],
+  [
+   "kubectl run x",
+   "error: required flag(s) \"image\" not set",
+   1
+  ],
+  [
+   "kubectl expose deployment web --port=80",
+   "service/web exposed",
+   0
+  ],
+  [
+   "kubectl expose deployment web --port=80",
+   "Error from server (AlreadyExists): services \"web\" already exists",
+   1
+  ],
+  [
+   "kubectl expose deployment web --name=web-np --port=80 --target-port=8080 --type=NodePort --dry-run=client -o yaml",
+   "apiVersion: v1\nkind: Service\nmetadata:\n  labels:\n    app: web\n  name: web-np\nspec:\n  ports:\n  - port: 80\n    protocol: TCP\n    targetPort: 8080\n  selector:\n    app: web\n  type: NodePort\nstatus:\n  loadBalancer: {}",
+   0
+  ],
+  [
+   "kubectl expose pod p1 --port=80 --name=p1-svc",
+   "service/p1-svc exposed",
+   0
+  ],
+  [
+   "kubectl expose deployment web --name=noport",
+   "error: couldn't find port via --port flag or introspection",
+   1
+  ],
+  [
+   "kubectl get svc web -o wide",
+   "NAME  TYPE  CLUSTER-IP  EXTERNAL-IP  PORT(S)  AGE  SELECTOR\nweb  ClusterIP  IP  <none>  80/TCP  AGE  app=web",
+   0
+  ],
+  [
+   "kubectl get svc p1-svc",
+   "NAME  TYPE  CLUSTER-IP  EXTERNAL-IP  PORT(S)  AGE\np1-svc  ClusterIP  IP  <none>  80/TCP  AGE",
+   0
+  ],
+  [
+   "kubectl create service clusterip s1 --tcp=80:8080 --dry-run=client -o yaml",
+   "apiVersion: v1\nkind: Service\nmetadata:\n  labels:\n    app: s1\n  name: s1\nspec:\n  ports:\n  - name: 80-8080\n    port: 80\n    protocol: TCP\n    targetPort: 8080\n  selector:\n    app: s1\n  type: ClusterIP\nstatus:\n  loadBalancer: {}",
+   0
+  ],
+  [
+   "kubectl create service nodeport s2 --tcp=80 --node-port=30080 --dry-run=client -o yaml",
+   "apiVersion: v1\nkind: Service\nmetadata:\n  labels:\n    app: s2\n  name: s2\nspec:\n  ports:\n  - name: \"80\"\n    nodePort: 30080\n    port: 80\n    protocol: TCP\n    targetPort: 80\n  selector:\n    app: s2\n  type: NodePort\nstatus:\n  loadBalancer: {}",
+   0
+  ],
+  [
+   "kubectl create service clusterip s3 --clusterip=None --dry-run=client -o yaml",
+   "apiVersion: v1\nkind: Service\nmetadata:\n  labels:\n    app: s3\n  name: s3\nspec:\n  clusterIP: None\n  selector:\n    app: s3\n  type: ClusterIP\nstatus:\n  loadBalancer: {}",
+   0
+  ],
+  [
+   "kubectl create service nodeport s2 --tcp=80:8080 --node-port=30080",
+   "service/s2 created",
+   0
+  ],
+  [
+   "kubectl get svc s2",
+   "NAME  TYPE  CLUSTER-IP  EXTERNAL-IP  PORT(S)  AGE\ns2  NodePort  IP  <none>  80:30080/TCP  AGE",
+   0
+  ],
+  [
+   "kubectl create service nodeport s4 --tcp=80 --node-port=20080",
+   "error: failed to create NodePort service: Service \"s4\" is invalid: spec.ports[0].nodePort: Invalid value: 20080: provided port is not in the valid range. The range of valid ports is 30000-32767",
+   1
+  ],
+  [
+   "kubectl create service nodeport s4 --tcp=80 --node-port=30080",
+   "error: failed to create NodePort service: Service \"s4\" is invalid: spec.ports[0].nodePort: Invalid value: 30080: provided port is already allocated",
+   1
+  ],
+  [
+   "kubectl scale deployment web --replicas=5",
+   "deployment.apps/web scaled",
+   0
+  ],
+  [
+   "kubectl scale deploy/web --replicas=2",
+   "deployment.apps/web scaled",
+   0
+  ],
+  [
+   "kubectl scale deploy web --current-replicas=2 --replicas=3",
+   "deployment.apps/web scaled",
+   0
+  ],
+  [
+   "kubectl get deploy web",
+   "NAME  READY  UP-TO-DATE  AVAILABLE  AGE\nweb  3/3  3  3  AGE",
+   0
+  ],
+  [
+   "kubectl scale deploy nope --replicas=2",
+   "Error from server (NotFound): deployments.apps \"nope\" not found",
+   1
+  ],
+  [
+   "kubectl scale deploy web",
+   "error: required flag(s) \"replicas\" not set",
+   1
+  ],
+  [
+   "kubectl set image deployment/web nginx=nginx:1.28",
+   "deployment.apps/web image updated",
+   0
+  ],
+  [
+   "kubectl set image deployment/web nope=nginx:1.28",
+   "error: unable to find container named \"nope\"",
+   1
+  ],
+  [
+   "kubectl set image deployment web nginx=nginx:1.28",
+   "",
+   0
+  ],
+  [
+   "kubectl rollout status deployment/web",
+   "deployment \"web\" successfully rolled out",
+   0
+  ],
+  [
+   "kubectl rollout history deployment/web",
+   "deployment.apps/web\nREVISION  CHANGE-CAUSE\n1  <none>\n2  <none>",
+   0
+  ],
+  [
+   "kubectl rollout history deployment/web --revision=2",
+   "deployment.apps/web with revision #2\nPod Template:\n  Labels:  app=web\n  pod-template-hash=RS\n  Containers:\n  nginx:\n  Image:  nginx:1.28\n  Port:  <none>\n  Host Port:  <none>\n  Environment:  <none>\n  Mounts:  <none>\n  Volumes:  <none>\n  Node-Selectors:  <none>\n  Tolerations:  <none>",
+   0
+  ],
+  [
+   "kubectl rollout history deployment/web --revision=9",
+   "error: unable to find the specified revision",
+   1
+  ],
+  [
+   "kubectl annotate deployment web kubernetes.io/change-cause='nginx 1.28'",
+   "deployment.apps/web annotated",
+   0
+  ],
+  [
+   "kubectl rollout history deployment web",
+   "deployment.apps/web\nREVISION  CHANGE-CAUSE\n1  <none>\n2  nginx 1.28",
+   0
+  ],
+  [
+   "kubectl rollout undo deployment/web",
+   "deployment.apps/web rolled back",
+   0
+  ],
+  [
+   "kubectl rollout history deployment web",
+   "deployment.apps/web\nREVISION  CHANGE-CAUSE\n2  nginx 1.28\n3  <none>",
+   0
+  ],
+  [
+   "kubectl rollout undo deployment/web --to-revision=9",
+   "error: unable to find specified revision 9 in history",
+   1
+  ],
+  [
+   "kubectl rollout undo deployment/web --to-revision=2",
+   "deployment.apps/web rolled back",
+   0
+  ],
+  [
+   "kubectl rollout undo deployment/web --to-revision=4",
+   "deployment.apps/web skipped rollback (current template already matches revision 4)",
+   0
+  ],
+  [
+   "kubectl rollout pause deployment web",
+   "deployment.apps/web paused",
+   0
+  ],
+  [
+   "kubectl rollout pause deployment web",
+   "error: deployments.apps \"web\" is already paused",
+   1
+  ],
+  [
+   "kubectl rollout undo deployment web",
+   "error: you cannot rollback a paused deployment; resume it first with 'kubectl rollout resume' and try again",
+   1
+  ],
+  [
+   "kubectl rollout resume deployment web",
+   "deployment.apps/web resumed",
+   0
+  ],
+  [
+   "kubectl rollout resume deployment web",
+   "error: deployments.apps \"web\" is not paused",
+   1
+  ],
+  [
+   "kubectl rollout restart deployment web",
+   "deployment.apps/web restarted",
+   0
+  ],
+  [
+   "kubectl rollout nope deployment web",
+   "error: unknown command \"nope deployment web\"\nSee 'kubectl rollout -h' for help and examples",
+   1
+  ],
+  [
+   "kubectl label pod p1 env=prod",
+   "pod/p1 labeled",
+   0
+  ],
+  [
+   "kubectl label pod p1 env=prod",
+   "pod/p1 not labeled",
+   0
+  ],
+  [
+   "kubectl label pod p1 env=dev",
+   "error: 'env' already has a value (prod), and --overwrite is false",
+   1
+  ],
+  [
+   "kubectl label pod p1 env=dev --overwrite",
+   "pod/p1 labeled",
+   0
+  ],
+  [
+   "kubectl label pod p1 env-",
+   "pod/p1 unlabeled",
+   0
+  ],
+  [
+   "kubectl label pod p1 nothere-",
+   "label \"nothere\" not found.\npod/p1 not labeled",
+   0
+  ],
+  [
+   "kubectl label pod p1 'bad=a b'",
+   "error: invalid label value: \"bad=a b\": a valid label must be an empty string or consist of alphanumeric characters, '-', '_' or '.', and must start and end with an alphanumeric character (e.g. 'MyValue',  or 'my_value',  or '12345', regex used for validation is '(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])?')",
+   1
+  ],
+  [
+   "kubectl label pod p1",
+   "error: at least one label update is required",
+   1
+  ],
+  [
+   "kubectl label pods --all tier=front",
+   "pod/p1 labeled\npod/web-RS-POD labeled\npod/web-RS-POD labeled\npod/web-RS-POD labeled",
+   0
+  ],
+  [
+   "kubectl annotate pod p1 note='hello world'",
+   "pod/p1 annotated",
+   0
+  ],
+  [
+   "kubectl annotate pod p1 note=bye",
+   "error: --overwrite is false but found the following declared annotation(s): 'note' already has a value (hello world)",
+   1
+  ],
+  [
+   "kubectl annotate pod p1 note-",
+   "pod/p1 annotated",
+   0
+  ],
+  [
+   "kubectl label node node-1 disk=ssd",
+   "node/node-1 labeled",
+   0
+  ],
+  [
+   "kubectl get nodes -l disk=ssd --no-headers",
+   "node-1  Ready  <none>  AGE  V",
+   0
+  ],
+  [
+   "kubectl get nodes --show-labels -l disk",
+   "NAME  STATUS  ROLES  AGE  VERSION  LABELS\nnode-1  Ready  <none>  AGE  V  beta.kubernetes.io/arch=amd64,beta.kubernetes.io/os=linux,disk=ssd,kubernetes.io/arch=amd64,kubernetes.io/hostname=node-1,kubernetes.io/os=linux",
+   0
+  ],
+  [
+   "kubectl create configmap app --from-literal=color=blue --from-literal=size=10",
+   "configmap/app created",
+   0
+  ],
+  [
+   "kubectl create cm app --from-literal=color=blue",
+   "error: failed to create configmap: configmaps \"app\" already exists",
+   1
+  ],
+  [
+   "kubectl get cm app -o yaml",
+   "apiVersion: v1\ndata:\n  color: blue\n  size: \"10\"\nkind: ConfigMap\nmetadata:\n  creationTimestamp: \"TIME\"\n  name: app\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID",
+   0
+  ],
+  [
+   "kubectl get cm app -o jsonpath='{.data.color}'",
+   "blue",
+   0
+  ],
+  [
+   "kubectl create configmap bad --from-literal=color",
+   "error: invalid literal source color, expected key=value",
+   1
+  ],
+  [
+   "kubectl create configmap c2 --from-literal=a=true --from-literal=b=1.5 --from-literal=c='x: y' --from-literal=d='' --from-literal=e=null --dry-run=client -o yaml",
+   "apiVersion: v1\ndata:\n  a: \"true\"\n  b: \"1.5\"\n  c: 'x: y'\n  d: \"\"\n  e: \"null\"\nkind: ConfigMap\nmetadata:\n  name: c2",
+   0
+  ],
+  [
+   "kubectl create configmap empty --dry-run=client -o yaml",
+   "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: empty",
+   0
+  ],
+  [
+   "kubectl create secret generic db --from-literal=user=admin --from-literal=password=S3cret",
+   "secret/db created",
+   0
+  ],
+  [
+   "kubectl get secret db -o yaml",
+   "apiVersion: v1\ndata:\n  password: UzNjcmV0\n  user: YWRtaW4=\nkind: Secret\nmetadata:\n  creationTimestamp: \"TIME\"\n  name: db\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID\ntype: Opaque",
+   0
+  ],
+  [
+   "kubectl get secret db -o jsonpath='{.data.password}'",
+   "UzNjcmV0",
+   0
+  ],
+  [
+   "kubectl create secret db2",
+   "error: unknown command \"db2\"\nSee 'kubectl create secret -h' for help and examples",
+   1
+  ],
+  [
+   "kubectl create secret generic db --from-literal=a=b",
+   "error: failed to create secret secrets \"db\" already exists",
+   1
+  ],
+  [
+   "kubectl create secret generic x --type=kubernetes.io/basic-auth --from-literal=username=a --dry-run=client -o yaml",
+   "apiVersion: v1\ndata:\n  username: YQ==\nkind: Secret\nmetadata:\n  name: x\ntype: kubernetes.io/basic-auth",
+   0
+  ],
+  [
+   "kubectl describe cm app",
+   "Name:  app\nNamespace:  default\nLabels:  <none>\nAnnotations:  <none>\n\nData\n====\ncolor:\n----\nblue\n\nsize:\n----\n10\n\n\nBinaryData\n====\n\nEvents:  <none>",
+   0
+  ],
+  [
+   "kubectl describe secret db",
+   "Name:  db\nNamespace:  default\nLabels:  <none>\nAnnotations:  <none>\n\nType:  Opaque\n\nData\n====\npassword:  6 bytes\nuser:  5 bytes",
+   0
+  ],
+  [
+   "kubectl create serviceaccount bot",
+   "serviceaccount/bot created",
+   0
+  ],
+  [
+   "kubectl create sa bot",
+   "error: failed to create serviceaccount: serviceaccounts \"bot\" already exists",
+   1
+  ],
+  [
+   "kubectl get sa",
+   "NAME  AGE\nbot  AGE\ndefault  AGE",
+   0
+  ],
+  [
+   "kubectl create role reader --verb=get,list,watch --resource=pods",
+   "role.rbac.authorization.k8s.io/reader created",
+   0
+  ],
+  [
+   "kubectl create role reader --verb=get --resource=pods",
+   "Error from server (AlreadyExists): roles.rbac.authorization.k8s.io \"reader\" already exists",
+   1
+  ],
+  [
+   "kubectl create role mix --verb=get --verb=create --resource=pods,deployments.apps,pods/log --dry-run=client -o yaml",
+   "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  name: mix\nrules:\n- apiGroups:\n  - \"\"\n  resources:\n  - pods\n  - pods/log\n  verbs:\n  - get\n  - create\n- apiGroups:\n  - apps\n  resources:\n  - deployments\n  verbs:\n  - get\n  - create",
+   0
+  ],
+  [
+   "kubectl create role one --verb=get --resource=secrets --resource-name=db --dry-run=client -o yaml",
+   "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  name: one\nrules:\n- apiGroups:\n  - \"\"\n  resourceNames:\n  - db\n  resources:\n  - secrets\n  verbs:\n  - get",
+   0
+  ],
+  [
+   "kubectl create role bad --verb=get",
+   "error: at least one resource must be specified",
+   1
+  ],
+  [
+   "kubectl create role bad --resource=pods",
+   "error: at least one verb must be specified",
+   1
+  ],
+  [
+   "kubectl create role bad --verb=get --resource=foos",
+   "the server doesn't have a resource type \"foos\"",
+   1
+  ],
+  [
+   "kubectl create rolebinding rb --role=reader --serviceaccount=default:bot",
+   "rolebinding.rbac.authorization.k8s.io/rb created",
+   0
+  ],
+  [
+   "kubectl create rolebinding rb2 --clusterrole=view --user=ana --group=devs --dry-run=client -o yaml",
+   "apiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  name: rb2\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: ClusterRole\n  name: view\nsubjects:\n- apiGroup: rbac.authorization.k8s.io\n  kind: User\n  name: ana\n- apiGroup: rbac.authorization.k8s.io\n  kind: Group\n  name: devs",
+   0
+  ],
+  [
+   "kubectl create rolebinding rb2 --user=ana",
+   "error: exactly one of clusterrole or role must be specified",
+   1
+  ],
+  [
+   "kubectl create rolebinding rb2 --role=reader --serviceaccount=bot",
+   "error: serviceaccount must be <namespace>:<name>",
+   1
+  ],
+  [
+   "kubectl get role reader -o yaml",
+   "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  creationTimestamp: \"TIME\"\n  name: reader\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID\nrules:\n- apiGroups:\n  - \"\"\n  resources:\n  - pods\n  verbs:\n  - get\n  - list\n  - watch",
+   0
+  ],
+  [
+   "kubectl get rolebinding rb -o wide",
+   "NAME  ROLE  AGE  USERS  GROUPS  SERVICEACCOUNTS\nrb  Role/reader  AGE  default/bot",
+   0
+  ],
+  [
+   "kubectl describe role reader",
+   "Name:  reader\nLabels:  <none>\nAnnotations:  <none>\nPolicyRule:\n  Resources  Non-Resource URLs  Resource Names  Verbs\n  ---------  -----------------  --------------  -----\n  pods  []  []  [get list watch]",
+   0
+  ],
+  [
+   "kubectl describe rolebinding rb",
+   "Name:  rb\nLabels:  <none>\nAnnotations:  <none>\nRole:\n  Kind:  Role\n  Name:  reader\nSubjects:\n  Kind  Name  Namespace\n  ----  ----  ---------\n  ServiceAccount  bot  default",
+   0
+  ],
+  [
+   "kubectl create clusterrole nodes-reader --verb=get,list --resource=nodes",
+   "clusterrole.rbac.authorization.k8s.io/nodes-reader created",
+   0
+  ],
+  [
+   "kubectl create clusterrolebinding crb --clusterrole=nodes-reader --user=ana",
+   "clusterrolebinding.rbac.authorization.k8s.io/crb created",
+   0
+  ],
+  [
+   "kubectl describe clusterrole nodes-reader",
+   "Name:  nodes-reader\nLabels:  <none>\nAnnotations:  <none>\nPolicyRule:\n  Resources  Non-Resource URLs  Resource Names  Verbs\n  ---------  -----------------  --------------  -----\n  nodes  []  []  [get list]",
+   0
+  ],
+  [
+   "kubectl get clusterrolebinding crb -o wide",
+   "NAME  ROLE  AGE  USERS  GROUPS  SERVICEACCOUNTS\ncrb  ClusterRole/nodes-reader  AGE  ana",
+   0
+  ],
+  [
+   "kubectl auth can-i list pods --as=system:serviceaccount:default:bot",
+   "yes",
+   0
+  ],
+  [
+   "kubectl auth can-i delete pods --as=system:serviceaccount:default:bot",
+   "no",
+   1
+  ],
+  [
+   "kubectl auth can-i list pods --as=system:serviceaccount:default:bot -n dev",
+   "no",
+   1
+  ],
+  [
+   "kubectl auth can-i get nodes --as=ana",
+   "Warning: resource 'nodes' is not namespace scoped\n\nyes",
+   0
+  ],
+  [
+   "kubectl auth can-i delete nodes --as=ana",
+   "Warning: resource 'nodes' is not namespace scoped\n\nno",
+   1
+  ],
+  [
+   "kubectl auth can-i create deployments",
+   "yes",
+   0
+  ],
+  [
+   "kubectl auth can-i '*' '*'",
+   "yes",
+   0
+  ],
+  [
+   "kubectl auth can-i get foos",
+   "Warning: the server doesn't have a resource type 'foos'\n\nyes",
+   0
+  ],
+  [
+   "kubectl create job once --image=busybox --dry-run=client -o yaml -- echo hi",
+   "apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: once\nspec:\n  template:\n    metadata: {}\n    spec:\n      containers:\n      - command:\n        - echo\n        - hi\n        image: busybox\n        name: once\n        resources: {}\n      restartPolicy: Never\nstatus: {}",
+   0
+  ],
+  [
+   "kubectl create cronjob tick --image=busybox --schedule='*/5 * * * *' --dry-run=client -o yaml -- date",
+   "apiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: tick\nspec:\n  jobTemplate:\n    metadata:\n      name: tick\n    spec:\n      template:\n        metadata: {}\n        spec:\n          containers:\n          - command:\n            - date\n            image: busybox\n            name: tick\n            resources: {}\n          restartPolicy: OnFailure\n  schedule: '*/5 * * * *'\nstatus: {}",
+   0
+  ],
+  [
+   "kubectl create cronjob tick --image=busybox --schedule='*/5 * * * *' -- date",
+   "cronjob.batch/tick created",
+   0
+  ],
+  [
+   "kubectl create cronjob bad --image=busybox --schedule='every hour' -- date",
+   "error: failed to create cronjob: CronJob.batch \"bad\" is invalid: spec.schedule: Invalid value: \"every hour\": expected exactly 5 fields, found 2: [every hour]",
+   1
+  ],
+  [
+   "kubectl create cronjob bad --image=busybox",
+   "error: required flag(s) \"schedule\" not set",
+   1
+  ],
+  [
+   "kubectl get cronjob tick",
+   "NAME  SCHEDULE  TIMEZONE  SUSPEND  ACTIVE  LAST SCHEDULE  AGE\ntick  */5 * * * *  <none>  False  0  <none>  AGE",
+   0
+  ],
+  [
+   "kubectl create ingress web --rule='shop.example.com/*=web:80' --class=nginx --dry-run=client -o yaml",
+   "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: web\nspec:\n  ingressClassName: nginx\n  rules:\n  - host: shop.example.com\n    http:\n      paths:\n      - backend:\n          service:\n            name: web\n            port:\n              number: 80\n        path: /\n        pathType: Prefix\nstatus:\n  loadBalancer: {}",
+   0
+  ],
+  [
+   "kubectl create ingress web --rule='shop.example.com/api=web:80' --rule='shop.example.com/=web:http' --dry-run=client -o yaml",
+   "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: web\nspec:\n  rules:\n  - host: shop.example.com\n    http:\n      paths:\n      - backend:\n          service:\n            name: web\n            port:\n              number: 80\n        path: /api\n        pathType: Exact\n      - backend:\n          service:\n            name: web\n            port:\n              name: http\n        path: /\n        pathType: Exact\nstatus:\n  loadBalancer: {}",
+   0
+  ],
+  [
+   "kubectl create ingress web --rule='shop.example.com/*=web:80' --class=nginx",
+   "ingress.networking.k8s.io/web created",
+   0
+  ],
+  [
+   "kubectl get ingress web",
+   "NAME  CLASS  HOSTS  ADDRESS  PORTS  AGE\nweb  nginx  shop.example.com  80  AGE",
+   0
+  ],
+  [
+   "kubectl create ingress bad",
+   "error: not enough information provided: every ingress has to either specify a default-backend (which catches all traffic) or a list of rules (which catch specific paths)",
+   1
+  ],
+  [
+   "kubectl create quota q1 --hard=pods=20,requests.cpu=2 --dry-run=client -o yaml",
+   "apiVersion: v1\nkind: ResourceQuota\nmetadata:\n  name: q1\nspec:\n  hard:\n    pods: \"20\"\n    requests.cpu: \"2\"\nstatus: {}",
+   0
+  ],
+  [
+   "kubectl create quota q1 --hard=pods=20 -n dev",
+   "resourcequota/q1 created",
+   0
+  ],
+  [
+   "kubectl get quota -n dev",
+   "NAME  REQUEST  LIMIT  AGE\nq1  pods: 0/20  AGE",
+   0
+  ],
+  [
+   "kubectl describe quota q1 -n dev",
+   "Name:  q1\nNamespace:  dev\nResource  Used  Hard\n--------  ----  ----\npods  0  20",
+   0
+  ],
+  [
+   "kubectl create poddisruptionbudget pdb1 --selector=app=web --min-available=1 --dry-run=client -o yaml",
+   "apiVersion: policy/v1\nkind: PodDisruptionBudget\nmetadata:\n  name: pdb1\nspec:\n  minAvailable: 1\n  selector:\n    matchLabels:\n      app: web\nstatus:\n  currentHealthy: 0\n  desiredHealthy: 0\n  disruptionsAllowed: 0\n  expectedPods: 0",
+   0
+  ],
+  [
+   "kubectl create pdb pdb1 --selector=app=web --min-available=1",
+   "poddisruptionbudget.policy/pdb1 created",
+   0
+  ],
+  [
+   "kubectl get pdb pdb1",
+   "NAME  MIN AVAILABLE  MAX UNAVAILABLE  ALLOWED DISRUPTIONS  AGE\npdb1  1  N/A  2  AGE",
+   0
+  ],
+  [
+   "kubectl create priorityclass high --value=1000 --description='important' --dry-run=client -o yaml",
+   "apiVersion: scheduling.k8s.io/v1\ndescription: important\nkind: PriorityClass\nmetadata:\n  name: high\npreemptionPolicy: PreemptLowerPriority\nvalue: 1000",
+   0
+  ],
+  [
+   "kubectl autoscale deployment web --min=2 --max=5 --cpu=80% --dry-run=client -o yaml",
+   "apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: web\nspec:\n  maxReplicas: 5\n  metrics:\n  - resource:\n      name: cpu\n      target:\n        averageUtilization: 80\n        type: Utilization\n    type: Resource\n  minReplicas: 2\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: web\nstatus:\n  currentMetrics: null\n  desiredReplicas: 0",
+   0
+  ],
+  [
+   "kubectl autoscale deployment web --max=5 --cpu=80%",
+   "horizontalpodautoscaler.autoscaling/web autoscaled",
+   0
+  ],
+  [
+   "kubectl get hpa web -o jsonpath='{.spec.minReplicas} {.spec.maxReplicas}'",
+   "1 5",
+   0
+  ],
+  [
+   "kubectl autoscale deployment web --min=2",
+   "error: required flag(s) \"max\" not set",
+   1
+  ],
+  [
+   "kubectl set resources deployment web --requests=cpu=100m,memory=64Mi --limits=memory=128Mi",
+   "deployment.apps/web resource requirements updated",
+   0
+  ],
+  [
+   "kubectl get deploy web -o jsonpath='{.spec.template.spec.containers[0].resources}'",
+   "{\"limits\":{\"memory\":\"128Mi\"},\"requests\":{\"cpu\":\"100m\",\"memory\":\"64Mi\"}}",
+   0
+  ],
+  [
+   "kubectl set env deployment/web MODE=prod",
+   "deployment.apps/web env updated",
+   0
+  ],
+  [
+   "kubectl set env deployment/web --list",
+   "# Deployment web, container nginx\nMODE=prod",
+   0
+  ],
+  [
+   "kubectl set env deployment/web MODE-",
+   "deployment.apps/web env updated",
+   0
+  ],
+  [
+   "kubectl set serviceaccount deployment web bot",
+   "deployment.apps/web serviceaccount updated",
+   0
+  ],
+  [
+   "kubectl set nope deployment web",
+   "error: unknown command \"nope deployment web\"\nSee 'kubectl set -h' for help and examples",
+   1
+  ],
+  [
+   "kubectl taint nodes node-1 gpu=true:NoSchedule",
+   "node/node-1 tainted",
+   0
+  ],
+  [
+   "kubectl taint nodes node-1 gpu=true:NoSchedule",
+   "error: node node-1 already has gpu taint(s) with same effect(s) and --overwrite is false",
+   1
+  ],
+  [
+   "kubectl taint nodes node-1 gpu=false:NoSchedule --overwrite",
+   "node/node-1 modified",
+   0
+  ],
+  [
+   "kubectl taint nodes node-1 gpu-",
+   "node/node-1 untainted",
+   0
+  ],
+  [
+   "kubectl taint nodes node-1 gpu-",
+   "error: taint \"gpu\" not found",
+   1
+  ],
+  [
+   "kubectl taint nodes node-1 gpu=true:Never",
+   "error: invalid taint effect: Never, unsupported taint effect\nSee 'kubectl taint -h' for help and examples",
+   1
+  ],
+  [
+   "kubectl cordon node-1",
+   "node/node-1 cordoned",
+   0
+  ],
+  [
+   "kubectl cordon node-1",
+   "node/node-1 already cordoned",
+   0
+  ],
+  [
+   "kubectl get node node-1 --no-headers",
+   "node-1  Ready,SchedulingDisabled  <none>  AGE  V",
+   0
+  ],
+  [
+   "kubectl uncordon node-1",
+   "node/node-1 uncordoned",
+   0
+  ],
+  [
+   "kubectl uncordon node-1",
+   "node/node-1 already uncordoned",
+   0
+  ],
+  [
+   "kubectl cordon nope",
+   "Error from server (NotFound): nodes \"nope\" not found",
+   1
+  ],
+  [
+   "kubectl patch deployment web -p '{\"spec\":{\"replicas\":2}}'",
+   "deployment.apps/web patched",
+   0
+  ],
+  [
+   "kubectl patch deployment web -p '{\"spec\":{\"replicas\":2}}'",
+   "deployment.apps/web patched (no change)",
+   0
+  ],
+  [
+   "kubectl patch deployment web --type=json -p='[{\"op\":\"replace\",\"path\":\"/spec/replicas\",\"value\":1}]'",
+   "deployment.apps/web patched",
+   0
+  ],
+  [
+   "kubectl patch deployment web --type=merge -p '{\"metadata\":{\"labels\":{\"x\":\"y\"}}}'",
+   "deployment.apps/web patched",
+   0
+  ],
+  [
+   "kubectl patch deployment web",
+   "error: must specify --patch or --patch-file containing the contents of the patch",
+   1
+  ],
+  [
+   "kubectl get deploy web -o custom-columns=NAME:.metadata.name,REPLICAS:.spec.replicas",
+   "NAME  REPLICAS\nweb  1",
+   0
+  ],
+  [
+   "kubectl get nodes -o jsonpath='{.items[*].metadata.name}'",
+   "controlplane node-1 node-2",
+   0
+  ],
+  [
+   "kubectl get pods --sort-by=.metadata.name -o name -l run=p1",
+   "pod/p1",
+   0
+  ],
+  [
+   "kubectl get pods --field-selector=metadata.name=p1 --no-headers",
+   "p1  1/1  Running  0  AGE",
+   0
+  ],
+  [
+   "kubectl get pod p1 -o jsonpath='{.spec.containers[*].image}'",
+   "nginx:1.27",
+   0
+  ],
+  [
+   "kubectl get deploy web -o foo",
+   "error: unable to match a printer suitable for the output format \"foo\", allowed formats are: custom-columns,custom-columns-file,go-template,go-template-file,json,jsonpath,jsonpath-as-json,jsonpath-file,kyaml,name,template,templatefile,wide,yaml",
+   1
+  ],
+  [
+   "kubectl get deploy web --foo",
+   "error: unknown flag: --foo\nSee 'kubectl get --help' for usage.",
+   1
+  ],
+  [
+   "kubectl get deploy web -o",
+   "error: flag needs an argument: 'o' in -o\nSee 'kubectl get --help' for usage.",
+   1
+  ],
+  [
+   "kubectl wait --for=condition=Available deployment/web",
+   "deployment.apps/web condition met",
+   0
+  ],
+  [
+   "kubectl wait --for=condition=Ready pod/p1",
+   "pod/p1 condition met",
+   0
+  ],
+  [
+   "kubectl delete pod nope",
+   "Error from server (NotFound): pods \"nope\" not found",
+   1
+  ],
+  [
+   "kubectl delete pod p1",
+   "pod \"p1\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete pod p1 --ignore-not-found",
+   "",
+   0
+  ],
+  [
+   "kubectl delete pod",
+   "error: resource(s) were provided, but no name was specified",
+   1
+  ],
+  [
+   "kubectl delete svc web p1-svc s2",
+   "service \"web\" deleted from default namespace\nservice \"p1-svc\" deleted from default namespace\nservice \"s2\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete svc web",
+   "Error from server (NotFound): services \"web\" not found",
+   1
+  ],
+  [
+   "kubectl delete deploy/web hpa/web",
+   "deployment.apps \"web\" deleted from default namespace\nhorizontalpodautoscaler.autoscaling \"web\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete cm,secret -l app=nope",
+   "No resources found",
+   0
+  ],
+  [
+   "kubectl delete cm app",
+   "configmap \"app\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete secret db",
+   "secret \"db\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete ingress web",
+   "ingress.networking.k8s.io \"web\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete pdb pdb1",
+   "poddisruptionbudget.policy \"pdb1\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete cronjob tick",
+   "cronjob.batch \"tick\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete role reader",
+   "role.rbac.authorization.k8s.io \"reader\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete rolebinding rb",
+   "rolebinding.rbac.authorization.k8s.io \"rb\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete clusterrole nodes-reader",
+   "clusterrole.rbac.authorization.k8s.io \"nodes-reader\" deleted",
+   0
+  ],
+  [
+   "kubectl delete clusterrolebinding crb",
+   "clusterrolebinding.rbac.authorization.k8s.io \"crb\" deleted",
+   0
+  ],
+  [
+   "kubectl delete sa bot",
+   "serviceaccount \"bot\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete ns dev",
+   "namespace \"dev\" deleted",
+   0
+  ],
+  [
+   "kubectl label node node-1 disk-",
+   "node/node-1 unlabeled",
+   0
+  ],
+  [
+   "kubectl explain pod.spec.nope",
+   "KIND:  Pod\nVERSION:  v1\n\nerror: field \"nope\" does not exist",
+   1
+  ],
+  [
+   "kubectl xyzzy",
+   "error: unknown command \"xyzzy\" for \"kubectl\"",
+   1
+  ]
+ ],
+ "manifests": [
+  [
+   "cat <<EOF > /tmp/web.yaml\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  labels:\n    app: web\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: nginx\n        image: nginx:1.27\n        ports:\n        - containerPort: 80\n          name: http\n        env:\n        - name: MODE\n          value: prod\n        - name: COLOR\n          valueFrom:\n            configMapKeyRef:\n              name: app\n              key: color\n              optional: true\n        resources:\n          requests:\n            cpu: 100m\n            memory: 64Mi\n          limits:\n            memory: 128Mi\n        readinessProbe:\n          httpGet:\n            path: /\n            port: 80\n        livenessProbe:\n          tcpSocket:\n            port: http\n          periodSeconds: 5\n        volumeMounts:\n        - name: tmp\n          mountPath: /tmp\n        - name: conf\n          mountPath: /etc/conf\n          readOnly: true\n      volumes:\n      - name: tmp\n        emptyDir: {}\n      - name: conf\n        configMap:\n          name: app\n          optional: true\nEOF",
+   "",
+   0
+  ],
+  [
+   "kubectl apply -f /tmp/web.yaml",
+   "deployment.apps/web created",
+   0
+  ],
+  [
+   "kubectl apply -f /tmp/web.yaml",
+   "deployment.apps/web unchanged",
+   0
+  ],
+  [
+   "kubectl get deploy web",
+   "NAME  READY  UP-TO-DATE  AVAILABLE  AGE\nweb  2/2  2  2  AGE",
+   0
+  ],
+  [
+   "kubectl describe deploy web",
+   "Name:  web\nNamespace:  default\nCreationTimestamp:  TIME\nLabels:  app=web\nAnnotations:  deployment.kubernetes.io/revision: 1\nSelector:  app=web\nReplicas:  2 desired | 2 updated | 2 total | 2 available | 0 unavailable\nStrategyType:  RollingUpdate\nMinReadySeconds:  0\nRollingUpdateStrategy:  25% max unavailable, 25% max surge\nPod Template:\n  Labels:  app=web\n  Containers:\n  nginx:\n  Image:  nginx:1.27\n  Port:  80/TCP (http)\n  Host Port:  0/TCP (http)\n  Limits:\n  memory:  128Mi\n  Requests:\n  cpu:  AGE\n  memory:  64Mi\n  Liveness:  tcp-socket :http delay=0s timeout=1s period=5s successThreshold=1 failureThreshold=3\n  Readiness:  http-get http://:80/ delay=0s timeout=1s period=10s successThreshold=1 failureThreshold=3\n  Environment:\n  MODE:  prod\n  COLOR:  <set to the key 'color' of config map 'app'>  Optional: true\n  Mounts:\n  /etc/conf from conf (ro)\n  /tmp from tmp (rw)\n  Volumes:\n  tmp:\n  Type:  EmptyDir (a temporary directory that shares a pod's lifetime)\n  Medium:\n  SizeLimit:  <unset>\n  conf:\n  Type:  ConfigMap (a volume populated by a ConfigMap)\n  Name:  app\n  Optional:  true\n  Node-Selectors:  <none>\n  Tolerations:  <none>\nConditions:\n  Type  Status  Reason\n  ----  ------  ------\n  Available  True  MinimumReplicasAvailable\n  Progressing  True  NewReplicaSetAvailable\nOldReplicaSets:  <none>\nNewReplicaSet:  web-RS (2/2 replicas created)\nEvents:\n  Type  Reason  Age  From  Message\n  ----  ------  ----  ----  -------\n  Normal  ScalingReplicaSet  AGE  deployment-controller  Scaled up replica set web-RS from 0 to 2",
+   0
+  ],
+  [
+   "sed 's/nginx:1.27/nginx:1.28/' /tmp/web.yaml | kubectl apply -f -",
+   "deployment.apps/web configured",
+   0
+  ],
+  [
+   "kubectl rollout history deploy web",
+   "deployment.apps/web\nREVISION  CHANGE-CAUSE\n1  <none>\n2  <none>",
+   0
+  ],
+  [
+   "kubectl create -f /tmp/web.yaml",
+   "Error from server (AlreadyExists): error when creating \"/tmp/web.yaml\": deployments.apps \"web\" already exists",
+   1
+  ],
+  [
+   "kubectl replace -f /tmp/web.yaml",
+   "deployment.apps/web replaced",
+   0
+  ],
+  [
+   "kubectl apply -f /tmp/nothere.yaml",
+   "error: the path \"/tmp/nothere.yaml\" does not exist",
+   1
+  ],
+  [
+   "kubectl delete -f /tmp/web.yaml",
+   "deployment.apps \"web\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete -f /tmp/web.yaml",
+   "Error from server (NotFound): error when deleting \"/tmp/web.yaml\": deployments.apps \"web\" not found",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: bad\nspec:\n  containers:\n  - name: c\n    image: nginx\n    imagepull: x\n    ports:\n    - containerport: 80\nEOF",
+   "Error from server (BadRequest): error when creating \"STDIN\": Pod in version \"v1\" cannot be handled as a Pod: strict decoding error: unknown field \"spec.containers[0].imagepull\", unknown field \"spec.containers[0].ports[0].containerport\"",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: bad\nspec:\n  containers:\n  - name: c\n    image: nginx\n    ports:\n    - containerPort: \"80\"\nEOF",
+   "Error from server (BadRequest): error when creating \"STDIN\": Pod in version \"v1\" cannot be handled as a Pod: json: cannot unmarshal string into Go struct field ContainerPort.spec.containers.ports.containerPort of type int32",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: bad\nspec:\n  containers:\n  - name: C_1\n    restartPolicy: Sometimes\nEOF",
+   "The Pod \"bad\" is invalid:\n* spec.containers[0].name: Invalid value: \"C_1\": a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')\n* spec.containers[0].image: Required value\n* spec.containers[0].restartPolicy: Unsupported value: \"Sometimes\": supported values: \"Always\", \"Never\", \"OnFailure\"",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: bad\nspec:\n  selector:\n    matchLabels:\n      app: a\n  template:\n    metadata:\n      labels:\n        app: b\n    spec:\n      containers:\n      - name: c\n        image: nginx\nEOF",
+   "The Deployment \"bad\" is invalid: spec.template.metadata.labels: Invalid value: {\"app\":\"b\"}: `selector` does not match template `labels`",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: extensions/v1beta1\nkind: Ingress\nmetadata:\n  name: old\nEOF",
+   "error: resource mapping not found for name: \"old\" namespace: \"\" from \"STDIN\": no matches for kind \"Ingress\" in version \"extensions/v1beta1\"\nensure CRDs are installed first",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\nkind: Pod\nmetadata:\n  name: old\nEOF",
+   "error: error validating \"STDIN\": error validating data: apiVersion not set; if you choose to ignore these errors, turn validation off with --validate=false",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Service\nmetadata:\n  name: svc\nspec:\n  selector:\n    app: web\n  ports:\n  - port: 80\n    targetPort: http\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app\ndata:\n  color: blue\n  file.txt: |\n    line one\n    line two\nEOF",
+   "service/svc created\nconfigmap/app created",
+   0
+  ],
+  [
+   "kubectl apply -f /tmp/web.yaml",
+   "deployment.apps/web created",
+   0
+  ],
+  [
+   "kubectl describe svc svc",
+   "Name:  svc\nNamespace:  default\nLabels:  <none>\nAnnotations:  <none>\nSelector:  app=web\nType:  ClusterIP\nIP Family Policy:  SingleStack\nIP Families:  IPv4\nIP:  IP\nIPs:  IP\nPort:  <unset>  80/TCP\nTargetPort:  http/TCP\nEndpoints:  IP:80,IP:80\nSession Affinity:  None\nInternal Traffic Policy:  Cluster\nEvents:  <none>",
+   0
+  ],
+  [
+   "kubectl describe cm app",
+   "Name:  app\nNamespace:  default\nLabels:  <none>\nAnnotations:  <none>\n\nData\n====\ncolor:\n----\nblue\n\nfile.txt:\n----\nline one\nline two\n\n\n\nBinaryData\n====\n\nEvents:  <none>",
+   0
+  ],
+  [
+   "kubectl get cm app -o yaml",
+   "apiVersion: v1\ndata:\n  color: blue\n  file.txt: |\n    line one\n    line two\nkind: ConfigMap\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"v1\",\"data\":{\"color\":\"blue\",\"file.txt\":\"line one\\nline two\\n\"},\"kind\":\"ConfigMap\",\"metadata\":{\"annotations\":{},\"name\":\"app\",\"namespace\":\"default\"}}\n  creationTimestamp: \"TIME\"\n  name: app\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID",
+   0
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: multi\n  labels:\n    app: multi\nspec:\n  initContainers:\n  - name: setup\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"echo ok\"]\n  - name: agent\n    image: busybox:1.37\n    restartPolicy: Always\n    command: [\"sleep\", \"3600\"]\n  containers:\n  - name: main\n    image: nginx:1.27\n    envFrom:\n    - configMapRef:\n        name: app\n    securityContext:\n      runAsUser: 1000\n      allowPrivilegeEscalation: false\n  - name: side\n    image: busybox:1.37\n    command: [\"sleep\", \"3600\"]\nEOF",
+   "pod/multi created",
+   0
+  ],
+  [
+   "kubectl get pod multi -o yaml",
+   "apiVersion: v1\nkind: Pod\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"v1\",\"kind\":\"Pod\",\"metadata\":{\"annotations\":{},\"labels\":{\"app\":\"multi\"},\"name\":\"multi\",\"namespace\":\"default\"},\"spec\":{\"containers\":[{\"envFrom\":[{\"configMapRef\":{\"name\":\"app\"}}],\"image\":\"nginx:1.27\",\"name\":\"main\",\"securityContext\":{\"allowPrivilegeEscalation\":false,\"runAsUser\":1000}},{\"command\":[\"sleep\",\"3600\"],\"image\":\"busybox:1.37\",\"name\":\"side\"}],\"initContainers\":[{\"command\":[\"sh\",\"-c\",\"echo ok\"],\"image\":\"busybox:1.37\",\"name\":\"setup\"},{\"command\":[\"sleep\",\"3600\"],\"image\":\"busybox:1.37\",\"name\":\"agent\",\"restartPolicy\":\"Always\"}]}}\n  creationTimestamp: \"TIME\"\n  generation: 1\n  labels:\n    app: multi\n  name: multi\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID\nspec:\n  containers:\n  - envFrom:\n    - configMapRef:\n        name: app\n    image: nginx:1.27\n    imagePullPolicy: IfNotPresent\n    name: main\n    resources: {}\n    securityContext:\n      allowPrivilegeEscalation: false\n      runAsUser: 1000\n    terminationMessagePath: /dev/termination-log\n    terminationMessagePolicy: File\n    volumeMounts:\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-X\n      readOnly: true\n  - command:\n    - sleep\n    - \"3600\"\n    image: busybox:1.37\n    imagePullPolicy: IfNotPresent\n    name: side\n    resources: {}\n    terminationMessagePath: /dev/termination-log\n    terminationMessagePolicy: File\n    volumeMounts:\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-X\n      readOnly: true\n  dnsPolicy: ClusterFirst\n  enableServiceLinks: true\n  initContainers:\n  - command:\n    - sh\n    - -c\n    - echo ok\n    image: busybox:1.37\n    imagePullPolicy: IfNotPresent\n    name: setup\n    resources: {}\n    terminationMessagePath: /dev/termination-log\n    terminationMessagePolicy: File\n    volumeMounts:\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-X\n      readOnly: true\n  - command:\n    - sleep\n    - \"3600\"\n    image: busybox:1.37\n    imagePullPolicy: IfNotPresent\n    name: agent\n    resources: {}\n    restartPolicy: Always\n    terminationMessagePath: /dev/termination-log\n    terminationMessagePolicy: File\n    volumeMounts:\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-X\n      readOnly: true\n  nodeName: node-N\n  preemptionPolicy: PreemptLowerPriority\n  priority: 0\n  restartPolicy: Always\n  schedulerName: default-scheduler\n  securityContext: {}\n  serviceAccount: default\n  serviceAccountName: default\n  terminationGracePeriodSeconds: 30\n  tolerations:\n  - effect: NoExecute\n    key: node.kubernetes.io/not-ready\n    operator: Exists\n    tolerationSeconds: 300\n  - effect: NoExecute\n    key: node.kubernetes.io/unreachable\n    operator: Exists\n    tolerationSeconds: 300\n  volumes:\n  - name: kube-api-access-X\n    projected:\n      defaultMode: 420\n      sources:\n      - serviceAccountToken:\n          expirationSeconds: 3607\n          path: token\n      - configMap:\n          items:\n          - key: ca.crt\n            path: ca.crt\n          name: kube-root-ca.crt\n      - downwardAPI:\n          items:\n          - fieldRef:\n              apiVersion: v1\n              fieldPath: metadata.namespace\n            path: namespace",
+   0
+  ],
+  [
+   "kubectl patch pod multi -p '{\"spec\":{\"containers\":[{\"name\":\"main\",\"image\":\"nginx:1.28\"}]}}'",
+   "pod/multi patched",
+   0
+  ],
+  [
+   "kubectl patch pod multi -p '{\"spec\":{\"containers\":[{\"name\":\"main\",\"resources\":{\"limits\":{\"cpu\":\"1\"}}}]}}'",
+   "The Pod \"multi\" is invalid: spec: Forbidden: pod updates may not change fields other than `spec.containers[*].image`,`spec.initContainers[*].image`,`spec.activeDeadlineSeconds`,`spec.tolerations` (only additions to existing tolerations),`spec.terminationGracePeriodSeconds` (allow it to be set to 1 if it was previously negative)",
+   1
+  ],
+  [
+   "kubectl set image pod/multi main=nginx:1.29",
+   "pod/multi image updated",
+   0
+  ],
+  [
+   "kubectl delete pod multi",
+   "pod \"multi\" deleted from default namespace",
+   0
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: allow-api\nspec:\n  podSelector:\n    matchLabels:\n      app: db\n  policyTypes:\n  - Ingress\n  - Egress\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          app: api\n    - namespaceSelector:\n        matchLabels:\n          team: ops\n    ports:\n    - protocol: TCP\n      port: 5432\nEOF",
+   "networkpolicy.networking.k8s.io/allow-api created",
+   0
+  ],
+  [
+   "kubectl describe netpol allow-api",
+   "Name:  allow-api\nNamespace:  default\nCreated on:  TIME\nLabels:  <none>\nAnnotations:  <none>\nSpec:\n  PodSelector:  app=db\n  Allowing ingress traffic:\n  To Port: 5432/TCP\n  From:\n  PodSelector: app=api\n  From:\n  NamespaceSelector: team=ops\n  Allowing egress traffic:\n  <none> (Selected pods are isolated for egress connectivity)\n  Policy Types: Ingress, Egress",
+   0
+  ],
+  [
+   "kubectl get netpol",
+   "NAME  POD-SELECTOR  AGE\nallow-api  app=db  AGE",
+   0
+  ],
+  [
+   "kubectl get netpol allow-api -o yaml",
+   "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"networking.k8s.io/v1\",\"kind\":\"NetworkPolicy\",\"metadata\":{\"annotations\":{},\"name\":\"allow-api\",\"namespace\":\"default\"},\"spec\":{\"ingress\":[{\"from\":[{\"podSelector\":{\"matchLabels\":{\"app\":\"api\"}}},{\"namespaceSelector\":{\"matchLabels\":{\"team\":\"ops\"}}}],\"ports\":[{\"port\":5432,\"protocol\":\"TCP\"}]}],\"podSelector\":{\"matchLabels\":{\"app\":\"db\"}},\"policyTypes\":[\"Ingress\",\"Egress\"]}}\n  creationTimestamp: \"TIME\"\n  generation: 1\n  name: allow-api\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID\nspec:\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          app: api\n    - namespaceSelector:\n        matchLabels:\n          team: ops\n    ports:\n    - port: 5432\n      protocol: TCP\n  podSelector:\n    matchLabels:\n      app: db\n  policyTypes:\n  - Ingress\n  - Egress",
+   0
+  ],
+  [
+   "kubectl delete netpol allow-api",
+   "networkpolicy.networking.k8s.io \"allow-api\" deleted from default namespace",
+   0
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name: pv1\nspec:\n  capacity:\n    storage: 1Gi\n  accessModes:\n  - ReadWriteOnce\n  hostPath:\n    path: /data\n  storageClassName: manual\n---\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: claim\nspec:\n  storageClassName: manual\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n      storage: 500Mi\nEOF",
+   "persistentvolume/pv1 created\npersistentvolumeclaim/claim created",
+   0
+  ],
+  [
+   "kubectl get pv pv1",
+   "NAME  CAPACITY  ACCESS MODES  RECLAIM POLICY  STATUS  CLAIM  STORAGECLASS  VOLUMEATTRIBUTESCLASS  REASON  AGE\npv1  1Gi  RWO  Retain  Bound  default/claim  manual  <unset>  AGE",
+   0
+  ],
+  [
+   "kubectl get pvc claim",
+   "NAME  STATUS  VOLUME  CAPACITY  ACCESS MODES  STORAGECLASS  VOLUMEATTRIBUTESCLASS  AGE\nclaim  Bound  pv1  1Gi  RWO  manual  <unset>  AGE",
+   0
+  ],
+  [
+   "kubectl get pvc claim -o yaml",
+   "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"v1\",\"kind\":\"PersistentVolumeClaim\",\"metadata\":{\"annotations\":{},\"name\":\"claim\",\"namespace\":\"default\"},\"spec\":{\"accessModes\":[\"ReadWriteOnce\"],\"resources\":{\"requests\":{\"storage\":\"500Mi\"}},\"storageClassName\":\"manual\"}}\n    pv.kubernetes.io/bind-completed: \"yes\"\n    pv.kubernetes.io/bound-by-controller: \"yes\"\n  creationTimestamp: \"TIME\"\n  finalizers:\n  - kubernetes.io/pvc-protection\n  name: claim\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n      storage: 500Mi\n  storageClassName: manual\n  volumeMode: Filesystem\n  volumeName: pv1\nstatus:\n  accessModes:\n  - ReadWriteOnce\n  capacity:\n    storage: 1Gi\n  conditions:\n  - lastProbeTime: null\n    lastTransitionTime: \"TIME\"\n    message: No pods are currently referencing this PVC\n    reason: NoPodsUsingPVC\n    status: \"True\"\n    type: Unused\n  phase: Bound",
+   0
+  ],
+  [
+   "kubectl patch pvc claim -p '{\"spec\":{\"accessModes\":[\"ReadWriteMany\"]}}'",
+   "The PersistentVolumeClaim \"claim\" is invalid: spec: Forbidden: spec is immutable after creation except resources.requests and volumeAttributesClassName for bound claims",
+   1
+  ],
+  [
+   "kubectl delete pvc claim",
+   "persistentvolumeclaim \"claim\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl get pv pv1 --no-headers",
+   "pv1  1Gi  RWO  Retain  Released  default/claim  manual  <unset>  AGE",
+   0
+  ],
+  [
+   "kubectl delete pv pv1",
+   "persistentvolume \"pv1\" deleted",
+   0
+  ],
+  [
+   "kubectl create ns secure",
+   "namespace/secure created",
+   0
+  ],
+  [
+   "kubectl label ns secure pod-security.kubernetes.io/enforce=restricted",
+   "namespace/secure labeled",
+   0
+  ],
+  [
+   "kubectl run x --image=nginx -n secure",
+   "Error from server (Forbidden): pods \"x\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"x\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"x\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"x\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"x\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")",
+   1
+  ],
+  [
+   "kubectl create deploy x --image=nginx -n secure",
+   "Warning: would violate PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"nginx\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"nginx\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"nginx\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"nginx\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")\ndeployment.apps/x created",
+   0
+  ],
+  [
+   "kubectl label ns secure pod-security.kubernetes.io/enforce=baseline --overwrite",
+   "namespace/secure labeled",
+   0
+  ],
+  [
+   "cat <<EOF | kubectl apply -n secure -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: priv\nspec:\n  hostNetwork: true\n  containers:\n  - name: c\n    image: nginx\n    securityContext:\n      privileged: true\nEOF",
+   "Error from server (Forbidden): error when creating \"STDIN\": pods \"priv\" is forbidden: violates PodSecurity \"baseline:latest\": host namespaces (hostNetwork=true), privileged (container \"c\" must not set securityContext.privileged=true)",
+   1
+  ],
+  [
+   "kubectl create ns limited",
+   "namespace/limited created",
+   0
+  ],
+  [
+   "kubectl create quota q --hard=pods=1,requests.cpu=1 -n limited",
+   "resourcequota/q created",
+   0
+  ],
+  [
+   "kubectl run a --image=nginx -n limited",
+   "Error from server (Forbidden): pods \"a\" is forbidden: failed quota: q: must specify requests.cpu for: a",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: LimitRange\nmetadata:\n  name: defaults\n  namespace: limited\nspec:\n  limits:\n  - type: Container\n    default:\n      cpu: 500m\n    defaultRequest:\n      cpu: 200m\n    max:\n      cpu: \"1\"\nEOF",
+   "limitrange/defaults created",
+   0
+  ],
+  [
+   "kubectl run a --image=nginx -n limited",
+   "pod/a created",
+   0
+  ],
+  [
+   "kubectl run b --image=nginx -n limited",
+   "Error from server (Forbidden): pods \"b\" is forbidden: exceeded quota: q, requested: pods=1, used: pods=1, limited: pods=1",
+   1
+  ],
+  [
+   "kubectl get pod a -n limited -o jsonpath='{.spec.containers[0].resources}'",
+   "{\"limits\":{\"cpu\":\"500m\"},\"requests\":{\"cpu\":\"200m\"}}",
+   0
+  ],
+  [
+   "kubectl get quota -n limited",
+   "NAME  REQUEST  LIMIT  AGE\nq  pods: 1/1, requests.cpu: 200m/1  AGE",
+   0
+  ],
+  [
+   "kubectl describe ns limited",
+   "Name:  limited\nLabels:  kubernetes.io/metadata.name=limited\nAnnotations:  <none>\nStatus:  Active\n\nResource Quotas\n  Name:  q\n  Resource  Used  Hard\n  --------  ---  ---\n  pods  1  1\n  requests.cpu  AGE  1\n\nResource Limits\n Type  Resource  Min  Max  Default Request  Default Limit  Max Limit/Request Ratio\n ----  --------  ---  ---  ---------------  -------------  -----------------------\n Container  cpu  -  1  AGE  AGE  -",
+   0
+  ],
+  [
+   "kubectl create deploy big --image=nginx --replicas=1",
+   "deployment.apps/big created",
+   0
+  ],
+  [
+   "kubectl set resources deploy big --requests=cpu=64",
+   "deployment.apps/big resource requirements updated",
+   0
+  ],
+  [
+   "kubectl get deploy big",
+   "NAME  READY  UP-TO-DATE  AVAILABLE  AGE\nbig  1/1  1  1  AGE",
+   0
+  ],
+  [
+   "kubectl create deploy keep --image=nginx --replicas=1",
+   "deployment.apps/keep created",
+   0
+  ],
+  [
+   "kubectl create pdb keep --selector=app=keep --min-available=1",
+   "poddisruptionbudget.policy/keep created",
+   0
+  ],
+  [
+   "kubectl describe pdb keep",
+   "Name:  keep\nNamespace:  default\nMin available:  1\nSelector:  app=keep\nStatus:\n  Allowed disruptions:  0\n  Current:  1\n  Desired:  1\n  Total:  1\nEvents:  <none>",
+   0
+  ],
+  [
+   "kubectl run lone --image=nginx",
+   "pod/lone created",
+   0
+  ],
+  [
+   "kubectl delete deploy big keep",
+   "deployment.apps \"big\" deleted from default namespace\ndeployment.apps \"keep\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete pdb keep",
+   "poddisruptionbudget.policy \"keep\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl patch svc svc -p '{\"spec\":{\"type\":\"NodePort\",\"ports\":[{\"port\":80,\"nodePort\":30090}]}}'",
+   "service/svc patched",
+   0
+  ],
+  [
+   "kubectl get svc svc",
+   "NAME  TYPE  CLUSTER-IP  EXTERNAL-IP  PORT(S)  AGE\nsvc  NodePort  IP  <none>  80:30090/TCP  AGE",
+   0
+  ],
+  [
+   "kubectl patch deploy web -p '{\"spec\":{\"selector\":{\"matchLabels\":{\"app\":\"z\"}}}}'",
+   "The Deployment \"web\" is invalid:\n* spec.template.metadata.labels: Invalid value: {\"app\":\"web\"}: `selector` does not match template `labels`\n* spec.selector: Invalid value: {\"matchLabels\":{\"app\":\"z\"}}: field is immutable",
+   1
+  ],
+  [
+   "kubectl patch deploy web --type=json -p '[{\"op\":\"remove\",\"path\":\"/spec/nope\"}]'",
+   "The request is invalid: the server rejected our request due to an error in our request",
+   1
+  ],
+  [
+   "kubectl patch deploy web -p '{\"spec\":{\"replicaz\":1}}'",
+   "Warning: unknown field \"spec.replicaz\"\ndeployment.apps/web patched (no change)",
+   0
+  ],
+  [
+   "kubectl get deploy web -o yaml",
+   "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  annotations:\n    deployment.kubernetes.io/revision: \"1\"\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"apps/v1\",\"kind\":\"Deployment\",\"metadata\":{\"annotations\":{},\"labels\":{\"app\":\"web\"},\"name\":\"web\",\"namespace\":\"default\"},\"spec\":{\"replicas\":2,\"selector\":{\"matchLabels\":{\"app\":\"web\"}},\"template\":{\"metadata\":{\"labels\":{\"app\":\"web\"}},\"spec\":{\"containers\":[{\"env\":[{\"name\":\"MODE\",\"value\":\"prod\"},{\"name\":\"COLOR\",\"valueFrom\":{\"configMapKeyRef\":{\"key\":\"color\",\"name\":\"app\",\"optional\":true}}}],\"image\":\"nginx:1.27\",\"livenessProbe\":{\"periodSeconds\":5,\"tcpSocket\":{\"port\":\"http\"}},\"name\":\"nginx\",\"ports\":[{\"containerPort\":80,\"name\":\"http\"}],\"readinessProbe\":{\"httpGet\":{\"path\":\"/\",\"port\":80}},\"resources\":{\"limits\":{\"memory\":\"128Mi\"},\"requests\":{\"cpu\":\"100m\",\"memory\":\"64Mi\"}},\"volumeMounts\":[{\"mountPath\":\"/tmp\",\"name\":\"tmp\"},{\"mountPath\":\"/etc/conf\",\"name\":\"conf\",\"readOnly\":true}]}],\"volumes\":[{\"emptyDir\":{},\"name\":\"tmp\"},{\"configMap\":{\"name\":\"app\",\"optional\":true},\"name\":\"conf\"}]}}}}\n  creationTimestamp: \"TIME\"\n  generation: 1\n  labels:\n    app: web\n  name: web\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID\nspec:\n  progressDeadlineSeconds: 600\n  replicas: 2\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: web\n  strategy:\n    rollingUpdate:\n      maxSurge: 25%\n      maxUnavailable: 25%\n    type: RollingUpdate\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - env:\n        - name: MODE\n          value: prod\n        - name: COLOR\n          valueFrom:\n            configMapKeyRef:\n              key: color\n              name: app\n              optional: true\n        image: nginx:1.27\n        imagePullPolicy: IfNotPresent\n        livenessProbe:\n          failureThreshold: 3\n          periodSeconds: 5\n          successThreshold: 1\n          tcpSocket:\n            port: http\n          timeoutSeconds: 1\n        name: nginx\n        ports:\n        - containerPort: 80\n          name: http\n          protocol: TCP\n        readinessProbe:\n          failureThreshold: 3\n          httpGet:\n            path: /\n            port: 80\n            scheme: HTTP\n          periodSeconds: 10\n          successThreshold: 1\n          timeoutSeconds: 1\n        resources:\n          limits:\n            memory: 128Mi\n          requests:\n            cpu: AGE\n            memory: 64Mi\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n        volumeMounts:\n        - mountPath: /tmp\n          name: tmp\n        - mountPath: /etc/conf\n          name: conf\n          readOnly: true\n      dnsPolicy: ClusterFirst\n      restartPolicy: Always\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30\n      volumes:\n      - emptyDir: {}\n        name: tmp\n      - configMap:\n          defaultMode: 420\n          name: app\n          optional: true\n        name: conf\nstatus:\n  availableReplicas: 2\n  conditions:\n  - lastTransitionTime: \"TIME\"\n    lastUpdateTime: \"TIME\"\n    message: Deployment has minimum availability.\n    reason: MinimumReplicasAvailable\n    status: \"True\"\n    type: Available\n  - lastTransitionTime: \"TIME\"\n    lastUpdateTime: \"TIME\"\n    message: ReplicaSet \"web-RS\" has successfully progressed.\n    reason: NewReplicaSetAvailable\n    status: \"True\"\n    type: Progressing\n  observedGeneration: 1\n  readyReplicas: 2\n  replicas: 2\n  terminatingReplicas: 0\n  updatedReplicas: 2",
+   0
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: apps/v1\nkind: DaemonSet\nmetadata:\n  name: ds\nspec:\n  selector:\n    matchLabels:\n      a: ds\n  template:\n    metadata:\n      labels:\n        a: ds\n    spec:\n      containers:\n      - name: c\n        image: nginx\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: ss\nspec:\n  serviceName: ss\n  replicas: 2\n  selector:\n    matchLabels:\n      a: ss\n  template:\n    metadata:\n      labels:\n        a: ss\n    spec:\n      containers:\n      - name: c\n        image: nginx\n---\napiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: cj\nspec:\n  schedule: \"*/5 * * * *\"\n  jobTemplate:\n    spec:\n      template:\n        spec:\n          restartPolicy: Never\n          containers:\n          - name: c\n            image: busybox\n            command: [\"sh\", \"-c\", \"date; sleep 5\"]\n---\napiVersion: storage.k8s.io/v1\nkind: StorageClass\nmetadata:\n  name: zsc\nprovisioner: rancher.io/local-path\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: ing\nspec:\n  ingressClassName: x\n  tls:\n  - hosts: [a.b]\n    secretName: s\n  rules:\n  - host: a.b\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: sv\n            port:\n              number: 80\n      - path: /no\n        pathType: Exact\n        backend:\n          service:\n            name: none\n            port:\n              number: 80\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: sv\nspec:\n  selector:\n    a: ss\n  ports:\n  - port: 80\n    name: web\n  - port: 443\n    name: tls\n    targetPort: 8443\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: big\nspec:\n  containers:\n  - name: c\n    image: busybox\n    resources:\n      requests:\n        cpu: \"50\"\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: sel\n  labels:\n    b: x\n  annotations:\n    note: hi there\nspec:\n  nodeSelector:\n    x: z\n    w: z\n  securityContext:\n    runAsUser: 5\n    seccompProfile:\n      type: RuntimeDefault\n  tolerations:\n  - key: k\n    operator: Equal\n    value: v\n    effect: NoSchedule\n  - key: z\n    operator: Exists\n  initContainers:\n  - name: i\n    image: busybox\n    args: [\"a\", \"b\"]\n  containers:\n  - name: c\n    image: busybox\n    ports:\n    - containerPort: 80\n      name: aa\n    - containerPort: 81\n    envFrom:\n    - secretRef:\n        name: zz\n    - configMapRef:\n        name: zc\n        optional: true\n      prefix: P_\n    env:\n    - name: M\n      valueFrom:\n        fieldRef:\n          fieldPath: status.podIP\n    - name: S\n      valueFrom:\n        secretKeyRef:\n          name: a\n          key: b\n    startupProbe:\n      exec:\n        command: [ls, /tmp]\n    livenessProbe:\n      httpGet:\n        path: /x\n        port: aa\n        scheme: HTTPS\n      initialDelaySeconds: 3\n    volumeMounts:\n    - name: s\n      mountPath: /s\n      subPath: q\n      readOnly: true\n    - name: e\n      mountPath: /e\n  volumes:\n  - name: s\n    secret:\n      secretName: ss\n      optional: true\n      defaultMode: 0400\n  - name: e\n    emptyDir:\n      medium: Memory\n      sizeLimit: 1Gi\n  - name: hp\n    hostPath:\n      path: /p\n      type: Directory\nEOF",
+   "daemonset.apps/ds created\nstatefulset.apps/ss created\ncronjob.batch/cj created\nstorageclass.storage.k8s.io/zsc created\ningress.networking.k8s.io/ing created\nservice/sv created\npod/big created\npod/sel created",
+   0
+  ],
+  [
+   "kubectl get ds,sts,cj,sc zsc -o wide",
+   "NAME  PROVISIONER  RECLAIMPOLICY  VOLUMEBINDINGMODE  ALLOWVOLUMEEXPANSION  AGE\nzsc  rancher.io/local-path  Delete  Immediate  false  AGE\nError from server (NotFound): daemonsets.apps \"zsc\" not found\nError from server (NotFound): statefulsets.apps \"zsc\" not found\nError from server (NotFound): cronjobs.batch \"zsc\" not found",
+   1
+  ],
+  [
+   "kubectl get ds ds",
+   "NAME  DESIRED  CURRENT  READY  UP-TO-DATE  AVAILABLE  NODE SELECTOR  AGE\nds  2  2  2  2  2  <none>  AGE",
+   0
+  ],
+  [
+   "kubectl get sts ss",
+   "NAME  READY  AGE\nss  2/2  AGE",
+   0
+  ],
+  [
+   "kubectl get cj cj",
+   "NAME  SCHEDULE  TIMEZONE  SUSPEND  ACTIVE  LAST SCHEDULE  AGE\ncj  */5 * * * *  <none>  False  0  <none>  AGE",
+   0
+  ],
+  [
+   "kubectl get sc zsc",
+   "NAME  PROVISIONER  RECLAIMPOLICY  VOLUMEBINDINGMODE  ALLOWVOLUMEEXPANSION  AGE\nzsc  rancher.io/local-path  Delete  Immediate  false  AGE",
+   0
+  ],
+  [
+   "kubectl get ing ing",
+   "NAME  CLASS  HOSTS  ADDRESS  PORTS  AGE\ning  x  a.b  80, 443  AGE",
+   0
+  ],
+  [
+   "kubectl describe ds ds",
+   "Name:  ds\nNamespace:  default\nSelector:  a=ds\nNode-Selector:  <none>\nLabels:  <none>\nAnnotations:  deprecated.daemonset.template.generation: 1\nDesired Number of Nodes Scheduled: 2\nCurrent Number of Nodes Scheduled: 2\nNumber of Nodes Scheduled with Up-to-date Pods: 2\nNumber of Nodes Scheduled with Available Pods: 2\nNumber of Nodes Misscheduled: 0\nPods Status:  2 Running / 0 Waiting / 0 Succeeded / 0 Failed\nPod Template:\n  Labels:  a=ds\n  Containers:\n  c:\n  Image:  nginx\n  Port:  <none>\n  Host Port:  <none>\n  Environment:  <none>\n  Mounts:  <none>\n  Volumes:  <none>\n  Node-Selectors:  <none>\n  Tolerations:  <none>\nEvents:\n  Type  Reason  Age  From  Message\n  ----  ------  ----  ----  -------\n  Normal  SuccessfulCreate  AGE  daemonset-controller  Created pod: ds-X\n  Normal  SuccessfulCreate  AGE  daemonset-controller  Created pod: ds-X",
+   0
+  ],
+  [
+   "kubectl describe sts ss",
+   "Name:  ss\nNamespace:  default\nCreationTimestamp:  TIME\nSelector:  a=ss\nLabels:  <none>\nAnnotations:  <none>\nService Name:  ss\nPod Management Policy:  OrderedReady\nReplicas:  2 desired | 2 total\nUpdate Strategy:  RollingUpdate\n  Partition:  0\n  MaxUnavailable:  1\nPersistent Volume Claim Retention Policy:\n  WhenDeleted:  Retain\n  WhenScaled:  Retain\nPods Status:  2 Running / 0 Waiting / 0 Succeeded / 0 Failed\nPod Template:\n  Labels:  a=ss\n  Containers:\n  c:\n  Image:  nginx\n  Port:  <none>\n  Host Port:  <none>\n  Environment:  <none>\n  Mounts:  <none>\n  Volumes:  <none>\n  Node-Selectors:  <none>\n  Tolerations:  <none>\nVolume Claims:  <none>\nEvents:\n  Type  Reason  Age  From  Message\n  ----  ------  ----  ----  -------\n  Normal  SuccessfulCreate  AGE  statefulset-controller  Create Pod ss-0 in StatefulSet ss successful\n  Normal  SuccessfulCreate  AGE  statefulset-controller  Create Pod ss-1 in StatefulSet ss successful",
+   0
+  ],
+  [
+   "kubectl describe cj cj",
+   "Name:  cj\nNamespace:  default\nLabels:  <none>\nAnnotations:  <none>\nSchedule:  */5 * * * *\nConcurrency Policy:  Allow\nSuspend:  False\nTime Zone:  <unset>\nSuccessful Job History Limit:  3\nFailed Job History Limit:  1\nStarting Deadline Seconds:  <unset>\nSelector:  <unset>\nParallelism:  <unset>\nCompletions:  <unset>\nPod Template:\n  Labels:  <none>\n  Containers:\n  c:\n  Image:  busybox\n  Port:  <none>\n  Host Port:  <none>\n  Command:\n  sh\n  -c\n  date; sleep 5\n  Environment:  <none>\n  Mounts:  <none>\n  Volumes:  <none>\n  Node-Selectors:  <none>\n  Tolerations:  <none>\nLast Schedule Time:  <unset>\nActive Jobs:  <none>\nEvents:  <none>",
+   0
+  ],
+  [
+   "kubectl describe sc zsc",
+   "Name:  zsc\nIsDefaultClass:  No\nAnnotations:  kubectl.kubernetes.io/last-applied-configuration={\"apiVersion\":\"storage.k8s.io/v1\",\"kind\":\"StorageClass\",\"metadata\":{\"annotations\":{},\"name\":\"zsc\"},\"provisioner\":\"rancher.io/local-path\"}\n\nProvisioner:  rancher.io/local-path\nParameters:  <none>\nAllowVolumeExpansion:  <unset>\nMountOptions:  <none>\nReclaimPolicy:  Delete\nVolumeBindingMode:  Immediate\nEvents:  <none>",
+   0
+  ],
+  [
+   "kubectl describe ing ing",
+   "Name:  ing\nLabels:  <none>\nNamespace:  default\nAddress:\nIngress Class:  x\nDefault backend:  <default>\nTLS:\n  s terminates a.b\nRules:\n  Host  Path  Backends\n  ----  ----  --------\n  a.b\n  /  sv:80 (IP:80,IP:80)\n  /no  none:80 (<error: services \"none\" not found>)\nAnnotations:  <none>\nEvents:  <none>",
+   0
+  ],
+  [
+   "kubectl describe svc sv",
+   "Name:  sv\nNamespace:  default\nLabels:  <none>\nAnnotations:  <none>\nSelector:  a=ss\nType:  ClusterIP\nIP Family Policy:  SingleStack\nIP Families:  IPv4\nIP:  IP\nIPs:  IP\nPort:  web  80/TCP\nTargetPort:  80/TCP\nEndpoints:  IP:80,IP:80\nPort:  tls  443/TCP\nTargetPort:  8443/TCP\nEndpoints:  IP:8443,IP:8443\nSession Affinity:  None\nInternal Traffic Policy:  Cluster\nEvents:  <none>",
+   0
+  ],
+  [
+   "kubectl describe pod big",
+   "Name:  big\nNamespace:  default\nPriority:  0\nService Account:  default\nNode:  <none>\nLabels:  <none>\nAnnotations:  <none>\nStatus:  Pending\nIP:\nIPs:  <none>\nContainers:\n  c:\n  Image:  busybox\n  Port:  <none>\n  Host Port:  <none>\n  Requests:\n  cpu:  50\n  Environment:  <none>\n  Mounts:\n  /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-X (ro)\nConditions:\n  Type  Status\n  PodScheduled  False\nVolumes:\n  kube-api-access-X:\n  Type:  Projected (a volume that contains injected data from multiple sources)\n  TokenExpirationSeconds:  3607\n  ConfigMapName:  kube-root-ca.crt\n  Optional:  false\n  DownwardAPI:  true\nQoS Class:  Burstable\nNode-Selectors:  <none>\nTolerations:  node.kubernetes.io/not-ready:NoExecute op=Exists for AGE\n  node.kubernetes.io/unreachable:NoExecute op=Exists for AGE\nEvents:\n  Type  Reason  Age  From  Message\n  ----  ------  ----  ----  -------\n  Warning  FailedScheduling  AGE  default-scheduler  0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 Insufficient cpu. preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.",
+   0
+  ],
+  [
+   "kubectl describe pod sel",
+   "Name:  sel\nNamespace:  default\nPriority:  0\nService Account:  default\nNode:  <none>\nLabels:  b=x\nAnnotations:  note: hi there\nStatus:  Pending\nSeccompProfile:  RuntimeDefault\nIP:\nIPs:  <none>\nInit Containers:\n  i:\n  Image:  busybox\n  Port:  <none>\n  Host Port:  <none>\n  Args:\n  a\n  b\n  Environment:  <none>\n  Mounts:\n  /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-X (ro)\nContainers:\n  c:\n  Image:  busybox\n  Ports:  80/TCP (aa), 81/TCP\n  Host Ports:  0/TCP (aa), 0/TCP\n  Liveness:  http-get https://:aa/x delay=3s timeout=1s period=10s successThreshold=1 failureThreshold=3\n  Startup:  exec [ls /tmp] delay=0s timeout=1s period=10s successThreshold=1 failureThreshold=3\n  Environment Variables from:\n  zz  Secret  Optional: false\n  zc  ConfigMap with prefix 'P_'  Optional: true\n  Environment:\n  M:  (v1:status.podIP)\n  S:  <set to the key 'b' in secret 'a'>  Optional: false\n  Mounts:\n  /e from e (rw)\n  /s from s (ro,path=\"q\")\n  /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-X (ro)\nConditions:\n  Type  Status\n  PodScheduled  False\nVolumes:\n  s:\n  Type:  Secret (a volume populated by a Secret)\n  SecretName:  ss\n  Optional:  true\n  e:\n  Type:  EmptyDir (a temporary directory that shares a pod's lifetime)\n  Medium:  Memory\n  SizeLimit:  1Gi\n  hp:\n  Type:  HostPath (bare host directory volume)\n  Path:  /p\n  HostPathType:  Directory\n  kube-api-access-X:\n  Type:  Projected (a volume that contains injected data from multiple sources)\n  TokenExpirationSeconds:  3607\n  ConfigMapName:  kube-root-ca.crt\n  Optional:  false\n  DownwardAPI:  true\nQoS Class:  BestEffort\nNode-Selectors:  w=z\n  x=z\nTolerations:  k=v:NoSchedule\n  node.kubernetes.io/not-ready:NoExecute op=Exists for AGE\n  node.kubernetes.io/unreachable:NoExecute op=Exists for AGE\n  z op=Exists\nEvents:\n  Type  Reason  Age  From  Message\n  ----  ------  ----  ----  -------\n  Warning  FailedScheduling  AGE  default-scheduler  0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 node(s) didn't match Pod's node affinity/selector. preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.",
+   0
+  ],
+  [
+   "kubectl get pod sel -o yaml",
+   "apiVersion: v1\nkind: Pod\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"v1\",\"kind\":\"Pod\",\"metadata\":{\"annotations\":{\"note\":\"hi there\"},\"labels\":{\"b\":\"x\"},\"name\":\"sel\",\"namespace\":\"default\"},\"spec\":{\"containers\":[{\"env\":[{\"name\":\"M\",\"valueFrom\":{\"fieldRef\":{\"fieldPath\":\"status.podIP\"}}},{\"name\":\"S\",\"valueFrom\":{\"secretKeyRef\":{\"key\":\"b\",\"name\":\"a\"}}}],\"envFrom\":[{\"secretRef\":{\"name\":\"zz\"}},{\"configMapRef\":{\"name\":\"zc\",\"optional\":true},\"prefix\":\"P_\"}],\"image\":\"busybox\",\"livenessProbe\":{\"httpGet\":{\"path\":\"/x\",\"port\":\"aa\",\"scheme\":\"HTTPS\"},\"initialDelaySeconds\":3},\"name\":\"c\",\"ports\":[{\"containerPort\":80,\"name\":\"aa\"},{\"containerPort\":81}],\"startupProbe\":{\"exec\":{\"command\":[\"ls\",\"/tmp\"]}},\"volumeMounts\":[{\"mountPath\":\"/s\",\"name\":\"s\",\"readOnly\":true,\"subPath\":\"q\"},{\"mountPath\":\"/e\",\"name\":\"e\"}]}],\"initContainers\":[{\"args\":[\"a\",\"b\"],\"image\":\"busybox\",\"name\":\"i\"}],\"nodeSelector\":{\"w\":\"z\",\"x\":\"z\"},\"securityContext\":{\"runAsUser\":5,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}},\"tolerations\":[{\"effect\":\"NoSchedule\",\"key\":\"k\",\"operator\":\"Equal\",\"value\":\"v\"},{\"key\":\"z\",\"operator\":\"Exists\"}],\"volumes\":[{\"name\":\"s\",\"secret\":{\"defaultMode\":256,\"optional\":true,\"secretName\":\"ss\"}},{\"emptyDir\":{\"medium\":\"Memory\",\"sizeLimit\":\"1Gi\"},\"name\":\"e\"},{\"hostPath\":{\"path\":\"/p\",\"type\":\"Directory\"},\"name\":\"hp\"}]}}\n    note: hi there\n  creationTimestamp: \"TIME\"\n  generation: 1\n  labels:\n    b: x\n  name: sel\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID\nspec:\n  containers:\n  - env:\n    - name: M\n      valueFrom:\n        fieldRef:\n          apiVersion: v1\n          fieldPath: status.podIP\n    - name: S\n      valueFrom:\n        secretKeyRef:\n          key: b\n          name: a\n    envFrom:\n    - secretRef:\n        name: zz\n    - configMapRef:\n        name: zc\n        optional: true\n      prefix: P_\n    image: busybox\n    imagePullPolicy: Always\n    livenessProbe:\n      failureThreshold: 3\n      httpGet:\n        path: /x\n        port: aa\n        scheme: HTTPS\n      initialDelaySeconds: 3\n      periodSeconds: 10\n      successThreshold: 1\n      timeoutSeconds: 1\n    name: c\n    ports:\n    - containerPort: 80\n      name: aa\n      protocol: TCP\n    - containerPort: 81\n      protocol: TCP\n    resources: {}\n    startupProbe:\n      exec:\n        command:\n        - ls\n        - /tmp\n      failureThreshold: 3\n      periodSeconds: 10\n      successThreshold: 1\n      timeoutSeconds: 1\n    terminationMessagePath: /dev/termination-log\n    terminationMessagePolicy: File\n    volumeMounts:\n    - mountPath: /s\n      name: s\n      readOnly: true\n      subPath: q\n    - mountPath: /e\n      name: e\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-X\n      readOnly: true\n  dnsPolicy: ClusterFirst\n  enableServiceLinks: true\n  initContainers:\n  - args:\n    - a\n    - b\n    image: busybox\n    imagePullPolicy: Always\n    name: i\n    resources: {}\n    terminationMessagePath: /dev/termination-log\n    terminationMessagePolicy: File\n    volumeMounts:\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-X\n      readOnly: true\n  nodeSelector:\n    w: z\n    x: z\n  preemptionPolicy: PreemptLowerPriority\n  priority: 0\n  restartPolicy: Always\n  schedulerName: default-scheduler\n  securityContext:\n    runAsUser: 5\n    seccompProfile:\n      type: RuntimeDefault\n  serviceAccount: default\n  serviceAccountName: default\n  terminationGracePeriodSeconds: 30\n  tolerations:\n  - effect: NoSchedule\n    key: k\n    operator: Equal\n    value: v\n  - key: z\n    operator: Exists\n  - effect: NoExecute\n    key: node.kubernetes.io/not-ready\n    operator: Exists\n    tolerationSeconds: 300\n  - effect: NoExecute\n    key: node.kubernetes.io/unreachable\n    operator: Exists\n    tolerationSeconds: 300\n  volumes:\n  - name: s\n    secret:\n      defaultMode: 256\n      optional: true\n      secretName: ss\n  - emptyDir:\n      medium: Memory\n      sizeLimit: 1Gi\n    name: e\n  - hostPath:\n      path: /p\n      type: Directory\n    name: hp\n  - name: kube-api-access-X\n    projected:\n      defaultMode: 420\n      sources:\n      - serviceAccountToken:\n          expirationSeconds: 3607\n          path: token\n      - configMap:\n          items:\n          - key: ca.crt\n            path: ca.crt\n          name: kube-root-ca.crt\n      - downwardAPI:\n          items:\n          - fieldRef:\n              apiVersion: v1\n              fieldPath: metadata.namespace\n            path: namespace",
+   0
+  ],
+  [
+   "kubectl get pod big sel",
+   "NAME  READY  STATUS  RESTARTS  AGE\nbig  0/1  Pending  0  AGE\nsel  0/1  Pending  0  AGE",
+   0
+  ],
+  [
+   "kubectl get ds ds -o yaml",
+   "apiVersion: apps/v1\nkind: DaemonSet\nmetadata:\n  annotations:\n    deprecated.daemonset.template.generation: \"1\"\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"apps/v1\",\"kind\":\"DaemonSet\",\"metadata\":{\"annotations\":{},\"name\":\"ds\",\"namespace\":\"default\"},\"spec\":{\"selector\":{\"matchLabels\":{\"a\":\"ds\"}},\"template\":{\"metadata\":{\"labels\":{\"a\":\"ds\"}},\"spec\":{\"containers\":[{\"image\":\"nginx\",\"name\":\"c\"}]}}}}\n  creationTimestamp: \"TIME\"\n  generation: 1\n  name: ds\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID\nspec:\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      a: ds\n  template:\n    metadata:\n      labels:\n        a: ds\n    spec:\n      containers:\n      - image: nginx\n        imagePullPolicy: Always\n        name: c\n        resources: {}\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n      dnsPolicy: ClusterFirst\n      restartPolicy: Always\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30\n  updateStrategy:\n    rollingUpdate:\n      maxSurge: 0\n      maxUnavailable: 1\n    type: RollingUpdate\nstatus:\n  currentNumberScheduled: 2\n  desiredNumberScheduled: 2\n  numberAvailable: 2\n  numberMisscheduled: 0\n  numberReady: 2\n  observedGeneration: 1\n  updatedNumberScheduled: 2",
+   0
+  ],
+  [
+   "kubectl get sts ss -o yaml",
+   "apiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"apps/v1\",\"kind\":\"StatefulSet\",\"metadata\":{\"annotations\":{},\"name\":\"ss\",\"namespace\":\"default\"},\"spec\":{\"replicas\":2,\"selector\":{\"matchLabels\":{\"a\":\"ss\"}},\"serviceName\":\"ss\",\"template\":{\"metadata\":{\"labels\":{\"a\":\"ss\"}},\"spec\":{\"containers\":[{\"image\":\"nginx\",\"name\":\"c\"}]}}}}\n  creationTimestamp: \"TIME\"\n  generation: 1\n  name: ss\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID\nspec:\n  persistentVolumeClaimRetentionPolicy:\n    whenDeleted: Retain\n    whenScaled: Retain\n  podManagementPolicy: OrderedReady\n  replicas: 2\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      a: ss\n  serviceName: ss\n  template:\n    metadata:\n      labels:\n        a: ss\n    spec:\n      containers:\n      - image: nginx\n        imagePullPolicy: Always\n        name: c\n        resources: {}\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n      dnsPolicy: ClusterFirst\n      restartPolicy: Always\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30\n  updateStrategy:\n    rollingUpdate:\n      maxUnavailable: 1\n      partition: 0\n    type: RollingUpdate\nstatus:\n  availableReplicas: 2\n  collisionCount: 0\n  currentReplicas: 2\n  currentRevision: ss-X\n  observedGeneration: 1\n  readyReplicas: 2\n  replicas: 2\n  updateRevision: ss-X\n  updatedReplicas: 2",
+   0
+  ],
+  [
+   "kubectl get cj cj -o yaml",
+   "apiVersion: batch/v1\nkind: CronJob\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"batch/v1\",\"kind\":\"CronJob\",\"metadata\":{\"annotations\":{},\"name\":\"cj\",\"namespace\":\"default\"},\"spec\":{\"jobTemplate\":{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"command\":[\"sh\",\"-c\",\"date; sleep 5\"],\"image\":\"busybox\",\"name\":\"c\"}],\"restartPolicy\":\"Never\"}}}},\"schedule\":\"*/5 * * * *\"}}\n  creationTimestamp: \"TIME\"\n  generation: 1\n  name: cj\n  namespace: default\n  resourceVersion: \"N\"\n  uid: UID\nspec:\n  concurrencyPolicy: Allow\n  failedJobsHistoryLimit: 1\n  jobTemplate:\n    metadata: {}\n    spec:\n      template:\n        metadata: {}\n        spec:\n          containers:\n          - command:\n            - sh\n            - -c\n            - date; sleep 5\n            image: busybox\n            imagePullPolicy: Always\n            name: c\n            resources: {}\n            terminationMessagePath: /dev/termination-log\n            terminationMessagePolicy: File\n          dnsPolicy: ClusterFirst\n          restartPolicy: Never\n          schedulerName: default-scheduler\n          securityContext: {}\n          terminationGracePeriodSeconds: 30\n  schedule: '*/5 * * * *'\n  successfulJobsHistoryLimit: 3\n  suspend: false\nstatus: {}",
+   0
+  ],
+  [
+   "kubectl rollout status sts/ss",
+   "partitioned roll out complete: 2 new pods have been updated...",
+   0
+  ],
+  [
+   "kubectl rollout status ds/ds",
+   "daemon set \"ds\" successfully rolled out",
+   0
+  ],
+  [
+   "kubectl create job jj --from=cronjob/cj",
+   "job.batch/jj created",
+   0
+  ],
+  [
+   "kubectl get job jj -o yaml",
+   "apiVersion: batch/v1\nkind: Job\nmetadata:\n  annotations:\n    cronjob.kubernetes.io/instantiate: manual\n  creationTimestamp: \"TIME\"\n  generation: 1\n  labels:\n    batch.kubernetes.io/controller-uid=UID\n    batch.kubernetes.io/job-name: jj\n    controller-uid=UID\n    job-name: jj\n  name: jj\n  namespace: default\n  ownerReferences:\n  - apiVersion: batch/v1\n    controller: true\n    kind: CronJob\n    name: cj\n    uid: UID\n  resourceVersion: \"N\"\n  uid: UID\nspec:\n  backoffLimit: 6\n  completionMode: NonIndexed\n  completions: 1\n  manualSelector: false\n  parallelism: 1\n  podReplacementPolicy: TerminatingOrFailed\n  selector:\n    matchLabels:\n      batch.kubernetes.io/controller-uid=UID\n  suspend: false\n  template:\n    metadata:\n      labels:\n        batch.kubernetes.io/controller-uid=UID\n        batch.kubernetes.io/job-name: jj\n        controller-uid=UID\n        job-name: jj\n    spec:\n      containers:\n      - command:\n        - sh\n        - -c\n        - date; sleep 5\n        image: busybox\n        imagePullPolicy: Always\n        name: c\n        resources: {}\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n      dnsPolicy: ClusterFirst\n      restartPolicy: Never\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30\nstatus:\n  completionTime: \"TIME\"\n  conditions:\n  - lastProbeTime: \"TIME\"\n    lastTransitionTime: \"TIME\"\n    message: Reached expected number of succeeded pods\n    reason: CompletionsReached\n    status: \"True\"\n    type: SuccessCriteriaMet\n  - lastProbeTime: \"TIME\"\n    lastTransitionTime: \"TIME\"\n    message: Reached expected number of succeeded pods\n    reason: CompletionsReached\n    status: \"True\"\n    type: Complete\n  ready: 0\n  startTime: \"TIME\"\n  succeeded: 1\n  terminating: 0\n  uncountedTerminatedPods: {}",
+   0
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: bools\ndata:\n  a: yes\nEOF",
+   "Error from server (BadRequest): error when creating \"STDIN\": ConfigMap in version \"v1\" cannot be handled as a ConfigMap: json: cannot unmarshal bool into Go struct field ConfigMap.data of type string",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: bools\n  labels:\n    on: \"1\"\n    a: 5\ndata:\n  a: \"yes\"\nEOF",
+   "error: unable to decode \"STDIN\": json: cannot unmarshal number into Go struct field ObjectMeta.metadata.labels of type string",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: tab\ndata:\n\ta: b\nEOF",
+   "error: error parsing STDIN: error converting YAML to JSON: yaml: line 6: found character that cannot start any token",
+   1
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: dup\ndata:\n  a: b\n  a: c\nEOF",
+   "configmap/dup created",
+   0
+  ],
+  [
+   "cat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: ConfigMap\nmetadata:\n name: indent\n  labels:\n    a: b\nEOF",
+   "error: error parsing STDIN: error converting YAML to JSON: yaml: line 5: mapping values are not allowed in this context",
+   1
+  ],
+  [
+   "kubectl label ns default pod-security.kubernetes.io/warn=restricted",
+   "namespace/default labeled",
+   0
+  ],
+  [
+   "kubectl create deploy warned --image=nginx",
+   "Warning: would violate PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"nginx\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"nginx\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"nginx\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"nginx\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")\ndeployment.apps/warned created",
+   0
+  ],
+  [
+   "kubectl run warned --image=nginx",
+   "Warning: would violate PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"warned\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"warned\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"warned\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"warned\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")\npod/warned created",
+   0
+  ],
+  [
+   "kubectl label ns default pod-security.kubernetes.io/warn-",
+   "namespace/default unlabeled",
+   0
+  ],
+  [
+   "kubectl label ns default pod-security.kubernetes.io/enforce=bogus",
+   "The Namespace \"default\" is invalid: metadata.labels[pod-security.kubernetes.io/enforce]: Invalid value: \"bogus\": must be one of privileged, baseline, restricted",
+   1
+  ],
+  [
+   "kubectl delete pod warned",
+   "pod \"warned\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete deploy warned",
+   "deployment.apps \"warned\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete ds,sts,cj,ing,svc,job ds ss cj ing sv jj",
+   "daemonset.apps \"ds\" deleted from default namespace\nstatefulset.apps \"ss\" deleted from default namespace\ncronjob.batch \"cj\" deleted from default namespace\ningress.networking.k8s.io \"ing\" deleted from default namespace\nservice \"sv\" deleted from default namespace\nError from server (NotFound): daemonsets.apps \"ss\" not found\nError from server (NotFound): daemonsets.apps \"cj\" not found\nError from server (NotFound): daemonsets.apps \"ing\" not found\nError from server (NotFound): daemonsets.apps \"sv\" not found\nError from server (NotFound): daemonsets.apps \"jj\" not found\nError from server (NotFound): statefulsets.apps \"ds\" not found\nError from server (NotFound): statefulsets.apps \"cj\" not found\nError from server (NotFound): statefulsets.apps \"ing\" not found\nError from server (NotFound): statefulsets.apps \"sv\" not found\nError from server (NotFound): statefulsets.apps \"jj\" not found\nError from server (NotFound): cronjobs.batch \"ds\" not found\nError from server (NotFound): cronjobs.batch \"ss\" not found\nError from server (NotFound): cronjobs.batch \"ing\" not found\nError from server (NotFound): cronjobs.batch \"sv\" not found\nError from server (NotFound): cronjobs.batch \"jj\" not found\nError from server (NotFound): ingresses.networking.k8s.io \"ds\" not found\nError from server (NotFound): ingresses.networking.k8s.io \"ss\" not found\nError from server (NotFound): ingresses.networking.k8s.io \"cj\" not found\nError from server (NotFound): ingresses.networking.k8s.io \"sv\" not found\nError from server (NotFound): ingresses.networking.k8s.io \"jj\" not found\nError from server (NotFound): services \"ds\" not found\nError from server (NotFound): services \"ss\" not found\nError from server (NotFound): services \"cj\" not found\nError from server (NotFound): services \"ing\" not found\nError from server (NotFound): services \"jj\" not found\nError from server (NotFound): jobs.batch \"ds\" not found\nError from server (NotFound): jobs.batch \"ss\" not found\nError from server (NotFound): jobs.batch \"cj\" not found\nError from server (NotFound): jobs.batch \"ing\" not found\nError from server (NotFound): jobs.batch \"sv\" not found\nError from server (NotFound): jobs.batch \"jj\" not found",
+   1
+  ],
+  [
+   "kubectl delete pod big sel",
+   "pod \"big\" deleted from default namespace\npod \"sel\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete sc zsc -n default",
+   "Warning: deleting cluster-scoped resources, not scoped to the provided namespace\nstorageclass.storage.k8s.io \"zsc\" deleted",
+   0
+  ],
+  [
+   "kubectl create sa builder",
+   "serviceaccount/builder created",
+   0
+  ],
+  [
+   "kubectl delete ns secure limited",
+   "namespace \"secure\" deleted\nnamespace \"limited\" deleted",
+   0
+  ],
+  [
+   "kubectl delete svc svc",
+   "service \"svc\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete deploy web",
+   "deployment.apps \"web\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete pod lone",
+   "pod \"lone\" deleted from default namespace",
+   0
+  ],
+  [
+   "kubectl delete cm app",
+   "configmap \"app\" deleted from default namespace",
+   0
+  ]
+ ],
+ "explain": [
+  [
+   "pod.spec.containers.livenessProbe",
+   "KIND:       Pod\nVERSION:    v1\n\nFIELD: livenessProbe <Probe>\n\n\nDESCRIPTION:\n    Periodic probe of container liveness. Container will be restarted if the\n    probe fails. Cannot be updated. More info:\n    https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes\n    Probe describes a health check to be performed against a container to\n    determine whether it is alive or ready to receive traffic.\n    \nFIELDS:\n  exec\t<ExecAction>\n    Exec specifies a command to execute in the container.\n\n  failureThreshold\t<integer>\n    Minimum consecutive failures for the probe to be considered failed after\n    having succeeded. Defaults to 3. Minimum value is 1.\n\n  grpc\t<GRPCAction>\n    GRPC specifies a GRPC HealthCheckRequest.\n\n  httpGet\t<HTTPGetAction>\n    HTTPGet specifies an HTTP GET request to perform.\n\n  initialDelaySeconds\t<integer>\n    Number of seconds after the container has started before liveness probes are\n    initiated. More info:\n    https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes\n\n  periodSeconds\t<integer>\n    How often (in seconds) to perform the probe. Default to 10 seconds. Minimum\n    value is 1.\n\n  successThreshold\t<integer>\n    Minimum consecutive successes for the probe to be considered successful\n    after having failed. Defaults to 1. Must be 1 for liveness and startup.\n    Minimum value is 1.\n\n  tcpSocket\t<TCPSocketAction>\n    TCPSocket specifies a connection to a TCP port.\n\n  terminationGracePeriodSeconds\t<integer>\n    Optional duration in seconds the pod needs to terminate gracefully upon\n    probe failure. The grace period is the duration in seconds after the\n    processes running in the pod are sent a termination signal and the time when\n    the processes are forcibly halted with a kill signal. Set this value longer\n    than the expected cleanup time for your process. If this value is nil, the\n    pod's terminationGracePeriodSeconds will be used. Otherwise, this value\n    overrides the value provided by the pod spec. Value must be non-negative\n    integer. The value zero indicates stop immediately via the kill signal (no\n    opportunity to shut down). This is a beta field and requires enabling\n    ProbeTerminationGracePeriod feature gate. Minimum value is 1.\n    spec.terminationGracePeriodSeconds is used if unset.\n\n  timeoutSeconds\t<integer>\n    Number of seconds after which the probe times out. Defaults to 1 second.\n    Minimum value is 1. More info:\n    https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes"
+  ],
+  [
+   "deployment.spec.strategy",
+   "GROUP:      apps\nKIND:       Deployment\nVERSION:    v1\n\nFIELD: strategy <DeploymentStrategy>\n\n\nDESCRIPTION:\n    The deployment strategy to use to replace existing pods with new ones.\n    DeploymentStrategy describes how to replace existing pods with new ones.\n    \nFIELDS:\n  rollingUpdate\t<RollingUpdateDeployment>\n    Rolling update config params. Present only if DeploymentStrategyType =\n    RollingUpdate.\n\n  type\t<string>\n  enum: Recreate, RollingUpdate\n    Type of deployment. Can be \"Recreate\" or \"RollingUpdate\". Default is\n    RollingUpdate.\n    \n    Possible enum values:\n     - `\"Recreate\"` Kill all existing pods before creating new ones.\n     - `\"RollingUpdate\"` Replace the old ReplicaSets by new one using rolling\n    update i.e gradually scale down the old ReplicaSets and scale up the new\n    one."
+  ],
+  [
+   "networkpolicy.spec.ingress",
+   "GROUP:      networking.k8s.io\nKIND:       NetworkPolicy\nVERSION:    v1\n\nFIELD: ingress <[]NetworkPolicyIngressRule>\n\n\nDESCRIPTION:\n    ingress is a list of ingress rules to be applied to the selected pods.\n    Traffic is allowed to a pod if there are no NetworkPolicies selecting the\n    pod (and cluster policy otherwise allows the traffic), OR if the traffic\n    source is the pod's local node, OR if the traffic matches at least one\n    ingress rule across all of the NetworkPolicy objects whose podSelector\n    matches the pod. If this field is empty then this NetworkPolicy does not\n    allow any traffic (and serves solely to ensure that the pods it selects are\n    isolated by default)\n    NetworkPolicyIngressRule describes a particular set of traffic that is\n    allowed to the pods matched by a NetworkPolicySpec's podSelector. The\n    traffic must match both ports and from.\n    \nFIELDS:\n  from\t<[]NetworkPolicyPeer>\n    from is a list of sources which should be able to access the pods selected\n    for this rule. Items in this list are combined using a logical OR operation.\n    If this field is empty or missing, this rule matches all sources (traffic\n    not restricted by source). If this field is present and contains at least\n    one item, this rule allows traffic only if the traffic matches at least one\n    item in the from list.\n\n  ports\t<[]NetworkPolicyPort>\n    ports is a list of ports which should be made accessible on the pods\n    selected for this rule. Each item in this list is combined using a logical\n    OR. If this field is empty or missing, this rule matches all ports (traffic\n    not restricted by port). If this field is present and contains at least one\n    item, then this rule allows traffic only if the traffic matches at least one\n    port in the list."
+  ],
+  [
+   "ingress.spec.rules.http.paths.pathType",
+   "GROUP:      networking.k8s.io\nKIND:       Ingress\nVERSION:    v1\n\nFIELD: pathType <string>\nENUM:\n    Exact\n    ImplementationSpecific\n    Prefix\n\nDESCRIPTION:\n    pathType determines the interpretation of the path matching. PathType can be\n    one of the following values: * Exact: Matches the URL path exactly. *\n    Prefix: Matches based on a URL path prefix split by '/'. Matching is\n      done on a path element by element basis. A path element refers is the\n      list of labels in the path split by the '/' separator. A request is a\n      match for path p if every p is an element-wise prefix of p of the\n      request path. Note that if the last element of the path is a substring\n      of the last element in request path, it is not a match (e.g. /foo/bar\n      matches /foo/bar/baz, but does not match /foo/barbaz).\n    * ImplementationSpecific: Interpretation of the Path matching is up to\n      the IngressClass. Implementations can treat this as a separate PathType\n      or treat it identically to Prefix or Exact path types.\n    Implementations are required to support all path types.\n    \n    Possible enum values:\n     - `\"Exact\"` matches the URL path exactly and with case sensitivity.\n     - `\"ImplementationSpecific\"` matching is up to the IngressClass.\n    Implementations can treat this as a separate PathType or treat it\n    identically to Prefix or Exact path types.\n     - `\"Prefix\"` matches based on a URL path prefix split by '/'. Matching is\n    case sensitive and done on a path element by element basis. A path element\n    refers to the list of labels in the path split by the '/' separator. A\n    request is a match for path p if every p is an element-wise prefix of p of\n    the request path. Note that if the last element of the path is a substring\n    of the last element in request path, it is not a match (e.g. /foo/bar\n    matches /foo/bar/baz, but does not match /foo/barbaz). If multiple matching\n    paths exist in an Ingress spec, the longest matching path is given priority.\n    Examples: - /foo/bar does not match requests to /foo/barbaz - /foo/bar\n    matches request to /foo/bar and /foo/bar/baz - /foo and /foo/ both match\n    requests to /foo and /foo/. If both paths are present in an Ingress spec,\n    the longest matching path (/foo/) is given priority."
+  ],
+  [
+   "cronjob.spec",
+   "GROUP:      batch\nKIND:       CronJob\nVERSION:    v1\n\nFIELD: spec <CronJobSpec>\n\n\nDESCRIPTION:\n    Specification of the desired behavior of a cron job, including the schedule.\n    More info:\n    https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#spec-and-status\n    CronJobSpec describes how the job execution will look like and when it will\n    actually run.\n    \nFIELDS:\n  concurrencyPolicy\t<string>\n  enum: Allow, Forbid, Replace\n    Specifies how to treat concurrent executions of a Job. Valid values are:\n    \n    - \"Allow\" (default): allows CronJobs to run concurrently; - \"Forbid\":\n    forbids concurrent runs, skipping next run if previous run hasn't finished\n    yet; - \"Replace\": cancels currently running job and replaces it with a new\n    one\n    \n    Possible enum values:\n     - `\"Allow\"` allows CronJobs to run concurrently.\n     - `\"Forbid\"` forbids concurrent runs, skipping next run if previous hasn't\n    finished yet.\n     - `\"Replace\"` cancels currently running job and replaces it with a new one.\n\n  failedJobsHistoryLimit\t<integer>\n    The number of failed finished jobs to retain. Value must be non-negative\n    integer. Defaults to 1.\n\n  jobTemplate\t<JobTemplateSpec> -required-\n    Specifies the job that will be created when executing a CronJob.\n\n  schedule\t<string> -required-\n    The schedule in Cron format, see https://en.wikipedia.org/wiki/Cron.\n\n  startingDeadlineSeconds\t<integer>\n    Optional deadline in seconds for starting the job if it misses scheduled\n    time for any reason.  Missed jobs executions will be counted as failed ones.\n\n  successfulJobsHistoryLimit\t<integer>\n    The number of successful finished jobs to retain. Value must be non-negative\n    integer. Defaults to 3.\n\n  suspend\t<boolean>\n    This flag tells the controller to suspend subsequent executions, it does not\n    apply to already started executions.  Defaults to false.\n\n  timeZone\t<string>\n    The time zone name for the given schedule, see\n    https://en.wikipedia.org/wiki/List_of_tz_database_time_zones. If not\n    specified, this will default to the time zone of the kube-controller-manager\n    process. The set of valid time zone names and the time zone offset is loaded\n    from the system-wide time zone database by the API server during CronJob\n    validation and the controller manager during execution. If no system-wide\n    time zone database can be found a bundled version of the database is used\n    instead. If the time zone name becomes invalid during the lifetime of a\n    CronJob or due to a change in host configuration, the controller will stop\n    creating new new Jobs and will create a system event with the reason\n    UnknownTimeZone. More information can be found in\n    https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/#time-zones"
+  ],
+  [
+   "persistentvolume.spec.capacity",
+   "KIND:       PersistentVolume\nVERSION:    v1\n\nFIELD: capacity <map[string]Quantity>\n\n\nDESCRIPTION:\n    capacity is the description of the persistent volume's resources and\n    capacity. More info:\n    https://kubernetes.io/docs/concepts/storage/persistent-volumes#capacity\n    Quantity is a fixed-point representation of a number. It provides convenient\n    marshaling/unmarshaling in JSON and YAML, in addition to String() and\n    AsInt64() accessors.\n    \n    The serialization format is:\n    \n    ``` <quantity>        ::= <signedNumber><suffix>\n    \n    \t(Note that <suffix> may be empty, from the \"\" case in <decimalSI>.)\n    \n    <digit>           ::= 0 | 1 | ... | 9 <digits>          ::= <digit> |\n    <digit><digits> <number>          ::= <digits> | <digits>.<digits> |\n    <digits>. | .<digits> <sign>            ::= \"+\" | \"-\" <signedNumber>    ::=\n    <number> | <sign><number> <suffix>          ::= <binarySI> |\n    <decimalExponent> | <decimalSI> <binarySI>        ::= Ki | Mi | Gi | Ti | Pi\n    | Ei\n    \n    \t(International System of units; See:\n    http://physics.nist.gov/cuu/Units/binary.html)\n    \n    <decimalSI>       ::= m | \"\" | k | M | G | T | P | E\n    \n    \t(Note that 1024 = 1Ki but 1000 = 1k; I didn't choose the capitalization.)\n    \n    <decimalExponent> ::= \"e\" <signedNumber> | \"E\" <signedNumber> ```\n    \n    No matter which of the three exponent forms is used, no quantity may\n    represent a number greater than 2^63-1 in magnitude, nor may it have more\n    than 3 decimal places. Numbers larger or more precise will be capped or\n    rounded up. (E.g.: 0.1m will rounded up to 1m.) This may be extended in the\n    future if we require larger or smaller quantities.\n    \n    When a Quantity is parsed from a string, it will remember the type of suffix\n    it had, and will use the same type again when it is serialized.\n    \n    Before serializing, Quantity will be put in \"canonical form\". This means\n    that Exponent/suffix will be adjusted up or down (with a corresponding\n    increase or decrease in Mantissa) such that:\n    \n    - No precision is lost - No fractional digits will be emitted - The exponent\n    (or suffix) is as large as possible.\n    \n    The sign will be omitted unless the number is negative.\n    \n    Examples:\n    \n    - 1.5 will be serialized as \"1500m\" - 1.5Gi will be serialized as \"1536Mi\"\n    \n    Note that the quantity will NEVER be internally represented by a floating\n    point number. That is the whole point of this exercise.\n    \n    Non-canonical values will still parse as long as they are well formed, but\n    will be re-emitted in their canonical form. (So always use canonical form,\n    or don't diff.)\n    \n    This format is intended to make it difficult to use these numbers without\n    writing some sort of special handling code in the hopes that that will cause\n    implementors to also use a fixed point implementation."
+  ],
+  [
+   "role.rules",
+   "GROUP:      rbac.authorization.k8s.io\nKIND:       Role\nVERSION:    v1\n\nFIELD: rules <[]PolicyRule>\n\n\nDESCRIPTION:\n    rules holds all the PolicyRules for this Role\n    PolicyRule holds information that describes a policy rule, but does not\n    contain information about who the rule applies to or which namespace the\n    rule applies to.\n    \nFIELDS:\n  apiGroups\t<[]string>\n    apiGroups is the name of the APIGroup that contains the resources.  If\n    multiple API groups are specified, any action requested against one of the\n    enumerated resources in any API group will be allowed. \"\" represents the\n    core API group and \"*\" represents all API groups.\n\n  nonResourceURLs\t<[]string>\n    nonResourceURLs is a set of partial urls that a user should have access to.\n    *s are allowed, but only as the full, final step in the path Since\n    non-resource URLs are not namespaced, this field is only applicable for\n    ClusterRoles referenced from a ClusterRoleBinding. Rules can either apply to\n    API resources (such as \"pods\" or \"secrets\") or non-resource URL paths (such\n    as \"/api\"),  but not both.\n\n  resourceNames\t<[]string>\n    resourceNames is an optional white list of names that the rule applies to.\n    An empty set means that everything is allowed.\n\n  resources\t<[]string>\n    resources is a list of resources this rule applies to. '*' represents all\n    resources.\n\n  verbs\t<[]string> -required-\n    verbs is a list of Verbs that apply to ALL the ResourceKinds contained in\n    this rule. '*' represents all verbs."
+  ],
+  [
+   "pod.status",
+   "KIND:       Pod\nVERSION:    v1\n\nFIELD: status <PodStatus>\n\n\nDESCRIPTION:\n    Most recently observed status of the pod. This data may not be up to date.\n    Populated by the system. Read-only. More info:\n    https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#spec-and-status\n    PodStatus represents information about the status of a pod. Status may trail\n    the actual state of a system, especially if the node that hosts the pod\n    cannot contact the control plane.\n    \nFIELDS:\n  allocatedResources\t<map[string]Quantity>\n    AllocatedResources is the total requests allocated for this pod by the node.\n    If pod-level requests are not set, this will be the total requests\n    aggregated across containers in the pod.\n\n  conditions\t<[]PodCondition>\n    Current service state of pod. More info:\n    https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#pod-conditions\n\n  containerStatuses\t<[]ContainerStatus>\n    Statuses of containers in this pod. Each container in the pod should have at\n    most one status in this list, and all statuses should be for containers in\n    the pod. However this is not enforced. If a status for a non-existent\n    container is present in the list, or the list has duplicate names, the\n    behavior of various Kubernetes components is not defined and those statuses\n    might be ignored. More info:\n    https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#pod-and-container-status\n\n  ephemeralContainerStatuses\t<[]ContainerStatus>\n    Statuses for any ephemeral containers that have run in this pod. Each\n    ephemeral container in the pod should have at most one status in this list,\n    and all statuses should be for containers in the pod. However this is not\n    enforced. If a status for a non-existent container is present in the list,\n    or the list has duplicate names, the behavior of various Kubernetes\n    components is not defined and those statuses might be ignored. More info:\n    https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#pod-and-container-status\n\n  extendedResourceClaimStatus\t<PodExtendedResourceClaimStatus>\n    Status of extended resource claim backed by DRA.\n\n  hostIP\t<string>\n    hostIP holds the IP address of the host to which the pod is assigned. Empty\n    if the pod has not started yet. A pod can be assigned to a node that has a\n    problem in kubelet which in turns mean that HostIP will not be updated even\n    if there is a node is assigned to pod\n\n  hostIPs\t<[]HostIP>\n    hostIPs holds the IP addresses allocated to the host. If this field is\n    specified, the first entry must match the hostIP field. This list is empty\n    if the pod has not started yet. A pod can be assigned to a node that has a\n    problem in kubelet which in turns means that HostIPs will not be updated\n    even if there is a node is assigned to this pod.\n\n  initContainerStatuses\t<[]ContainerStatus>\n    Statuses of init containers in this pod. The most recent successful\n    non-restartable init container will have ready = true, the most recently\n    started container will have startTime set. Each init container in the pod\n    should have at most one status in this list, and all statuses should be for\n    containers in the pod. However this is not enforced. If a status for a\n    non-existent container is present in the list, or the list has duplicate\n    names, the behavior of various Kubernetes components is not defined and\n    those statuses might be ignored. More info:\n    https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-and-container-status\n\n  message\t<string>\n    A human readable message indicating details about why the pod is in this\n    condition.\n\n  nodeAllocatableResourceClaimStatuses\t<[]NodeAllocatableResourceClaimStatus>\n    NodeAllocatableResourceClaimStatuses contains the status of node-allocatable\n    resources that were allocated for this pod through DRA claims. This includes\n    resources currently reported in v1.Node `status.allocatable` that are not\n    extended resources (see\n    https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#extended-resources).\n    Examples include \"cpu\", \"memory\", \"ephemeral-storage\", and hugepages.\n\n  nominatedNodeName\t<string>\n    nominatedNodeName is set only when this pod preempts other pods on the node,\n    but it cannot be scheduled right away as preemption victims receive their\n    graceful termination periods. This field does not guarantee that the pod\n    will be scheduled on this node. Scheduler may decide to place the pod\n    elsewhere if other nodes become available sooner. Scheduler may also decide\n    to give the resources on this node to a higher priority pod that is created\n    after preemption. As a result, this field may be different than\n    PodSpec.nodeName when the pod is scheduled.\n\n  observedGeneration\t<integer>\n    If set, this represents the .metadata.generation that the pod status was set\n    based upon. The PodObservedGenerationTracking feature gate must be enabled\n    to use this field.\n\n  phase\t<string>\n  enum: Failed, Pending, Running, Succeeded, ....\n    The phase of a Pod is a simple, high-level summary of where the Pod is in\n    its lifecycle. The conditions array, the reason and message fields, and the\n    individual container status arrays contain more detail about the pod's\n    status. There are five possible phase values:\n    \n    Pending: The pod has been accepted by the Kubernetes system, but one or more\n    of the container images has not been created. This includes time before\n    being scheduled as well as time spent downloading images over the network,\n    which could take a while. Running: The pod has been bound to a node, and all\n    of the containers have been created. At least one container is still\n    running, or is in the process of starting or restarting. Succeeded: All\n    containers in the pod have terminated in success, and will not be restarted.\n    Failed: All containers in the pod have terminated, and at least one\n    container has terminated in failure. The container either exited with\n    non-zero status or was terminated by the system. Unknown: For some reason\n    the state of the pod could not be obtained, typically due to an error in\n    communicating with the host of the pod.\n    \n    More info:\n    https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#pod-phase\n    \n    Possible enum values:\n     - `\"Failed\"` means that all containers in the pod have terminated, and at\n    least one container has terminated in a failure (exited with a non-zero exit\n    code or was stopped by the system).\n     - `\"Pending\"` means the pod has been accepted by the system, but one or\n    more of the containers has not been started. This includes time before being\n    bound to a node, as well as time spent pulling images onto the host.\n     - `\"Running\"` means the pod has been bound to a node and all of the\n    containers have been started. At least one container is still running or is\n    in the process of being restarted.\n     - `\"Succeeded\"` means that all containers in the pod have voluntarily\n    terminated with a container exit code of 0, and the system is not going to\n    restart any of these containers.\n     - `\"Unknown\"` means that for some reason the state of the pod could not be\n    obtained, typically due to an error in communicating with the host of the\n    pod. Deprecated: It isn't being set since 2015\n    (74da3b14b0c0f658b3bb8d2def5094686d0e9095)\n\n  podIP\t<string>\n    podIP address allocated to the pod. Routable at least within the cluster.\n    Empty if not yet allocated.\n\n  podIPs\t<[]PodIP>\n    podIPs holds the IP addresses allocated to the pod. If this field is\n    specified, the 0th entry must match the podIP field. Pods may be allocated\n    at most 1 value for each of IPv4 and IPv6. This list is empty if no IPs have\n    been allocated yet.\n\n  qosClass\t<string>\n  enum: BestEffort, Burstable, Guaranteed\n    The Quality of Service (QOS) classification assigned to the pod based on\n    resource requirements See PodQOSClass type for available QOS classes More\n    info:\n    https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/#quality-of-service-classes\n    \n    Possible enum values:\n     - `\"BestEffort\"` is the BestEffort qos class.\n     - `\"Burstable\"` is the Burstable qos class.\n     - `\"Guaranteed\"` is the Guaranteed qos class.\n\n  reason\t<string>\n    A brief CamelCase message indicating details about why the pod is in this\n    state. e.g. 'Evicted'\n\n  resize\t<string>\n    Status of resources resize desired for pod's containers. It is empty if no\n    resources resize is pending. Any changes to container resources will\n    automatically set this to \"Proposed\" Deprecated: Resize status is moved to\n    two pod conditions PodResizePending and PodResizeInProgress.\n    PodResizePending will track states where the spec has been resized, but the\n    Kubelet has not yet allocated the resources. PodResizeInProgress will track\n    in-progress resizes, and should be present whenever allocated resources !=\n    acknowledged resources.\n\n  resourceClaimStatuses\t<[]PodResourceClaimStatus>\n    Status of resource claims.\n\n  resources\t<ResourceRequirements>\n    Resources represents the compute resource requests and limits that have been\n    applied at the pod level if pod-level requests or limits are set in\n    PodSpec.Resources\n\n  startTime\t<string>\n    RFC 3339 date and time at which the object was acknowledged by the Kubelet.\n    This is before the Kubelet pulled the container image(s) for the pod.\n\n  volumeHealth\t<[]PodVolumeHealth>\n    volumeHealth contains node-reported health for each volume the pod is using.\n    Populated by the kubelet on the pod's node."
+  ],
+  [
+   "hpa.spec.behavior",
+   "GROUP:      autoscaling\nKIND:       HorizontalPodAutoscaler\nVERSION:    v2\n\nFIELD: behavior <HorizontalPodAutoscalerBehavior>\n\n\nDESCRIPTION:\n    behavior configures the scaling behavior of the target in both Up and Down\n    directions (scaleUp and scaleDown fields respectively). If not set, the\n    default HPAScalingRules for scale up and scale down are used.\n    HorizontalPodAutoscalerBehavior configures the scaling behavior of the\n    target in both Up and Down directions (scaleUp and scaleDown fields\n    respectively).\n    \nFIELDS:\n  scaleDown\t<HPAScalingRules>\n    scaleDown is scaling policy for scaling Down. If not set, the default value\n    is to allow to scale down to minReplicas pods, with a 300 second\n    stabilization window (i.e., the highest recommendation for the last 300sec\n    is used).\n\n  scaleUp\t<HPAScalingRules>\n    scaleUp is scaling policy for scaling Up. If not set, the default value is\n    the higher of:\n      * increase no more than 4 pods per 60 seconds\n      * double the number of pods per 60 seconds\n    No stabilization is used."
+  ],
+  [
+   "pod.nope.x",
+   "KIND:       Pod\nVERSION:    v1\n\nerror: field \"x\" does not exist"
+  ]
+ ]
+}

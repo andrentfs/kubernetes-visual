@@ -9,6 +9,7 @@ COPY js /usr/share/nginx/html/js
 COPY data /usr/share/nginx/html/data
 COPY i18n /usr/share/nginx/html/i18n
 COPY licao /usr/share/nginx/html/licao
+COPY incidente /usr/share/nginx/html/incidente
 COPY en /usr/share/nginx/html/en
 RUN sed -i '/^user[[:space:]]/d; s|^pid[[:space:]].*;|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf \
     && sed -i 's/listen 80;/listen 8080;/' /etc/nginx/conf.d/default.conf \

@@ -144,7 +144,7 @@ spec:
     const routing=['service','port','ingress','probe'].includes(mode);
     document.title=title+' · Kubernetes Visual';
     root.innerHTML=`<article class="yaml-lab">
-      <a href="#${lesson}">← ${t('Voltar à lição','Back to lesson')}</a>
+      ${(([href,label])=>`<a href="${href}">← ${label}</a>`)(window.labExit('#'+lesson,t('Voltar à lição','Back to lesson')))}
       <nav class="yaml-actions" aria-label="${t('Exercícios YAML','YAML exercises')}">${Object.entries(exercises).map(([id,item])=>
         `<a href="#sim/yaml${id==='replicas'?'':'/'+id}" ${mode===id?'aria-current="page"':''}>${t(item.label,item.en)}</a>`).join('')}</nav>
       <h1>${title}</h1><p>${t(...exercise.hint)}</p>

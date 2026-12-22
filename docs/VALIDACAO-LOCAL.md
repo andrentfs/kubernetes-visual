@@ -96,6 +96,7 @@ Esse roteiro não contém resultados de alunos. Um único acerto não comprova r
 | 033 e 034 | Reconheça o alerta tarde e volte no tempo. Confira o histórico e a ausência de avisos repetidos. |
 | 035 e 036 | Compare p95 e custo de 23 e 28 réplicas. Confira os nós cobrados antes da consolidação. |
 | 037 e 038 | Repita uma variante com a mesma semente. Mude a decisão após voltar no tempo e confira as evidências da nova tentativa. |
+| 042 | Em **JSONPath na prática**, monte o comando do passo 6 e resolva a tarefa sem pedir dica. Depois confira a pergunta do terminal em RBAC. |
 | 039 | Siga o [guia de consultas](guides/jq-jsonpath.md), edite um Deployment e confira o diagrama e a diferença antes de aplicar. |
 
 Para a ADR-011, observe como o aluno distingue os casos 01 e 02 com sintomas semelhantes. Para a ADR-023, repita a tarefa em outro dia sem ajuda. Antes de integrar plantões ao painel, valide com alunos os critérios de competência e a prevenção de crédito duplicado.

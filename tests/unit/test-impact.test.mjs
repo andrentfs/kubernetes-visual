@@ -24,7 +24,7 @@ test('docs and unit-only changes do not start Playwright',()=>{
 test('terminal includes incident integrations and only YAML changes need schema checks',()=>{
   const plan=impact(['js/term/shell.js']);
   for(const file of ['editor','guide','query'])assert.deepEqual(impact([`js/term/${file}.js`]),plan);
-  assert.deepEqual(plan,{selection:'incidents,layout,term-commands,terminal',links:false,manifests:false});
+  assert.deepEqual(plan,{selection:'incidents,lab,layout,term-commands,terminal',links:false,manifests:false});
   assert.equal(impact(['js/term/files.js']).manifests,true);
   assert.equal(impact(['tests/e2e/terminal.spec.mjs']).selection,'terminal');
 });
@@ -33,7 +33,10 @@ test('cross-area changes include shared specs once and preserve document checks'
   const plan=impact(['js/sim/scaling.js','js/sim/shift.js','docs/guide.md']);
   assert.equal(plan.selection,'layout,scaling,share,shift,yaml');
   assert.equal(plan.links,true);
-  assert.equal(impact(['css/app.css']).selection,'layout,lessons,motion,term-commands,views');
+  assert.equal(impact(['css/app.css']).selection,'arrival,lab,layout,lessons,motion,term-commands,views');
+  assert.equal(impact(['js/practice.js']).selection,'incidents,lab,layout,practice');
+  assert.equal(impact(['js/lab/cluster.js','data/lab/tasks.js']).selection,'lab,layout');
+  assert.equal(impact(['js/start.js']).selection,'all');
   assert.ok(impact(['js/recall/performance.js']).selection.includes('performance'));
 });
 
@@ -53,6 +56,6 @@ test('main runners cover every browser spec exactly once',()=>{
 });
 
 test('Deployment compartilhado seleciona terminal e simuladores, idiomas afetam todo o curso',()=>{
-  assert.equal(impact(['js/term/deployment.js']).selection,'incidents,layout,scaling,shift,term-commands,terminal,yaml');
+  assert.equal(impact(['js/term/deployment.js']).selection,'incidents,lab,layout,scaling,shift,term-commands,terminal,yaml');
   assert.equal(impact(['js/locales.js']).selection,'all');
 });

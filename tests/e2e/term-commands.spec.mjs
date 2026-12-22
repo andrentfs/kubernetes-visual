@@ -10,6 +10,10 @@ const ESPERADOS = [
   [/^netpol-6$/, /db\.dados 22$/], [/^netpol-8$/, /exec (web -n loja|-n loja web) -- (nc|wget)/],
   // DNS quebrado (rede, passo 9)
   [/^network-9$/, /nslookup|wget -qO- http:\/\/api\.loja/],
+  // posição que não existe na lista (jsonpath, passo 4)
+  [/^jsonpath-4$/, /\.items\[9\]/],
+  // prazo do rollout vencido: o kubectl termina com erro (rollout, passo 12)
+  [/^rollout-12$/, /^kubectl rollout status deployment\/api/],
   // pod terminado com erro (pods, passo 4)
   [/^pods-4$/, /exec -it api/],
   // API fora do ar (troubleshooting 8 e 9) e o log de erro do kube-apiserver

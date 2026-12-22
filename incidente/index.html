@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Incidentes de Kubernetes para praticar — Kubernetes Visual</title>
+<meta name="description" content="Dezesseis falhas comuns de cluster, cada uma com os sinais, os comandos de investigação e um laboratório que roda no navegador.">
+<meta name="author" content="André Luiz">
+<link rel="canonical" href="https://andrentfs.github.io/kubernetes-visual/incidente/">
+<link rel="icon" href="https://andrentfs.github.io/kubernetes-visual/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/">
+<link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/">
+<link rel="alternate" hreflang="x-default" href="https://andrentfs.github.io/kubernetes-visual/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kubernetes Visual">
+<meta property="og:title" content="Incidentes de Kubernetes para praticar">
+<meta property="og:description" content="Dezesseis falhas comuns de cluster, cada uma com os sinais, os comandos de investigação e um laboratório que roda no navegador.">
+<meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/incidente/">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Incidentes de Kubernetes para praticar">
+<meta name="twitter:description" content="Dezesseis falhas comuns de cluster, cada uma com os sinais, os comandos de investigação e um laboratório que roda no navegador.">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"Incidentes de Kubernetes para praticar","description":"Dezesseis falhas comuns de cluster, cada uma com os sinais, os comandos de investigação e um laboratório que roda no navegador.","url":"https://andrentfs.github.io/kubernetes-visual/incidente/","inLanguage":"pt-BR","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<style>
+body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
+a{color:#1d4ed8}.bc{font-size:.85rem;color:#6b6259}.bc a{color:inherit}
+h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
+.chips span{display:inline-block;border:1.5px solid #211e1b;border-radius:99px;padding:.05rem .6rem;margin:0 .3rem .3rem 0;font-size:.8rem;background:#fffaf3}
+.cta{display:inline-block;margin:1rem 0;padding:.7rem 1.1rem;background:#cfe7b9;color:#211e1b;border:2px solid #211e1b;border-radius:10px;box-shadow:3px 3px 0 #211e1b;text-decoration:none;font-weight:700}
+.st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
+.st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
+.nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
+nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
+details{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.8rem 1rem;margin:1.2rem 0}summary{cursor:pointer;font-weight:700}
+pre b{color:#cfe7b9;font-weight:400}ul.cases{list-style:none;padding:0}ul.cases li{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.6rem 1rem;margin:.6rem 0}ul.cases small{display:block}
+</style>
+</head>
+<body>
+<main>
+<p class="bc"><a href="../?lang=pt">Kubernetes Visual</a> · <a href="../en/incident/" hreflang="en">English version</a></p>
+<h1>Incidentes de Kubernetes para praticar</h1>
+<p class="lede">Dezesseis falhas comuns de cluster, cada uma com os sinais, os comandos de investigação e um laboratório que roda no navegador.</p>
+<a class="cta" href="../?lang=pt#praticar">▶ Pratique</a>
+<ul class="cases">
+<li><a href="service-no-endpoints/">Service sem endpoints</a><small>Caso 01 · O cliente não acessa o Service web</small></li>
+<li><a href="readiness-probe-404/">Readiness probe com erro 404</a><small>Caso 02 · O Service web não responde, por outro motivo</small></li>
+<li><a href="imagepullbackoff/">ImagePullBackOff</a><small>Caso 03 · Uma versão nova não inicia</small></li>
+<li><a href="crashloopbackoff/">CrashLoopBackOff</a><small>Caso 04 · O processo reinicia a cada tentativa</small></li>
+<li><a href="oomkilled/">OOMKilled</a><small>Caso 05 · O worker reinicia sob carga</small></li>
+<li><a href="pending-insufficient-cpu/">Pod Pending: Insufficient cpu</a><small>Caso 06 · O pod aguarda um node</small></li>
+<li><a href="containercreating-failedmount/">ContainerCreating e FailedMount</a><small>Caso 07 · O contêiner fica em criação</small></li>
+<li><a href="pvc-pending/">PVC Pending</a><small>Caso 08 · A aplicação espera o disco</small></li>
+<li><a href="node-notready/">Node NotReady</a><small>Caso 09 · Um worker parou de responder</small></li>
+<li><a href="api-server-connection-refused/">API server: connection refused</a><small>Caso 10 · O painel perdeu o acesso ao cluster</small></li>
+<li><a href="pending-no-events/">Pod Pending sem eventos</a><small>Caso 11 · Novos pods ficam na fila</small></li>
+<li><a href="coredns-could-not-resolve-host/">Could not resolve host (CoreDNS)</a><small>Caso 12 · O cliente perdeu o acesso pelo nome</small></li>
+<li><a href="networkpolicy-timeout/">NetworkPolicy: timeout</a><small>Caso 13 · A loja não alcança o banco</small></li>
+<li><a href="ingress-404/">Ingress 404 Not Found</a><small>Caso 14 · A rota pública devolve 404</small></li>
+<li><a href="rbac-forbidden/">Forbidden (RBAC)</a><small>Caso 15 · O relatório não consegue listar pods</small></li>
+<li><a href="hpa-unknown-metrics/">HPA com &lt;unknown&gt;</a><small>Caso 16 · A demanda subiu e as réplicas não mudam</small></li>
+</ul>
+</main>
+</body>
+</html>

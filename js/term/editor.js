@@ -1,4 +1,5 @@
-// Lesson-only editor. The session owns validation and the actual write.
+// Lesson and lab editor. The session owns validation and the actual write. A lab session (ADR-043) also brings its vim keys:
+// normal(field,on), insert(event,field) and command(event,field,setInsert).
 window.K8STermEditor=function(session,lang,finish){
  const t=(pt,en)=>lang==='pt'?pt:en;
  const live=!!session.validate;
@@ -18,11 +19,11 @@ window.K8STermEditor=function(session,lang,finish){
  const close=get('[data-close]'),save=get('[data-save]'),numbers=get('pre');
  const cancel=t('Cancelar','Cancel'),discard=t('Descartar alterações','Discard changes');
  const line=t('Linha','Line');
- get('small').textContent=live?'KUBECTL EDIT · default':t('VIM · Arquivo local','VIM · Local file');
+ get('small').textContent=session.label||(live?'KUBECTL EDIT · default':t('VIM · Arquivo local','VIM · Local file'));
  get('h2').textContent=session.name;
- get('p').textContent=live?t('Edite replicas (0 a 12) e image. Salvar atualiza a simulação.',
+ get('p').textContent=session.about||(live?t('Edite replicas (0 a 12) e image. Salvar atualiza a simulação.',
    'Edit replicas (0 to 12) and image. Saving updates the simulation.'):
-   t('Salvar altera apenas o arquivo desta lição.','Saving changes only this lesson file.');
+   t('Salvar altera apenas o arquivo desta lição.','Saving changes only this lesson file.'));
  close.textContent=cancel;
  save.textContent=live?t('Aplicar à cena','Apply to scene'):t('Salvar arquivo','Save file');
  field.value=session.initial;
@@ -48,11 +49,12 @@ window.K8STermEditor=function(session,lang,finish){
   else show(check?.txt||(changed&&!live?t('Alterações locais','Local changes'):t('Sem alterações','No changes')));
  }
  function setMode(next){
-  normal=next;field.readOnly=normal;bar.hidden=true;
+  const from=normal;normal=next;field.readOnly=normal;bar.hidden=true;
   mode.textContent=normal?'NORMAL':'INSERT';
   mode.setAttribute('aria-label',normal?t('Editar texto','Edit text'):t('Modo normal','Normal mode'));
   get('.edit-status span:last-child').textContent=normal?'i · INSERT   :wq   :q!':'Esc · NORMAL   Ctrl+S';
   field.focus();
+  if(from!==normal)session.normal?.(field,normal);
  }
  function exit(result){
   dialog.close();dialog.remove();finish(result);
@@ -91,13 +93,15 @@ window.K8STermEditor=function(session,lang,finish){
    e.preventDefault();
    if(!bar.hidden)setMode(true);
    else if(!normal)setMode(true);
-   else cancelEdit();
+   else if(!session.command)cancelEdit();
   }else if(e.target===bar&&e.key==='Enter'){
    e.preventDefault();
    const cmd=bar.value.trim();
    if(cmd===':wq'||cmd===':x')commit();
    else if(cmd===':q!'||cmd===':q')cancelEdit(cmd===':q!');
    else show(t('Use :wq, :q ou :q!','Use :wq, :q or :q!'),true);
+  }else if(e.target===field&&!e.metaKey&&!e.ctrlKey&&(normal?session.command?.(e,field,()=>setMode(false)):session.insert?.(e,field))){
+   e.preventDefault();position();
   }else if(e.target===field&&normal&&!e.metaKey&&!e.ctrlKey){
    if(e.key==='i'){e.preventDefault();setMode(false)}
    if(e.key===':'){e.preventDefault();bar.hidden=false;bar.value=':';bar.focus()}

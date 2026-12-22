@@ -3,7 +3,7 @@
    with realistic output. Language-neutral output; UI strings in T. */
 (function(){
 'use strict';
-const {LESSONS,OV,FILES,LS,FILEV,CMT_EN}=window.K8STERM_DATA||{};
+const {LESSONS,OV,ASK,FILES,LS,FILEV,CMT_EN}=window.K8STERM_DATA||{};
 const REFV=(window.K8S_REF||{}).patch||'v1.37.0';
 const T={
  pt:{title:'Terminal',sim:'simulado',disc:'Terminal simulado. As respostas usam o diagrama e exemplos da aula. Os comandos não alteram o passo nem acessam sistemas reais.',try:'Experimente:',ph:'digite um comando ou help',run:'Rodar no terminal',clear:'limpar',step:'Passo',
@@ -60,21 +60,42 @@ const ago=(sec)=>new Date(Date.now()-sec*1000);
 function ageS(a){const m=/^(\d+)([smhd])$/.exec(a||'');if(!m)return 3600;return +m[1]*({s:1,m:60,h:3600,d:86400})[m[2]]}
 
 /* ---------- images / owners ---------- */
-const IMG={api:'loja/api:1.0',web:'nginx:1.27',db:'postgres:16',agent:'fluent/fluent-bit:3.0',relatorio:'busybox:1.36',backup:'busybox:1.36',relatorios:'loja/relatorios:2.3',app:'loja/app:1.4','loja-v1':'loja/loja:1.0','loja-v2':'loja/loja:2.0',log:'busybox:1.36'};
+const IMG={api:'loja/api:1.0',web:'nginx:1.27',db:'postgres:16',agent:'fluent/fluent-bit:3.0',relatorio:'busybox:1.36',backup:'busybox:1.36',relatorios:'loja/relatorios:2.3',app:'loja/app:1.4','loja-v1':'loja/api:1.0','loja-v2':'loja/api:2.0','loja-v2.1':'loja/api:2.1',log:'busybox:1.36'};
 const NOTPOD=new Set(['kubelet','registry','crictl','etcd','apiserver','sched','init','proxy','adapter','taint','cni','kube-proxy','coredns','attacker','root','log','/data','loja/api']);
-function ownerOf(lb){
+// ReplicaSet de um pod ou Deployment. Na lição de rollout, o Deployment api tem um ReplicaSet por versão (rev).
+const rsName=(o,lesson)=>o.name+'-'+hs(o.name+(o.rev||'')+lesson,9);
+const revImage=rev=>'loja/api:'+rev.slice(1)+(rev.includes('.')?'':'.0');
+/** Contagem que o Deployment mostra em status. Com revs, vem dos pods da cena. */
+function depStatus(s,d){
+ const [max,min]=[s.so.strategy?.unavailable??Math.floor(d.replicas/4),d.replicas];
+ const done=x=>({...x,unavailable:x.total-x.ready,enough:x.ready>=min-max});
+ if(!d.revs)return done({updated:d.replicas,total:d.replicas,ready:d.ready});
+ const sets=setsOf(s,d);
+ return done({updated:sets.at(-1).replicas,total:sets.reduce((n,x)=>n+x.replicas,0),ready:sets.reduce((n,x)=>n+x.ready,0)});
+}
+/** ReplicaSets do Deployment, do mais antigo ao atual. */
+function setsOf(s,d){
+ if(!d.revs)return[{...d,name:rsName(d,s.lesson),app:d.name}];
+ return Object.entries(d.revs).map(([rev,[revision,age]])=>{
+  const mine=s.pods.filter(p=>p.owner?.name===d.name&&p.owner.rev===rev&&!p.gone&&p.status!=='Terminating');
+  return{name:rsName({name:d.name,rev},s.lesson),app:d.name,replicas:mine.length,ready:mine.filter(p=>p.ready).length,image:revImage(rev),labels:d.labels,age,revision};
+ }).sort((a,b)=>a.revision-b.revision);
+}
+function ownerOf(lb,lesson){
  if(/^db-\d$/.test(lb))return{kind:'StatefulSet',name:'db',fixed:lb};
  if(/^job(-\d)?$/.test(lb))return{kind:'Job',name:'relatorio'};
  if(lb==='backup')return{kind:'Job',name:'backup-29387700',cron:'backup'};
  if(lb==='agent')return{kind:'DaemonSet',name:'node-agent'};
  if(lb==='java')return{kind:'Deployment',name:'relatorios'};
- if(lb==='v1'||lb==='v2')return{kind:'Deployment',name:'loja-'+lb,labels:{app:'loja',version:lb}};
- return{kind:'Deployment',name:lb};
+ if(/^v[\d.]+$/.test(lb)&&lesson==='rollout')return{kind:'Deployment',name:'api',rev:lb,labels:{app:'api'}};
+ if(/^v[\d.]+$/.test(lb))return{kind:'Deployment',name:'loja-'+lb,labels:{app:'loja',version:lb}};
+ // api:v2 é uma réplica do Deployment api com outra imagem; nome de objeto só aceita minúsculas, números, ponto e hífen.
+ return{kind:'Deployment',name:lb.split(':')[0].toLowerCase().replace(/[^a-z0-9.-]+/g,'-')};
 }
 function podName(o,id,lesson){
  if(o.fixed)return o.fixed;
  const k=lesson+':'+id;
- if(o.kind==='Deployment')return`${o.name}-${hs(o.name+lesson,9)}-${hs(k,5)}`;
+ if(o.kind==='Deployment')return`${rsName(o,lesson)}-${hs(k,5)}`;
  return`${o.name}-${hs(k,5)}`;
 }
 
@@ -162,23 +183,26 @@ function derive(c){
  if(so.set){pods=clone(so.set).map(p=>({ns:'default',restarts:0,ready:true,status:'Running',age:'2d',containers:[p.lb],owner:p.owner===undefined?ownerOf(p.lb):p.owner,ip:p.ip||ipFor(p.name,p.node),...p}))}
  else E.filter(e=>e.pod&&!NOTPOD.has(e.lb)&&!/^data-\d$/.test(e.lb||'')).forEach(e=>{
   const host=c.hostOf(e,slabs),nsm=host&&/^ns: (\S+)/.exec(host.lb||''),node=nodeOfSlab(host)||(nsm?'node-'+(slabs.indexOf(host)+1):'node-1'),nd=nodes.find(n=>n.name===node);
-  const st=statusOf(e,0,nd&&!nd.ready);
+  const {st:over,...patch}=pp[e.id]||{},st={...statusOf(e,0,nd&&!nd.ready),...over};
   if(so.skipPend&&e.st==='pend'&&!st.badge)return;
-  const o=ownerOf(e.lb),name=names[e.id]||podName(o,e.id,c.lesson);
+  const o=ownerOf(e.lb,c.lesson),name=names[e.id]||podName(o,e.id,c.lesson);
   const ipm=/(\d+\.\d+\.\d+\.\d+)/.exec(st.badge||'');
-  const p={name,eid:[e.id],lb:e.lb,ns:nsm?nsm[1]:'default',node:st.unsched?'<none>':node,ip:st.unsched?'<none>':(ipm?ipm[1]:ipFor(e.id+c.lesson,node)),owner:o,containers:[o.kind==='Deployment'?o.name.replace(/-v\d$/,''):o.name.replace(/-\d+$/,'')],age:st.age||'2d',...st};
+  const p={name,eid:[e.id],lb:e.lb,ns:nsm?nsm[1]:'default',node:st.unsched?'<none>':node,ip:st.unsched?'<none>':(ipm?ipm[1]:ipFor(e.id+c.lesson,node)),owner:o,containers:[o.kind==='Deployment'?o.name.replace(/-v[\d.]+$/,''):o.name.replace(/-\d+$/,'')],age:st.age||'2d',...st};
   if(o.labels)p.labels=o.labels;
   if(c.lesson==='escala'&&Number.isFinite(e.m))p.cpuPercent=e.m;
   {const cm=/claimName: (\S+)/.exec(st.badge||'');if(cm)p.claim=cm[1]}
+  if(/^[a-z]+:v\d/.test(e.lb))p.image='loja/'+e.lb;
+  if(o.rev){p.image=revImage(o.rev);p.lb='api';}
   if(imgs[e.id])p.image=imgs[e.id];
-  Object.assign(p,pp[e.id]||{});
+  Object.assign(p,patch);
   pods.push(p)});
  pods.forEach(p=>{if(!p.labels)p.labels=p.owner&&p.owner.labels?p.owner.labels:{app:p.owner&&p.owner.kind!=='Deployment'?p.owner.name:(p.owner?p.owner.name:p.lb)};
-  if(!p.image)p.image=IMG[p.owner?.cron||p.owner?.name]||IMG[p.lb]||'loja/'+p.lb+':1.0';
-  if(p.owner&&p.owner.kind==='Deployment'&&!p.labels['pod-template-hash'])p.labels['pod-template-hash']=hs(p.owner.name+c.lesson,9)});
+  if(!p.image)p.image=IMG[p.owner?.cron||p.owner?.name]||IMG[p.lb]||'loja/'+(p.owner?.name||p.lb)+':1.0';
+  if(p.owner&&p.owner.kind==='Deployment'&&!p.labels['pod-template-hash'])p.labels['pod-template-hash']=rsName(p.owner,c.lesson).slice(p.owner.name.length+1)});
  // deployments
- const deps={};pods.forEach(p=>{if(p.owner&&p.owner.kind==='Deployment'){const d=deps[p.owner.name]||(deps[p.owner.name]={name:p.owner.name,replicas:0,ready:0,labels:p.labels,image:p.image});d.replicas++;if(p.ready&&p.status==='Running')d.ready++}});
+ const deps={};pods.forEach(p=>{if(p.owner&&p.owner.kind==='Deployment'&&!p.gone){const d=deps[p.owner.name]||(deps[p.owner.name]={name:p.owner.name,replicas:0,ready:0,labels:p.labels,image:p.image});d.replicas++;if(p.ready&&p.status==='Running')d.ready++}});
  (so.deploys||[]).forEach(d=>{deps[d.name]=Object.assign({ready:0,labels:{app:d.name},image:IMG[d.name]||'loja/'+d.name+':1.0'},deps[d.name]||{},d)});
+ if(so.revs){const image=revImage(Object.entries(so.revs).sort((a,b)=>b[1][0]-a[1][0])[0][0]);deps.api={name:'api',replicas:3,ready:pods.filter(p=>p.owner?.rev&&p.ready).length,labels:{app:'api'},image,revs:so.revs,age:so.revs.v1[1]};}
  // services
  const svcs=[{name:'kubernetes',ip:'10.96.0.1',port:'443/TCP',selector:null,type:'ClusterIP',age:'30d'}];
  E.filter(e=>e.lb==='Service').forEach(e=>{const b=(e.b||[]).filter(x=>x!=='bad'&&x!=='ok').join(' ');const o=svO[e.id]||{};
@@ -231,7 +255,7 @@ function parseArgs(argv){const f={ns:null,all:false,o:null,l:null,w:false,prev:f
   else f.rest.push(a)}
  return f}
 function matchSel(labels,sel){if(!sel)return true;return sel.split(',').every(t=>{const[k,v]=t.split('=');return labels&&labels[k]===v})}
-const RT={role:'roles',roles:'roles',hpa:'hpa',horizontalpodautoscaler:'hpa',horizontalpodautoscalers:'hpa',po:'pods',pod:'pods',pods:'pods',deploy:'deployments',deployment:'deployments',deployments:'deployments',rs:'replicasets',replicaset:'replicasets',replicasets:'replicasets',svc:'services',service:'services',services:'services',ep:'endpoints',endpoints:'endpoints',endpointslice:'endpointslices',endpointslices:'endpointslices',no:'nodes',node:'nodes',nodes:'nodes',ing:'ingress',ingress:'ingress',ingresses:'ingress',ds:'daemonsets',daemonset:'daemonsets',daemonsets:'daemonsets',sts:'statefulsets',statefulset:'statefulsets',statefulsets:'statefulsets',job:'jobs',jobs:'jobs',cj:'cronjobs',cronjob:'cronjobs',cronjobs:'cronjobs',pvc:'pvc',persistentvolumeclaim:'pvc',persistentvolumeclaims:'pvc',ev:'events',event:'events',events:'events',ns:'namespaces',namespace:'namespaces',namespaces:'namespaces',lease:'leases',leases:'leases',all:'all',pv:'pv',persistentvolume:'pv',persistentvolumes:'pv',sc:'storageclasses',storageclass:'storageclasses',storageclasses:'storageclasses',cm:'configmaps',configmap:'configmaps',configmaps:'configmaps',secret:'secrets',secrets:'secrets',netpol:'networkpolicies',networkpolicy:'networkpolicies',networkpolicies:'networkpolicies',gateway:'gateways',gateways:'gateways',gtw:'gateways',gatewayclass:'gatewayclasses',gatewayclasses:'gatewayclasses',gc:'gatewayclasses',httproute:'httproutes',httproutes:'httproutes'};
+const RT={role:'roles',roles:'roles',rolebinding:'rolebindings',rolebindings:'rolebindings',clusterrole:'clusterroles',clusterroles:'clusterroles',clusterrolebinding:'clusterrolebindings',clusterrolebindings:'clusterrolebindings',hpa:'hpa',horizontalpodautoscaler:'hpa',horizontalpodautoscalers:'hpa',po:'pods',pod:'pods',pods:'pods',deploy:'deployments',deployment:'deployments',deployments:'deployments',rs:'replicasets',replicaset:'replicasets',replicasets:'replicasets',svc:'services',service:'services',services:'services',ep:'endpoints',endpoints:'endpoints',endpointslice:'endpointslices',endpointslices:'endpointslices',no:'nodes',node:'nodes',nodes:'nodes',ing:'ingress',ingress:'ingress',ingresses:'ingress',ds:'daemonsets',daemonset:'daemonsets',daemonsets:'daemonsets',sts:'statefulsets',statefulset:'statefulsets',statefulsets:'statefulsets',job:'jobs',jobs:'jobs',cj:'cronjobs',cronjob:'cronjobs',cronjobs:'cronjobs',pvc:'pvc',persistentvolumeclaim:'pvc',persistentvolumeclaims:'pvc',ev:'events',event:'events',events:'events',ns:'namespaces',namespace:'namespaces',namespaces:'namespaces',lease:'leases',leases:'leases',all:'all',pv:'pv',persistentvolume:'pv',persistentvolumes:'pv',sc:'storageclasses',storageclass:'storageclasses',storageclasses:'storageclasses',cm:'configmaps',configmap:'configmaps',configmaps:'configmaps',secret:'secrets',secrets:'secrets',netpol:'networkpolicies',networkpolicy:'networkpolicies',networkpolicies:'networkpolicies',gateway:'gateways',gateways:'gateways',gtw:'gateways',gatewayclass:'gatewayclasses',gatewayclasses:'gatewayclasses',gc:'gatewayclasses',httproute:'httproutes',httproutes:'httproutes'};
 
 /* ---------- system pods ---------- */
 function sysPods(s){const so=s.so;const L=[
@@ -243,7 +267,7 @@ function sysPods(s){const so=s.so;const L=[
  ['kube-scheduler-controlplane',so.schedDown?'0/1':'1/1',so.schedDown?'CrashLoopBackOff':'Running',so.schedDown?9:0,'30d','192.168.1.10','controlplane']];
  s.nodes.forEach(n=>L.push(['kube-proxy-'+hs(n.name,5),n.ready?'1/1':'1/1','Running',0,'30d',n.ip,n.name]));
  s.nodes.forEach(n=>L.push(['calico-node-'+hs(n.name+'c',5),n.ready?'1/1':'0/1','Running',0,'30d',n.ip,n.name]));
- return L.map(r=>({ns:'kube-system',name:r[0],readyS:r[1],status:r[2],restarts:r[3],age:r[4],ip:r[5],node:r[6],sys:1,labels:{'k8s-app':/^coredns/.test(r[0])?'kube-dns':r[0].split('-').slice(0,2).join('-')}}))}
+ return L.map(r=>({ns:'kube-system',name:r[0],readyS:r[1],status:r[2],restarts:r[3],age:r[4],ip:r[5],node:r[6],sys:1,labels:/-controlplane$/.test(r[0])?{component:r[0].replace('-controlplane',''),tier:'control-plane'}:{'k8s-app':/^coredns/.test(r[0])?'kube-dns':r[0].split('-').slice(0,2).join('-')},containers:[/^coredns/.test(r[0])?'coredns':r[0].replace(/-(controlplane|[^-]+)$/,'')]}))}
 
 /* ---------- get ---------- */
 function readyS(p){if(p.readyS)return p.readyS;const n=p.containers.length;const r=p.ready?n:(p.status==='Running'&&p.reason==='readiness'||p.reason==='startup'||p.reason==='loading')?Math.max(0,n-1):0;return`${p.status==='Completed'?0:r}/${n}`}
@@ -252,22 +276,23 @@ function restartsS(p){return p.restarts?`${p.restarts} (${p.restarts>3?'2m':'45s
 function fact(resource,obj,field,value,row){
  return {resource,namespace:obj.ns||'default',name:obj.name,field,value,revision:ST.revision,row}
 }
-const structured=f=>!read&&(f.o==='json'||f.o?.startsWith('jsonpath='));
-function structuredResult(f,objects){
- const value=f.rest[2]?objects[0]:{apiVersion:'v1',kind:'List',metadata:{},items:objects};
- return window.K8SQuery.project(value,f.o,LANG);
+// Saídas para programas (ADR-042): os objetos vêm de objects.js, a formatação de query.js e jsonpath.js.
+const structured=f=>!read&&(f.o==='json'||/^(?:jsonpath|custom-columns)(?:=|$)/.test(f.o||''));
+const SYSIMG={etcd:'registry.k8s.io/etcd:3.7.0-0',coredns:'registry.k8s.io/coredns/coredns:v1.14.6','calico-node':'calico/node:v3.28.0'};
+const sysImage=name=>SYSIMG[name]||(/^kube-/.test(name||'')?'registry.k8s.io/'+name+':'+REFV:undefined);
+const O=window.K8SObjects?.({hs,rsName,depStatus,ageS,epsOf,readyS,IMG,REFV,sysImage});
+/** --sort-by vale para tabela, nome e saídas estruturadas: ordena as linhas do estado pelo campo do objeto. */
+function sortRows(R,f,rows){
+ const path=f.kv['sort-by'];
+ if(read||!O||path==null||rows.length<2&&!rows.length)return rows;
+ return window.K8SJsonPath.order(path,O.build(R,rows,ST).map(x=>x.value)).map(i=>rows[i]);
 }
-function podObject(p){
- const containers=(p.containers||[p.labels['k8s-app']]).map((name,i)=>({
-  name,image:i?IMG[name]||'busybox:1.36':p.image
- }));
- const ready=Number(readyS(p).split('/')[0]);
- return {apiVersion:'v1',kind:'Pod',metadata:{name:p.name,namespace:p.ns||'default',labels:p.labels||{}},
-  spec:{nodeName:p.node==='<none>'?undefined:p.node,containers},
-  status:{phase:p.phase||(p.status==='Completed'?'Succeeded':p.status==='Pending'?'Pending':'Running'),
-   podIP:p.ip==='<none>'?undefined:p.ip,containerStatuses:containers.map(({name},i)=>({
-    name,ready:i<ready,restartCount:i?0:p.restarts||0
-   }))}};
+function structuredResult(R,f,rows){
+ const items=O.build(R,rows,ST).map(x=>x.value);
+ const r=window.K8SQuery.project(f.rest[2]?items[0]:{apiVersion:'v1',kind:'List',metadata:{resourceVersion:''},items},f.o,LANG,{items,noHeaders:f.kv['no-headers']});
+ // Destaca no diagrama só o que apareceu na resposta (os nomes); sem nomes na saída, destaca tudo o que foi lido.
+ const seen=rows.filter((x,i)=>items[i].metadata.name&&r.txt.includes(items[i].metadata.name)),on=seen.length?seen:rows;
+ return R==='pods'?{...r,hi:on}:{...r,hiE:on.map(x=>x.eid).filter(Boolean)};
 }
 function getPods(s,f){
  let list=s.pods.filter(p=>!p.gone);
@@ -275,7 +300,8 @@ function getPods(s,f){
  if(f.all&&!read)list=[...sysPods(s),...list];else if(ns==='kube-system')list=sysPods(s);else list=list.filter(p=>p.ns===ns);
  if(f.l)list=list.filter(p=>matchSel(p.labels,f.l));
  if(f.rest[2]){const n=f.rest[2];const p=list.find(x=>x.name===n);if(!p)return err404('pods',n);list=[p]}
- if(structured(f))return {...structuredResult(f,list.map(podObject)),hi:list};
+ if(structured(f))return structuredResult('pods',f,sortRows('pods',f,list));
+ list=sortRows('pods',f,list);
  if(!list.length)return{txt:`No resources found in ${f.all?'any':ns} namespace.`+(!f.ns&&!f.all&&others.length?`\n# ${LANG==='pt'?'Dica: os pods desta lição estão nos namespaces '+others.join(', ')+'. Use -A ou -n '+others[0]+'.':'Tip: this lesson’s pods are in the '+others.join(', ')+' namespaces. Use -A or -n '+others[0]+'.'}`:'')};
  if(f.o==='name')return{txt:list.map(p=>'pod/'+p.name).join('\n'),hi:list};
  if(f.o==='yaml')return{txt:list.map(p=>podYaml(s,p)).join('\n---\n'),hi:list};
@@ -289,30 +315,29 @@ function getPods(s,f){
  ]):[]}}
 function err404(kind,n){return{txt:`Error from server (NotFound): ${kind} "${n}" not found`,err:1}}
 function getDeps(s,f,one){let d=Object.values(s.deps);if((f.ns||'default')!=='default'&&!f.all)d=[];
- if(f.all)d=[{name:'coredns',ns:'kube-system',replicas:2,ready:2,image:'registry.k8s.io/coredns/coredns:v1.11.1',labels:{'k8s-app':'kube-dns'}},{name:'calico-kube-controllers',ns:'kube-system',replicas:1,ready:1,image:'calico/kube-controllers:v3.28.0',labels:{}},...d];
+ if(f.all)d=[{name:'coredns',ns:'kube-system',replicas:2,ready:2,image:'registry.k8s.io/coredns/coredns:v1.14.6',labels:{'k8s-app':'kube-dns'}},{name:'calico-kube-controllers',ns:'kube-system',replicas:1,ready:1,image:'calico/kube-controllers:v3.28.0',labels:{}},...d];
  if(f.l)d=d.filter(x=>matchSel(x.labels,f.l));
  if(one){d=d.filter(x=>x.name===one);if(!d.length)return err404('deployments.apps',one)}
- if(structured(f))return structuredResult(f,d.map(x=>({apiVersion:'apps/v1',kind:'Deployment',
-  metadata:{name:x.name,namespace:x.ns||'default',labels:x.labels||{}},
-  spec:{replicas:x.replicas,template:{spec:{containers:[{name:x.name,image:x.image}]}}},
-  status:{readyReplicas:x.ready}})));
+ d=sortRows('deployments',f,d);if(structured(f))return structuredResult('deployments',f,d);
  if(!d.length)return{txt:`No resources found in ${f.ns||'default'} namespace.`};
  if(f.o==='name')return{txt:d.map(x=>'deployment.apps/'+x.name).join('\n')};
  const wide=f.o==='wide';
- return{txt:table(d.map(x=>[...(f.all?[x.ns||'default']:[]),x.name,`${x.ready}/${x.replicas}`,x.replicas,x.ready,x.age||'2d',...(wide?[x.name.replace(/-v\d$/,''),x.image,Object.entries(x.labels||{}).filter(([k])=>k!=='pod-template-hash').map(([k,v])=>k+'='+v).join(',')]:[])]),[...(f.all?['NAMESPACE']:[]),'NAME','READY','UP-TO-DATE','AVAILABLE','AGE',...(wide?['CONTAINERS','IMAGES','SELECTOR']:[])]),hi:s.pods.filter(p=>d.some(x=>p.owner?.name===x.name))}}
-function getRS(s,f){const d=Object.values(s.deps);if(!d.length)return{txt:'No resources found in default namespace.'};
- return{txt:table(d.map(x=>[`${x.name}-${hs(x.name+s.lesson,9)}`,x.replicas,x.replicas,x.ready,x.age||'2d']),['NAME','DESIRED','CURRENT','READY','AGE'])}}
+ return{txt:table(d.map(x=>[...(f.all?[x.ns||'default']:[]),x.name,...(({ready,updated})=>[`${ready}/${x.replicas}`,updated,ready])(depStatus(s,x)),x.age||'2d',...(wide?[x.name.replace(/-v[\d.]+$/,''),x.image,Object.entries(x.labels||{}).filter(([k])=>k!=='pod-template-hash').map(([k,v])=>k+'='+v).join(',')]:[])]),[...(f.all?['NAMESPACE']:[]),'NAME','READY','UP-TO-DATE','AVAILABLE','AGE',...(wide?['CONTAINERS','IMAGES','SELECTOR']:[])]),hi:s.pods.filter(p=>d.some(x=>p.owner?.name===x.name))}}
+function getRS(s,f,one){let d=Object.values(s.deps).flatMap(x=>setsOf(s,x));if(f.l)d=d.filter(x=>matchSel(x.labels,f.l));if(one){d=d.filter(x=>x.name===one);if(!d.length)return err404('replicasets.apps',one)}d=sortRows('replicasets',f,d);if(structured(f))return structuredResult('replicasets',f,d);if(!d.length)return{txt:'No resources found in default namespace.'};
+ return{txt:table(d.map(x=>[x.name,x.replicas,x.replicas,x.ready,x.age||'2d']),['NAME','DESIRED','CURRENT','READY','AGE'])}}
 function epsOf(s,sv){
  if(s.targets && sv.name==='web')return s.targets;
  return s.pods.filter(p=>(p.ns||'default')===(sv.ns||'default')&&!p.gone&&p.status==='Running'&&p.ready&&matchSel(p.labels,Object.entries(sv.selector||{}).map(([k,v])=>k+'='+v).join(',')))}
 function getSvc(s,f,one){let L=f.all?s.svcs:s.svcs.filter(x=>(x.ns||'default')===(f.ns||'default'));if((f.ns||'default')!=='default'&&!f.all&&f.ns==='kube-system')L=f.ns==='kube-system'?[{name:'kube-dns',ip:'10.96.0.10',port:'53/UDP,53/TCP,9153/TCP',type:'ClusterIP',age:'30d',selector:{'k8s-app':'kube-dns'}}]:[];
  if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('services',one)}
+ L=sortRows('services',f,L);if(structured(f))return structuredResult('services',f,L);
  if(!L.length)return{txt:`No resources found in ${f.ns} namespace.`};
  const wide=f.o==='wide';
  return{txt:table(L.map(x=>[x.name,x.type,x.ip,x.ext||'<none>',x.port,x.age,...(wide?[x.selector?Object.entries(x.selector).map(([k,v])=>k+'='+v).join(','):'<none>']:[])]),['NAME','TYPE','CLUSTER-IP','EXTERNAL-IP','PORT(S)','AGE',...(wide?['SELECTOR']:[])]),hiE:L.map(x=>x.eid).filter(Boolean),
  observations:read&&wide?L.map((x,i)=>fact('services',x,'selector',x.selector,i+1)):[]}}
 function getEps(s,f,one){let L=s.svcs.filter(x=>f.all||(x.ns||'default')===(f.ns||'default'));
  const m=/^kubernetes\.io\/service-name=(.+)$/.exec(f.l||'');if(m)L=L.filter(x=>x.name===m[1]);
+ if(structured(f)){if(one)L=L.filter(x=>x.name+'-'+hs(x.name+s.lesson,5)===one||x.name===one);if(one&&!L.length)return err404('endpointslices.discovery.k8s.io',one);return structuredResult('endpointslices',f,sortRows('endpointslices',f,L))}
  const rows=L.map(x=>{const nm=x.name+'-'+hs(x.name+s.lesson,5);if(!x.selector)return{nm,x,row:[nm,'IPv4','6443','192.168.1.10','30d'],eps:[]};const e=epsOf(s,x);const ips=e.map(p=>p.ip);return{nm,x,eps:e,row:[nm,'IPv4',String(x.target),ips.length?(ips.length>3?ips.slice(0,3).join(',')+` + ${ips.length-3} more...`:ips.join(',')):'<unset>',x.age]}});
  const R=one?rows.filter(r=>r.nm===one):rows;if(one&&!R.length)return err404('endpointslices.discovery.k8s.io',one);
  if(!R.length)return{txt:`No resources found in ${f.ns||'default'} namespace.`};
@@ -321,10 +346,13 @@ function getEp(s,f,one){const r=getEp0(s,f,one);return r.err?r:{...r,txt:'Warnin
 function getEp0(s,f,one){let L=s.svcs;if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('endpoints',one)}
  const hi=[];const rows=L.map(x=>{if(!x.selector)return[x.name,'192.168.1.10:6443','30d'];const e=epsOf(s,x);hi.push(...e);const t=e.map(p=>p.ip+':'+x.target);return[x.name,t.length?(t.length>3?t.slice(0,3).join(',')+` + ${t.length-3} more...`:t.join(',')):'<none>',x.age]});
  return{txt:table(rows,['NAME','ENDPOINTS','AGE']),hi,hiE:L.map(x=>x.eid).filter(Boolean)}}
+// Rótulos, taints e cordon que o passo mostra no diagrama (nodeX em lessons.js).
+const nodeX=(s,n)=>s.so.nodeX?.[n.name]||{};
 function getNodes(s,f,one){let L=s.nodes;if(one){L=L.filter(n=>n.name===one);if(!L.length)return err404('nodes',one)}
+ L=sortRows('nodes',f,L);if(structured(f))return structuredResult('nodes',f,L);
  const wide=f.o==='wide';
- return{txt:table(L.map(n=>[n.name,n.ready?'Ready':'NotReady',n.role,n.name==='controlplane'?'30d':'29d',REFV,...(wide?[n.ip,'<none>','Ubuntu 24.04.1 LTS','6.8.0-48-generic','containerd://1.7.22']:[])]),['NAME','STATUS','ROLES','AGE','VERSION',...(wide?['INTERNAL-IP','EXTERNAL-IP','OS-IMAGE','KERNEL-VERSION','CONTAINER-RUNTIME']:[])]),hiE:L.map(n=>n.eid).filter(Boolean)}}
-function getIng(s,f){if(!s.ings.length)return{txt:'No resources found in default namespace.'};
+ return{txt:table(L.map(n=>[n.name,(n.ready?'Ready':'NotReady')+(nodeX(s,n).cordoned?',SchedulingDisabled':''),n.role,n.name==='controlplane'?'30d':'29d',REFV,...(wide?[n.ip,'<none>','Ubuntu 24.04.1 LTS','6.8.0-48-generic','containerd://1.7.22']:[])]),['NAME','STATUS','ROLES','AGE','VERSION',...(wide?['INTERNAL-IP','EXTERNAL-IP','OS-IMAGE','KERNEL-VERSION','CONTAINER-RUNTIME']:[])]),hiE:L.map(n=>n.eid).filter(Boolean)}}
+function getIng(s,f){if(structured(f))return structuredResult('ingress',f,sortRows('ingress',f,s.ings));if(!s.ings.length)return{txt:'No resources found in default namespace.'};
  return{txt:table(s.ings.map(i=>[i.name,'nginx',i.host,'203.0.113.10',i.tls?'80, 443':'80','3d']),['NAME','CLASS','HOSTS','ADDRESS','PORTS','AGE']),hiE:s.ings.map(i=>i.eid)}}
 function getDS(s,f){const rows=[];const n=s.nodes.filter(x=>x.name!=='controlplane').length;
  if(f.all||f.ns==='kube-system'){rows.push(['kube-system','calico-node',4,4,s.nodes.filter(x=>x.ready).length,4,s.nodes.filter(x=>x.ready).length,'kubernetes.io/os=linux','30d']);rows.push(['kube-system','kube-proxy',4,4,4,4,4,'kubernetes.io/os=linux','30d'])}
@@ -339,16 +367,16 @@ function getJobs(s){const p=s.pods.filter(x=>x.owner?.kind==='Job');if(!p.length
  const by={};p.forEach(x=>{(by[x.owner.name]=by[x.owner.name]||[]).push(x)});
  const st=s.so;return{txt:table(Object.entries(by).map(([n,L])=>{const done=L.filter(x=>x.status==='Completed').length,failed=L.filter(x=>x.status==='Error').length;const tot=n==='relatorio'?3:1;return[n,failed>=3?'Failed':done>=tot?'Complete':'Running',`${done}/${tot}`,done>=tot?'21s':failed>=3?'2m':'34s','2m']}),['NAME','STATUS','COMPLETIONS','DURATION','AGE']),hi:p}}
 function getCJ(s){if(!s.cron)return{txt:'No resources found in default namespace.'};return{txt:table([['backup','0 3 * * *','<none>','False',0,'6h','9d']],['NAME','SCHEDULE','TIMEZONE','SUSPEND','ACTIVE','LAST SCHEDULE','AGE'])}}
-function getPVC(s,f,one){let L=s.pvcs;if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('persistentvolumeclaims',one)}if(!L.length)return{txt:'No resources found in default namespace.'};return{txt:table(L.map(p=>[p.name,p.status,p.vol,p.cap,p.mode,p.sc,'<unset>',p.status==='Pending'?'5s':'8d']),['NAME','STATUS','VOLUME','CAPACITY','ACCESS MODES','STORAGECLASS','VOLUMEATTRIBUTESCLASS','AGE']),hiE:L.map(p=>p.eid)}}
+function getPVC(s,f,one){let L=s.pvcs;if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('persistentvolumeclaims',one)}L=sortRows('pvc',f,L);if(structured(f))return structuredResult('pvc',f,L);if(!L.length)return{txt:'No resources found in default namespace.'};return{txt:table(L.map(p=>[p.name,p.status,p.vol,p.cap,p.mode,p.sc,'<unset>',p.status==='Pending'?'5s':'8d']),['NAME','STATUS','VOLUME','CAPACITY','ACCESS MODES','STORAGECLASS','VOLUMEATTRIBUTESCLASS','AGE']),hiE:L.map(p=>p.eid)}}
 function pvList(s){return s.pvs||s.pvcs.filter(p=>p.vol).map(p=>({name:p.vol,cap:p.cap,mode:p.mode,reclaim:'Delete',status:'Bound',claim:'default/'+p.name,sc:p.sc,eid:p.eid}))}
-function getPV(s,f,one){let L=pvList(s);if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('persistentvolumes',one)}if(!L.length)return{txt:'No resources found'};return{txt:table(L.map(p=>[p.name,p.cap,p.mode,p.reclaim,p.status,p.claim,p.sc,'<unset>','',p.status==='Available'?'40s':'8d']),['NAME','CAPACITY','ACCESS MODES','RECLAIM POLICY','STATUS','CLAIM','STORAGECLASS','VOLUMEATTRIBUTESCLASS','REASON','AGE']),hiE:L.map(p=>p.eid).filter(Boolean)}}
-function getSC(s){if(!s.scs.length)return{txt:'No resources found'};return{txt:table(s.scs.map(c=>[c.name+' (default)',c.prov,c.reclaim,c.bind,String(c.exp),'30d']),['NAME','PROVISIONER','RECLAIMPOLICY','VOLUMEBINDINGMODE','ALLOWVOLUMEEXPANSION','AGE']),hiE:s.scs.map(c=>c.eid)}}
+function getPV(s,f,one){let L=pvList(s);if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('persistentvolumes',one)}L=sortRows('pv',f,L);if(structured(f))return structuredResult('pv',f,L);if(!L.length)return{txt:'No resources found'};return{txt:table(L.map(p=>[p.name,p.cap,p.mode,p.reclaim,p.status,p.claim,p.sc,'<unset>','',p.status==='Available'?'40s':'8d']),['NAME','CAPACITY','ACCESS MODES','RECLAIM POLICY','STATUS','CLAIM','STORAGECLASS','VOLUMEATTRIBUTESCLASS','REASON','AGE']),hiE:L.map(p=>p.eid).filter(Boolean)}}
+function getSC(s,f){if(structured(f))return structuredResult('storageclasses',f,s.scs);if(!s.scs.length)return{txt:'No resources found'};return{txt:table(s.scs.map(c=>[c.name+' (default)',c.prov,c.reclaim,c.bind,String(c.exp),'30d']),['NAME','PROVISIONER','RECLAIMPOLICY','VOLUMEBINDINGMODE','ALLOWVOLUMEEXPANSION','AGE']),hiE:s.scs.map(c=>c.eid)}}
 function getCM(s,f,one){let L=[...s.cms];if(f.ns==='kube-system')L=[{name:'coredns',data:{Corefile:'.:53 {...}'}},{name:'kube-proxy',data:{'config.conf':'','kubeconfig.conf':''}}];L.push({name:'kube-root-ca.crt',data:{'ca.crt':''}});if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('configmaps',one)}
+ L=sortRows('configmaps',f,L);if(structured(f))return structuredResult('configmaps',f,L);
  if(one&&f.o==='yaml'){const c=L[0];return{txt:`apiVersion: v1\ndata:\n${Object.entries(c.data).map(([k,v])=>`  ${k}: ${v}`).join('\n')}\nkind: ConfigMap\nmetadata:\n  name: ${c.name}\n  namespace: default`,hiE:[c.eid].filter(Boolean)}}
  return{txt:table(L.map(c=>[c.name,Object.keys(c.data).length,c.name==='kube-root-ca.crt'?'30d':c.age||'3m']),['NAME','DATA','AGE']),hiE:L.map(c=>c.eid).filter(Boolean)}}
-function getSecret(s,f,one){let L=s.secrets;if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('secrets',one)}if(!read&&f.o==='json')return structuredResult(f,L.map(c=>({apiVersion:'v1',kind:'Secret',metadata:{name:c.name,namespace:c.ns||'default'},type:c.type,data:c.data})));
+function getSecret(s,f,one){let L=s.secrets;if(one){L=L.filter(x=>x.name===one);if(!L.length)return err404('secrets',one)}L=sortRows('secrets',f,L);if(structured(f))return structuredResult('secrets',f,L);
  if(!L.length)return{txt:'No resources found in default namespace.'};
- const jp=/^jsonpath=\{\.data\.(.+)\}$/.exec(f.o||'');if(one&&jp){const k=jp[1].replace(/\\\./g,'.');const v=L[0].data[k];return{txt:v||'',hiE:[L[0].eid]}}
  if(one&&f.o==='yaml'){const c=L[0];return{txt:`apiVersion: v1\ndata:\n${Object.entries(c.data).map(([k,v])=>`  ${k}: ${v}`).join('\n')}\nkind: Secret\nmetadata:\n  name: ${c.name}\n  namespace: default\ntype: ${c.type}\n# ${LANG==='pt'?'base64 não é criptografia: echo czNuaDQ= | base64 -d':'base64 is not encryption: echo czNuaDQ= | base64 -d'}`,hiE:[c.eid]}}
  return{txt:table(L.map(c=>[c.name,c.type,Object.keys(c.data).length,c.age||'2m']),['NAME','TYPE','DATA','AGE']),hiE:L.map(c=>c.eid)}}
 function describeCM(s,c){return`Name:         ${c.name}\nNamespace:    default\nLabels:       <none>\nAnnotations:  <none>\n\nData\n====\n${Object.entries(c.data).map(([k,v])=>`${k}:\n----\n${v}\n`).join('\n')}\nBinaryData\n====\n\nEvents:  <none>`}
@@ -358,9 +386,25 @@ function describePVC(s,p){const ev=p.status==='Pending'?(p.wffc?[['Normal','Wait
  return[`Name:          ${p.name}`,`Namespace:     default`,`StorageClass:  ${p.sc}`,`Status:        ${p.status}`,`Volume:        ${p.vol}`,`Labels:        <none>`,`Capacity:      ${p.cap}`,`Access Modes:  ${p.mode}`,`VolumeMode:    Filesystem`,`Used By:       ${used.join(', ')||'<none>'}`,evT(ev)].join('\n')}
 function describePV(s,p){return[`Name:            ${p.name}`,`Labels:          <none>`,`StorageClass:    ${p.sc}`,`Status:          ${p.status}`,`Claim:           ${p.claim}`,`Reclaim Policy:  ${p.reclaim}`,`Access Modes:    ${p.mode}`,`VolumeMode:      Filesystem`,`Capacity:        ${p.cap}`,`Node Affinity:   ${p.zone?`\n  Required Terms:\n    Term 0:        topology.kubernetes.io/zone in [${p.zone}]`:'<none>'}`,`Source:\n    Type:              CSI (a Container Storage Interface (CSI) volume source)\n    Driver:            ebs.csi.aws.com\n    VolumeHandle:      vol-0${hs(p.name,15)}`,'Events:            <none>'].join('\n')}
 function getNetpol(s,f,one){let L=s.netpols;if(!f.all)L=L.filter(n=>n.ns===(f.ns||'default'));if(one){L=L.filter(n=>n.name===one);if(!L.length)return err404('networkpolicies.networking.k8s.io',one)}
+ L=sortRows('networkpolicies',f,L);if(structured(f))return structuredResult('networkpolicies',f,L);
  if(!L.length)return{txt:f.all?'No resources found':`No resources found in ${f.ns||'default'} namespace.`+(s.netpols.length&&!f.ns?`\n# ${LANG==='pt'?'Dica: as políticas desta lição estão em outros namespaces. Use -A ou -n dados.':'Tip: this lesson’s policies live in other namespaces. Use -A or -n dados.'}`:'')};
  return{txt:table(L.map(n=>[...(f.all?[n.ns]:[]),n.name,n.sel||'<none>','2m']),[...(f.all?['NAMESPACE']:[]),'NAME','POD-SELECTOR','AGE']),hiE:['pol']}}
 function describeNP(s,n){return[`Name:         ${n.name}`,`Namespace:    ${n.ns}`,`Created on:   ${rfc(ago(120))}`,`Labels:       <none>`,`Annotations:  <none>`,`Spec:`,`  PodSelector:     ${n.sel||'<none> (Allowing the specific traffic to all pods in this namespace)'}`,`  ${n.ing||'Not affecting ingress traffic'}`.replace(/\n/g,'\n  '),`  ${n.eg||'Not affecting egress traffic'}`.replace(/\n/g,'\n  '),`  Policy Types: ${n.types}`].join('\n')}
+/** Colunas do kubectl: papéis mostram CREATED AT; ligações mostram ROLE e, com -o wide, quem recebe. */
+function getRbac(s,f,R,one){
+ const scoped=/^role/.test(R),kind=R+'.rbac.authorization.k8s.io',ns=f.ns||'default';
+ let L=O.rbac(s,R);if(scoped&&!f.all)L=L.filter(x=>x.metadata.namespace===ns);
+ if(one){L=L.filter(x=>x.metadata.name===one);if(!L.length)return err404(kind,one)}
+ L=sortRows(R,f,L);
+ if(structured(f))return structuredResult(R,f,L);
+ if(!L.length)return{txt:scoped&&!f.all?`No resources found in ${ns} namespace.`:'No resources found'};
+ if(f.o==='name')return{txt:L.map(x=>x.kind.toLowerCase()+'.rbac.authorization.k8s.io/'+x.metadata.name).join('\n')};
+ const head=f.all&&scoped?['NAMESPACE']:[],lead=x=>head.length?[x.metadata.namespace]:[];
+ if(L[0].rules)return{txt:table(L.map(x=>[...lead(x),x.metadata.name,x.metadata.creationTimestamp]),[...head,'NAME','CREATED AT'])};
+ const who=(x,k)=>x.subjects.filter(t=>t.kind===k).map(t=>(t.namespace?t.namespace+'/':'')+t.name).join(', ');
+ const age=x=>{const d=(Date.now()-Date.parse(x.metadata.creationTimestamp))/1000;return d<60?Math.round(d)+'s':d<7200?Math.round(d/60)+'m':Math.round(d/86400)+'d'};
+ const text=table(L.map(x=>[...lead(x),x.metadata.name,x.roleRef.kind+'/'+x.roleRef.name,age(x),...(f.o==='wide'?[who(x,'User'),who(x,'Group'),who(x,'ServiceAccount')]:[])]),[...head,'NAME','ROLE','AGE',...(f.o==='wide'?['USERS','GROUPS','SERVICEACCOUNTS']:[])]);
+ return{txt:f.kv['no-headers']?text.slice(text.indexOf('\n')+1):text}}
 function getGW(s,R){const g=s.gw;if(R==='gatewayclasses')return g.gc?{txt:table([['nginx','gateway.nginx.org/nginx-gateway-controller','True','3d']],['NAME','CONTROLLER','ACCEPTED','AGE']),hiE:[g.gc.id]}:{txt:'No resources found'};
  if(R==='gateways')return g.gw?{txt:table([['loja','nginx','203.0.113.10','True','3d']],['NAME','CLASS','ADDRESS','PROGRAMMED','AGE']),hiE:[g.gw.id]}:{txt:'No resources found in default namespace.'};
  return g.hr?{txt:table([['api','["loja.com"]','3d']],['NAME','HOSTNAMES','AGE']),hiE:[g.hr.id]}:{txt:'No resources found in default namespace.'}}
@@ -424,14 +468,14 @@ function podEvents(s,p){const n=p.name,img=p.image,E=[];const node=p.node;
  if(p.probeDb){E.push(['Warning','Unhealthy','20s (x9 over 70s)','kubelet','Liveness probe failed: HTTP probe failed with statuscode: 500']);E.push(['Normal','Killing','20s (x3 over 70s)','kubelet',`Container ${p.containers[0]} failed liveness probe, will be restarted`])}
  if(p.status==='CrashLoopBackOff'||p.status==='OOMKilled')E.push(['Warning','BackOff','5s (x'+(p.restarts*4+3)+' over 9m)','kubelet',`Back-off restarting failed container ${p.containers[0]} in pod ${n}_default(${hs(n,8)}-${hs(n+'u',4)})`]);
  if(p.reason==='nodeNR')E.push(['Warning','NodeNotReady','30s','node-controller','Node is not ready']);
- if(p.status==='Terminating')E.push(['Warning','NodeNotReady','90s','node-controller','Node is not ready']);
+ if(p.status==='Terminating'&&p.reason==='node')E.push(['Warning','NodeNotReady','90s','node-controller','Node is not ready']);
  return E}
 function evTable(E){if(!E.length)return'Events:            <none>';return'Events:\n'+table(E,['Type','Reason','Age','From','Message']).split('\n').map((l,i)=>'  '+(i===0?l:l)).join('\n').replace(/^(  .*)\n/,(m,h)=>m+'  '+h.replace(/[^ ]/g,'-').replace(/-+/g,x=>x)+'\n').replace(/\n  (-[ -]+)\n/,'\n  $1\n')}
 function evT(E){if(!E.length)return'Events:            <none>';const h=['Type','Reason','Age','From','Message'];const rows=[h,h.map(x=>'-'.repeat(x.length)),...E];return'Events:\n'+table(rows.slice(1),rows[0]).split('\n').map(l=>'  '+l).join('\n')}
 function describePod(s,p){const o=p.owner,crash=p.status==='CrashLoopBackOff'||p.status==='OOMKilled',start=rfc(ago(ageS(p.age)));
  const lim=p.reason==='OOMKilled'?{cpu:'500m',memory:'256Mi'}:{cpu:'500m',memory:'512Mi'},req={cpu:p.cpu||'250m',memory:'128Mi'};
  const probeL=p.probeFx||(p.lb==='api'||p.lb==='java'||p.lb==='web')&&s.lesson!=='pods'?(s.lesson==='probes'&&s.step<6&&!p.probeFx?null:`http-get http://:${p.lb==='web'?80:8080}/${p.probeDb?'health/full':'healthz'} delay=0s timeout=1s period=10s #success=1 #failure=3`):null;
- const probeR=(p.lb==='api'||p.lb==='web')&&!(s.lesson==='probes'&&s.step<3)&&s.lesson!=='pods'?`http-get http://:${p.lb==='web'?80:8080}/ready delay=0s timeout=1s period=5s #success=1 #failure=3`:null;
+ const probeR=(p.lb==='api'||p.lb==='web')&&!(s.lesson==='probes'&&s.step<3)&&s.lesson!=='pods'?`http-get http://:${p.lb==='web'?80:8080}/${p.owner?.rev?'health':'ready'} delay=0s timeout=1s period=5s #success=1 #failure=3`:null;
  const probeS=p.lb==='java'&&p.reason==='startup'?'http-get http://:8080/healthz delay=0s timeout=1s period=10s #success=1 #failure=30':null;
  const cont=p.containers.map((c,i)=>{const main=i===0;const img=main?p.image:IMG[c]||'loja/'+c+':1.0';
   let state;if(p.status==='ImagePullBackOff')state=`    State:          Waiting\n      Reason:       ImagePullBackOff\n    Ready:          False\n    Restart Count:  0`;
@@ -443,7 +487,7 @@ function describePod(s,p){const o=p.owner,crash=p.status==='CrashLoopBackOff'||p
   return`  ${c}:\n    Container ID:   ${p.status==='ImagePullBackOff'||p.unsched?'':'containerd://'+hs(p.name+c,12)+hs(c,12)}\n    Image:          ${img}\n    Port:           ${main?(p.lb==='web'?'80/TCP':p.lb==='db'?'5432/TCP':'8080/TCP'):'<none>'}\n${state}\n    Limits:\n      cpu:     ${lim.cpu}\n      memory:  ${lim.memory}\n    Requests:\n      cpu:        ${req.cpu}\n      memory:     ${req.memory}\n${main&&probeL?`    Liveness:     ${probeL}\n`:''}${main&&probeR?`    Readiness:    ${probeR}\n`:''}${main&&probeS?`    Startup:      ${probeS}\n`:''}    Environment:  <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-${hs(p.name,5)} (ro)`}).join('\n');
  const init=p.init?`Init Containers:\n  wait-for-db:\n    Image:          busybox:1.36\n    Command:\n      sh\n      -c\n      until nc -z db 5432; do echo esperando db; sleep 2; done\n    State:          Running\n      Started:      ${rfc(ago(40))}\n    Ready:          False\n    Restart Count:  0\n`:'';
  const ready=p.ready&&p.status==='Running';
- const ctrl=o?(o.kind==='Deployment'?`ReplicaSet/${o.name}-${hs(o.name+s.lesson,9)}`:`${o.kind}/${o.name}`):'';
+ const ctrl=o?(o.kind==='Deployment'?`ReplicaSet/${rsName(o,s.lesson)}`:`${o.kind}/${o.name}`):'';
  return[`Name:             ${p.name}`,`Namespace:        default`,`Priority:         0`,`Service Account:  default`,`Node:             ${p.unsched?'<none>':p.node+'/'+(s.nodes.find(n=>n.name===p.node)?.ip||'')}`,`Start Time:       ${p.unsched?'<unset>':start}`,
   `Labels:           ${Object.entries(p.labels||{}).map(([k,v])=>k+'='+v).join('\n                  ')}`,`Annotations:      <none>`,
   `Status:           ${p.status==='Terminating'?'Terminating (lasts 30s)':p.phase||'Running'}`,`IP:               ${p.ip==='<none>'?'':p.ip}`,`IPs:\n  IP:  ${p.ip==='<none>'?'':p.ip}`,...(ctrl?[`Controlled By:    ${ctrl}`]:[]),
@@ -455,21 +499,21 @@ function describePod(s,p){const o=p.owner,crash=p.status==='CrashLoopBackOff'||p
 function describeNode(s,n){const pods=s.pods.filter(p=>p.node===n.name);const cpu=pods.length*250+(n.name==='controlplane'?950:350);
  const cond=n.ready?[['MemoryPressure','False','KubeletHasSufficientMemory','kubelet has sufficient memory available'],['DiskPressure','False','KubeletHasNoDiskPressure','kubelet has no disk pressure'],['PIDPressure','False','KubeletHasSufficientPID','kubelet has sufficient PID available'],['Ready','True','KubeletReady','kubelet is posting ready status']]
   :[['MemoryPressure','Unknown','NodeStatusUnknown','Kubelet stopped posting node status.'],['DiskPressure','Unknown','NodeStatusUnknown','Kubelet stopped posting node status.'],['PIDPressure','Unknown','NodeStatusUnknown','Kubelet stopped posting node status.'],['Ready','Unknown','NodeStatusUnknown','Kubelet stopped posting node status.']];
- return[`Name:               ${n.name}`,`Roles:              ${n.role}`,`Labels:             kubernetes.io/arch=amd64\n                    kubernetes.io/hostname=${n.name}\n                    kubernetes.io/os=linux${n.name==='controlplane'?'\n                    node-role.kubernetes.io/control-plane=':''}`,
-  `CreationTimestamp:  ${rfc(ago(86400*29))}`,`Taints:             ${s.so.taintOOS&&n.name==='node-3'?'node.kubernetes.io/out-of-service=nodeshutdown:NoExecute\n                    node.kubernetes.io/unreachable:NoExecute\n                    node.kubernetes.io/unreachable:NoSchedule':n.name==='controlplane'?'node-role.kubernetes.io/control-plane:NoSchedule':n.ready?'<none>':'node.kubernetes.io/unreachable:NoExecute\n                    node.kubernetes.io/unreachable:NoSchedule'}`,`Unschedulable:      false`,
+ return[`Name:               ${n.name}`,`Roles:              ${n.role}`,`Labels:             kubernetes.io/arch=amd64\n                    kubernetes.io/hostname=${n.name}\n                    kubernetes.io/os=linux${Object.entries(nodeX(s,n).labels||{}).map(([k,v])=>`\n                    ${k}=${v}`).join('')}${n.name==='controlplane'?'\n                    node-role.kubernetes.io/control-plane=':''}`,
+  `CreationTimestamp:  ${rfc(ago(86400*29))}`,`Taints:             ${nodeX(s,n).taint||nodeX(s,n).cordoned?nodeX(s,n).taint||'node.kubernetes.io/unschedulable:NoSchedule':s.so.taintOOS&&n.name==='node-3'?'node.kubernetes.io/out-of-service=nodeshutdown:NoExecute\n                    node.kubernetes.io/unreachable:NoExecute\n                    node.kubernetes.io/unreachable:NoSchedule':n.name==='controlplane'?'node-role.kubernetes.io/control-plane:NoSchedule':n.ready?'<none>':'node.kubernetes.io/unreachable:NoExecute\n                    node.kubernetes.io/unreachable:NoSchedule'}`,`Unschedulable:      ${!!nodeX(s,n).cordoned}`,
   `Conditions:\n  ${table(cond.map(c=>[c[0],c[1],n.ready?'Thu, 26 Nov 2026 17:01:12':'Thu, 26 Nov 2026 16:52:40',c[2],c[3]]),['Type','Status','LastHeartbeatTime','Reason','Message']).split('\n').join('\n  ')}`,
   `Addresses:\n  InternalIP:  ${n.ip}\n  Hostname:    ${n.name}`,`Capacity:\n  cpu:                2\n  memory:             4015300Ki\n  pods:               110`,`Allocatable:\n  cpu:                2\n  memory:             3912900Ki\n  pods:               110`,
   `System Info:\n  Kernel Version:             6.8.0-48-generic\n  OS Image:                   Ubuntu 24.04.1 LTS\n  Container Runtime Version:  containerd://1.7.22\n  Kubelet Version:            ${REFV}`,
   `Non-terminated Pods:          (${pods.length+2} in total)\n  ${table([['kube-system','kube-proxy-'+hs(n.name,5),'0 (0%)','0 (0%)','30d'],['kube-system','calico-node-'+hs(n.name+'c',5),'250m (12%)','0 (0%)','30d'],...pods.map(p=>['default',p.name,(p.cpu?p.cpu*1000+'m':'250m')+` (${p.cpu?200:12}%)`,'500m (25%)',p.age])],['Namespace','Name','CPU Requests','CPU Limits','Age']).split('\n').join('\n  ')}`,
   `Allocated resources:\n  Resource           Requests     Limits\n  cpu                ${cpu}m (${Math.round(cpu/20)}%)   ${pods.length*500}m (${pods.length*25}%)\n  memory             ${pods.length*128+140}Mi (${Math.round((pods.length*128+140)/38)}%)  ${pods.length*512+170}Mi`,
   evT(n.ready?[]:[['Normal','NodeNotReady','8m','node-controller',`Node ${n.name} status is now: NodeNotReady`]])].join('\n')}
-function describeDep(s,d){const pods=s.pods.filter(p=>p.owner?.name===d.name);const un=d.replicas-d.ready;
- return[`Name:                   ${d.name}`,`Namespace:              default`,`CreationTimestamp:      ${rfc(ago(86400*2))}`,`Labels:                 app=${d.name.replace(/-v\d$/,'')}`,`Selector:               ${Object.entries(d.labels||{app:d.name}).filter(([k])=>k!=='pod-template-hash').map(([k,v])=>k+'='+v).join(',')}`,
-  `Replicas:               ${d.replicas} desired | ${d.replicas} updated | ${d.replicas} total | ${d.ready} available | ${un} unavailable`,`StrategyType:           RollingUpdate`,`MinReadySeconds:        0`,`RollingUpdateStrategy:  25% max unavailable, 25% max surge`,
-  `Pod Template:\n  Labels:  app=${d.name.replace(/-v\d$/,'')}\n  Containers:\n   ${d.name.replace(/-v\d$/,'')}:\n    Image:      ${d.image}\n    Port:       8080/TCP\n    Limits:\n      cpu:     500m\n      memory:  ${s.lesson==='pods'&&s.step===7?'256Mi':'512Mi'}`,
-  `Conditions:\n  Type           Status  Reason\n  ----           ------  ------\n  Available      ${un?'False':'True'}    ${un?'MinimumReplicasUnavailable':'MinimumReplicasAvailable'}\n  Progressing    True    NewReplicaSetAvailable`,
-  `OldReplicaSets:  <none>`,`NewReplicaSet:   ${d.name}-${hs(d.name+s.lesson,9)} (${d.replicas}/${d.replicas} replicas created)`,
-  evT([['Normal','ScalingReplicaSet','2d','deployment-controller',`Scaled up replica set ${d.name}-${hs(d.name+s.lesson,9)} from 0 to ${d.replicas}`]])].join('\n')}
+function describeDep(s,d){const pods=s.pods.filter(p=>p.owner?.name===d.name);const x=depStatus(s,d),un=x.unavailable,sets=setsOf(s,d),now=sets.at(-1),how=s.so.strategy;
+ return[`Name:                   ${d.name}`,`Namespace:              default`,`CreationTimestamp:      ${rfc(ago(ageS(d.age||'2d')))}`,`Labels:                 app=${d.name.replace(/-v[\d.]+$/,'')}`,`Selector:               ${Object.entries(d.labels||{app:d.name}).filter(([k])=>k!=='pod-template-hash').map(([k,v])=>k+'='+v).join(',')}`,
+  `Replicas:               ${d.replicas} desired | ${x.updated} updated | ${x.total} total | ${x.ready} available | ${un} unavailable`,`StrategyType:           ${how?.type||'RollingUpdate'}`,`MinReadySeconds:        0`,...(how?.type?[]:[`RollingUpdateStrategy:  ${how?.unavailable??'25%'} max unavailable, ${how?.surge??'25%'} max surge`]),
+  `Pod Template:\n  Labels:  app=${d.name.replace(/-v[\d.]+$/,'')}\n  Containers:\n   ${d.name.replace(/-v[\d.]+$/,'')}:\n    Image:      ${d.image}\n    Port:       8080/TCP\n    Limits:\n      cpu:     500m\n      memory:  ${s.lesson==='pods'&&s.step===7?'256Mi':'512Mi'}`,
+  `Conditions:\n  Type           Status  Reason\n  ----           ------  ------\n  Available      ${x.enough?'True ':'False'}   ${x.enough?'MinimumReplicasAvailable':'MinimumReplicasUnavailable'}\n  Progressing    ${s.so.deadline?'False   ProgressDeadlineExceeded':x.updated<d.replicas||x.total>x.updated?'True    ReplicaSetUpdated':'True    NewReplicaSetAvailable'}`,
+  `OldReplicaSets:  ${sets.slice(0,-1).map(r=>`${r.name} (${r.replicas}/${r.replicas} replicas created)`).join(', ')||'<none>'}`,`NewReplicaSet:   ${now.name} (${now.replicas}/${now.replicas} replicas created)`,
+  evT(now.replicas?[['Normal','ScalingReplicaSet',d.revs?pods.filter(p=>rsName(p.owner,s.lesson)===now.name).map(p=>p.age).sort((a,b)=>ageS(b)-ageS(a))[0]:'2d','deployment-controller',`Scaled up replica set ${now.name} from 0 to ${sets.length>1?1:d.replicas}`]]:[])].join('\n')}
 function describeSvc(s,sv,observations=[]){
  const e=sv.selector?epsOf(s,sv):[];
  function show(field,value,text){
@@ -482,7 +526,11 @@ function describeSvc(s,sv,observations=[]){
  return lines.join('\n')}
 
 /* ---------- logs ---------- */
-function logsOf(s,p,f){const t=sec=>iso(ago(sec));
+function logsOf(s,p,f){
+ const r=podLogs(s,p,f),rev=p.owner?.rev;
+ return rev?{...r,txt:r.txt.replace('loja-api v1.0','loja-api v'+revImage(rev).split(':')[1])}:r;
+}
+function podLogs(s,p,f){const t=sec=>iso(ago(sec));
  if(p.sys)return{txt:'I1126 17:01:02.112310       1 leaderelection.go:254] successfully acquired lease'};
  if(p.containers.length>1&&!f.c)return{txt:`Defaulted container "${p.containers[0]}" out of: ${p.containers.join(', ')}\n`+logsOf(s,p,{...f,c:p.containers[0]}).txt};
  const c=f.c||p.containers[0];
@@ -501,6 +549,9 @@ function logsOf(s,p,f){const t=sec=>iso(ago(sec));
  if(p.probeDb)return{txt:[`${t(30)} INFO  GET /health/full -> checking db:5432`,`${t(29)} ERROR health check failed: dial tcp 10.96.88.14:5432: connect: connection refused`,`${t(29)} INFO  GET /health/full 500 1003ms`].join('\n')};
  if(p.reason==='crash')return{txt:[`${t(70)} INFO  starting loja-api v1.0 on :8080`,`${t(69)} ERROR cannot connect to db:5432: connection refused`,`${t(69)} FATAL exiting with code 1`].join('\n')};
  if(p.status==='Error')return{txt:lb==='job'||/relatorio/.test(p.name)?'gerando relatorio...\nerro: arquivo /data/vendas.csv não encontrado\n':[`${t(80)} INFO  starting loja-api v1.0 on :8080`,`${t(79)} FATAL panic: runtime error: invalid memory address or nil pointer dereference`].join('\n')};
+ if(p.reason==='starting')return{txt:[`${t(7)} INFO  starting loja-api v1.0 on :8080`,`${t(6)} INFO  loading configuration`,`${t(2)} INFO  GET /health 503 0ms (starting)`].join('\n')};
+ if(p.noDb)return{txt:[`${t(110)} INFO  starting loja-api v1.0 on :8080`,`${t(109)} ERROR cannot connect to db:5432: connection refused`,`${t(4)} INFO  GET /health 503 1ms (database unavailable)`].join('\n')};
+ if(p.bug)return{txt:[...API_LOGS(t).slice(0,4),`${t(11)} ERROR POST /api/pagamentos 500 9ms`,`${t(4)} INFO  GET /health 200 1ms`].join('\n')};
  if(p.reason==='readiness'||p.reason==='loading')return{txt:[`${t(20)} INFO  starting loja-api v1.0 on :8080`,`${t(19)} INFO  warming cache: 18% (9.000 / 50.000 produtos)`,`${t(9)} INFO  warming cache: 41% (20.500 / 50.000 produtos)`,p.reason==='readiness'?`${t(4)} INFO  GET /ready 503 0ms (cache not ready)`:`${t(3)} WARN  GET /api/produtos 503 0ms (cache not ready)`].join('\n')};
  if(p.reason==='frozen')return{txt:[`${t(900)} INFO  GET /api/produtos 200 16ms`,`${t(880)} WARN  worker pool exhausted (10/10 busy)`,`${t(870)} WARN  deadlock detected? waiting for lock orders_tx`].join('\n')};
  if(p.reason==='startup')return{txt:`${t(80)}  INFO 1 --- [main] c.l.relatorios.Application : Starting Application v2.3 using Java 21\n${t(70)}  INFO 1 --- [main] c.l.relatorios.Application : Loading 4.2 GB of report templates... (37%)`};
@@ -591,13 +642,16 @@ metadata:
   name: ${name}`}
 
 /* ---------- top ---------- */
-function top(s,f){const what=RT[f.rest[1]]||f.rest[1];
- if(what==='nodes')return{txt:table(s.nodes.map(n=>n.ready?[n.name,(120+hn(n.name,700))+'m',Math.round((120+hn(n.name,700))/20)+'%',(900+hn(n.name+'m',1600))+'Mi',Math.round((900+hn(n.name+'m',1600))/38)+'%']:[n.name,'<unknown>','<unknown>','<unknown>','<unknown>']),['NAME','CPU(cores)','CPU(%)','MEMORY(bytes)','MEMORY(%)']),hiE:s.nodes.map(n=>n.eid).filter(Boolean)};
+function top(s,f){const what=RT[f.rest[1]]||f.rest[1],by=f.kv['sort-by'];
+ if(by!==undefined&&!['cpu','memory'].includes(by))return{txt:'error: --sort-by accepts only cpu or memory',err:1};
+ // Como no kubectl, --sort-by põe o maior consumo primeiro.
+ const rank=rows=>by?rows.sort((a,b)=>parseInt(b[by==='cpu'?1:what==='nodes'?3:2])-parseInt(a[by==='cpu'?1:what==='nodes'?3:2])||0):rows;
+ if(what==='nodes')return{txt:table(rank(s.nodes.map(n=>n.ready?[n.name,(120+hn(n.name,700))+'m',Math.round((120+hn(n.name,700))/20)+'%',(900+hn(n.name+'m',1600))+'Mi',Math.round((900+hn(n.name+'m',1600))/38)+'%']:[n.name,'<unknown>','<unknown>','<unknown>','<unknown>'])),['NAME','CPU(cores)','CPU(%)','MEMORY(bytes)','MEMORY(%)']),hiE:s.nodes.map(n=>n.eid).filter(Boolean)};
  const L=s.pods.filter(p=>p.status==='Running');if(!L.length)return{txt:'No resources found in default namespace.'};
- return{txt:table(L.map(p=>[p.name,(p.reason==='OOMKilled'?480:5+hn(p.name,180))+'m',(p.reason==='OOMKilled'?250:40+hn(p.name+'m',200))+'Mi']),['NAME','CPU(cores)','MEMORY(bytes)']),hi:L}}
+ return{txt:table(rank(L.map(p=>[p.name,(p.reason==='OOMKilled'?480:5+hn(p.name,180))+'m',(p.reason==='OOMKilled'?250:40+hn(p.name+'m',200))+'Mi'])),['NAME','CPU(cores)','MEMORY(bytes)']),hi:L}}
 
 /* ---------- mutations ---------- */
-function newPod(s,owner,lb,node){const name=`${owner.name}-${hs(owner.name+s.lesson,9)}-${hs(owner.name+Math.random(),5)}`;return{name,lb,ns:'default',node,ip:ipFor(name,node),owner,containers:[owner.name.replace(/-v\d$/,'')],labels:{app:owner.name.replace(/-v\d$/,''),'pod-template-hash':hs(owner.name+s.lesson,9)},image:IMG[owner.name]||IMG[lb]||'loja/'+lb+':1.0',status:'ContainerCreating',ready:false,restarts:0,age:'1s',phase:'Pending'}}
+function newPod(s,owner,lb,node){const name=`${owner.name}-${hs(owner.name+s.lesson,9)}-${hs(owner.name+Math.random(),5)}`;return{name,lb,ns:'default',node,ip:ipFor(name,node),owner,containers:[owner.name.replace(/-v[\d.]+$/,'')],labels:{app:owner.name.replace(/-v[\d.]+$/,''),'pod-template-hash':hs(owner.name+s.lesson,9)},image:IMG[owner.name]||IMG[lb]||'loja/'+lb+':1.0',status:'ContainerCreating',ready:false,restarts:0,age:'1s',phase:'Pending'}}
 function scale(s,f){const t=(f.rest[1]||'').replace(/^(deploy|deployment|deployments)\//,'');const name=f.rest[2]||(t.includes('/')?t.split('/')[1]:t);const dn=/^(deploy|deployment|deployments)$/.test(f.rest[1])?f.rest[2]:t;
  const d=s.deps[dn];if(!d)return err404('deployments.apps',dn||'');const n=+f.kv.replicas;if(!Number.isInteger(n)||n<0||n>100)return{txt:'error: --replicas=COUNT is required, and COUNT must be greater than or equal to 0',err:1};
  const mine=s.pods.filter(p=>p.owner?.name===dn&&!p.gone&&p.status!=='Terminating');
@@ -853,13 +907,14 @@ function exec(line){
  }
  if(read)return workspace.execute(raw,LANG);
  if(raw==='help jq'||raw==='help jsonpath'){
-  const jq=raw==='help jq';
+  const jq=raw==='help jq',here=ST.lesson==='jsonpath';
   const text=LANG==='pt'?
-   (jq?'jq recebe JSON. Use [] para percorrer a lista e -r para exibir texto sem aspas.':
-    'JSONPath faz parte do kubectl. Use [0] para o primeiro Pod ou [*] para todos.'):
-   (jq?'jq reads JSON. Use [] to iterate and -r to print unquoted strings.':
-    'JSONPath runs inside kubectl. Use [0] for the first Pod or [*] for all Pods.');
-  return {txt:text+'\n'+(jq?"k get pods -o json | jq -r '.items[].metadata.name'":"k get pods -o jsonpath='{.items[*].metadata.name}'"),tutorial:jq?0:4};
+   (jq?'jq recebe JSON pelo pipe. Use [] para percorrer a lista e -r para exibir texto sem aspas.':
+    'JSONPath faz parte do kubectl e funciona em todas as lições. O caminho vai entre { }: [0] pega o primeiro item, e [*] pega todos.'):
+   (jq?'jq reads JSON from the pipe. Use [] to iterate and -r to print unquoted strings.':
+    'JSONPath is part of kubectl and works in every lesson. The path goes inside { }: [0] takes the first item, and [*] takes them all.');
+  return {txt:text+'\n'+(jq?"k get pods -o json | jq -r '.items[].metadata.name'":"k get pods -o jsonpath='{.items[*].metadata.name}'"),
+   ...(here?{guide:1}:{lesson:jq?'jsonpath-12':'jsonpath-3'})};
  }
  if(ST.lesson==='pods'&&raw==='help pods')return podExercise();
  // Keep authored compound examples, placeholders and simulated system paths.
@@ -873,7 +928,7 @@ function exec(line){
  if(/^(?:help|\?|kubectl help|k help)$/.test(raw)){
   const r=single(raw);
   r.txt+='\n'+(LANG==='pt'?'Arquivos da prática · somente nesta lição':'Practice files · this lesson only')+
-   '\n  pwd · ls · cd · mkdir · touch · cp · mv · rm\n  echo · cat · tac · more · grep · head · tail · wc -l · sort · uniq · tee\n  >  >>  <  |  2>  2>>  2>&1\n  k get pods > pods.txt\n  tac pods.txt | more'+comparisonHelp()+
+   '\n  pwd · ls · cd · mkdir · touch · cp · mv · rm\n  echo · cat · tac · more · grep · head · tail · wc -l · sort · uniq · tr · tee\n  >  >>  <  |  2>  2>>  2>&1\n  k get pods > pods.txt\n  tac pods.txt | more'+comparisonHelp()+
    '\n  '+(LANG==='pt'?'Ctrl+R busca o texto digitado no histórico · Esc recupera o rascunho':
     'Ctrl+R searches history for the typed text · Esc restores the draft');
   r.txt+='\n  vim '+(LANG==='pt'?'arquivo':'file')+'.yaml · Esc → :wq / :q! · Ctrl+S';
@@ -948,7 +1003,7 @@ function fixture(s,spec){const add=[];
  (spec.nps||[]).forEach(n=>{if(!s.netpols.find(x=>x.name===n.name&&x.ns===n.ns)){s.netpols.push(n);add.push(['netpols',n])}});
  return add}
 function unfix(s,added){added.forEach(([k,o])=>{if(k==='deps')delete s.deps[o];else{const i=s[k].indexOf(o);if(i>=0)s[k].splice(i,1)}})}
-function tok(s){const o=[];let cur='',q=null;for(const ch of s){if(q){if(ch===q)q=null;else cur+=ch}else if(ch==='"'||ch==="'")q=ch;else if(/\s/.test(ch)){if(cur){o.push(cur);cur=''}}else cur+=ch}if(cur)o.push(cur);return o}
+function tok(s){const o=[];let cur='',q=null;for(let i=0;i<s.length;i++){const ch=s[i];if(q){if(q==='"'&&ch==='\\'&&(s[i+1]==='"'||s[i+1]==='\\'))cur+=s[++i];else if(ch===q)q=null;else cur+=ch}else if(ch==='"'||ch==="'")q=ch;else if(/\s/.test(ch)){if(cur){o.push(cur);cur=''}}else cur+=ch}if(cur)o.push(cur);return o}
 function pipeCount(args){
  const count=args[1]==='-n'?args[2]:(args[1]||'10').replace(/^-(?:n)?/,'');
  return /^\d+$/.test(count)?Number(count):0;
@@ -958,19 +1013,23 @@ function pipe(r,parts,track){if(!r||r.clear)return r;let txt=r.txt||'',rows=txt.
  if(track)track(rows);
  if(read)r.observations=(r.observations||[]).filter(o=>rows.includes(o.row)).map(o=>({...o,row:rows.indexOf(o.row)}));
  return{...r,txt}}
-function dispatch(s,verb,f,argv){const one=f.rest[2];
+function dispatch(s,verb,f,argv){
+ try{return route(s,verb,f,argv)}catch(e){if(!e.jsonpath)throw e;return{err:1,txt:'error: '+e.message}}
+}
+function route(s,verb,f,argv){const one=f.rest[2];
  if(!verb)return{txt:'kubectl controls the Kubernetes cluster manager.\n\n'+T[LANG].help};
  if(verb==='get'){let k=f.rest[1]||'';if(k.includes('/')){const[a,b]=k.split('/');k=a;f.rest[1]=a;f.rest[2]=b}if(k.includes(',')){return{txt:k.split(',').map(x=>{f.rest[1]=x;return dispatch(s,'get',{...f,rest:[ 'get',x]},argv).txt}).join('\n\n')}}
   const R=RT[k];if(!k)return{txt:'You must specify the type of resource to get. Use "kubectl api-resources" for a complete list of supported resources.',err:1};
   if(!R)return{txt:`error: the server doesn't have a resource type "${k}"`,err:1};
-  if(structured(f)&&!['pods','deployments'].includes(R)&&R!=='secrets')
-   return {err:1,txt:LANG==='pt'?'Pratique JSON com pods ou deploy.':'Practice JSON with pods or deploy.'};
+  if(structured(f)&&!O.kinds.includes(R))
+   return {err:1,txt:(LANG==='pt'?'# Este recurso ainda não tem JSON na simulação. Tente com: ':'# This resource has no JSON in the simulation yet. Try: ')+'pods, deploy, svc, nodes, ingress, pv, pvc, cm, secret, netpol, clusterrolebindings.'};
   const n=f.rest[2];let r;
   if(R==='pods'){r=getPods(s,{...f,rest:['get','pods',n].filter(Boolean)});if(f.w&&!r.err){const w=typeof s.so.watch==='function'?s.so.watch(s.pods):[];r.watch=[...w,T[LANG].watch]}}
-  else if(R==='deployments')r=getDeps(s,f,n);else if(R==='replicasets')r=getRS(s,f);else if(R==='services')r=getSvc(s,f,n);else if(R==='endpoints')r=getEp(s,f,n);else if(R==='endpointslices')r=getEps(s,f,n);else if(R==='nodes')r=getNodes(s,f,n);else if(R==='ingress')r=getIng(s,f);else if(R==='daemonsets')r=getDS(s,f);else if(R==='statefulsets')r=getSTS(s);else if(R==='jobs')r=getJobs(s);else if(R==='cronjobs')r=getCJ(s);else if(R==='pvc')r=getPVC(s,f,n);else if(R==='events')r=getEvents(s);else if(R==='all')r=getAll(s,f);
+  else if(R==='deployments')r=getDeps(s,f,n);else if(R==='replicasets')r=getRS(s,f,n);else if(R==='services')r=getSvc(s,f,n);else if(R==='endpoints')r=getEp(s,f,n);else if(R==='endpointslices')r=getEps(s,f,n);else if(R==='nodes')r=getNodes(s,f,n);else if(R==='ingress')r=getIng(s,f);else if(R==='daemonsets')r=getDS(s,f);else if(R==='statefulsets')r=getSTS(s);else if(R==='jobs')r=getJobs(s);else if(R==='cronjobs')r=getCJ(s);else if(R==='pvc')r=getPVC(s,f,n);else if(R==='events')r=getEvents(s);else if(R==='all')r=getAll(s,f);
   else if(R==='leases')r=f.ns!=='kube-node-lease'?{txt:`No resources found in ${f.ns||'default'} namespace.\n# ${LANG==='pt'?'Dica: os leases dos nodes ficam no namespace kube-node-lease (-n kube-node-lease)':'Tip: node leases live in the kube-node-lease namespace (-n kube-node-lease)'}`}:{txt:table(s.nodes.map(n=>[n.name,n.name,n.ready?'30d':'30d']),['NAME','HOLDER','AGE'])+`\n# ${LANG==='pt'?'Cada kubelet renova o seu lease a cada 10 s. Veja: kubectl get lease node-1 -n kube-node-lease -o yaml':'Each kubelet renews its lease every 10 s. See: kubectl get lease node-1 -n kube-node-lease -o yaml'}`,hiE:s.nodes.map(n=>n.eid).filter(Boolean)};
-  else if(R==='namespaces'){let L=[['default','Active','30d','kubernetes.io/metadata.name=default'],['kube-node-lease','Active','30d','kubernetes.io/metadata.name=kube-node-lease'],['kube-public','Active','30d','kubernetes.io/metadata.name=kube-public'],['kube-system','Active','30d','kubernetes.io/metadata.name=kube-system'],...(s.so.nsList||[]).map(x=>[x[0],'Active','2d',x[1]||'kubernetes.io/metadata.name='+x[0]])];if(n)L=L.filter(x=>x[0]===n);if(!L.length)r=err404('namespaces',n);else r={txt:table(L.map(x=>f.labels?x:x.slice(0,3)),['NAME','STATUS','AGE',...(f.labels?['LABELS']:[])])}}
-  else if(R==='pv')r=getPV(s,f,n);else if(R==='storageclasses')r=getSC(s);else if(R==='configmaps')r=getCM(s,f,n);else if(R==='secrets')r=getSecret(s,f,n);else if(R==='networkpolicies')r=getNetpol(s,f,n);else if(/^(gateways|gatewayclasses|httproutes)$/.test(R))r=getGW(s,R);
+  else if(R==='namespaces'){let L=[['default','Active','30d','kubernetes.io/metadata.name=default'],['kube-node-lease','Active','30d','kubernetes.io/metadata.name=kube-node-lease'],['kube-public','Active','30d','kubernetes.io/metadata.name=kube-public'],['kube-system','Active','30d','kubernetes.io/metadata.name=kube-system'],...(s.so.nsList||[]).map(x=>[x[0],'Active','2d',x[1]||'kubernetes.io/metadata.name='+x[0]])];if(n)L=L.filter(x=>x[0]===n);if(!L.length)r=err404('namespaces',n);else if(structured(f))r=structuredResult('namespaces',f,sortRows('namespaces',f,L));else r={txt:table(L.map(x=>f.labels?x:x.slice(0,3)),['NAME','STATUS','AGE',...(f.labels?['LABELS']:[])])}}
+  else if(R==='pv')r=getPV(s,f,n);else if(R==='storageclasses')r=getSC(s,f);else if(R==='configmaps')r=getCM(s,f,n);else if(R==='secrets')r=getSecret(s,f,n);else if(R==='networkpolicies')r=getNetpol(s,f,n);else if(/^(gateways|gatewayclasses|httproutes)$/.test(R))r=getGW(s,R);
+  if(!read&&O?.isRbac(R))r=getRbac(s,f,R,n);
   if(R==='deployments'&&f.o==='yaml'&&!r.err&&practice&&(!n||n==='api')&&!f.all&&(!f.ns||f.ns==='default'))
    return {txt:practice.manifest()};
   if(R==='deployments'&&f.o==='yaml'&&!r.err){const t=fileOf(s.lesson,'deployment.yaml');if(t&&(!n||t.split(/\r?\n/).some(line=>line.trim()==='name: '+n)))r={txt:t+`\nstatus:\n  replicas: ${(s.deps[n]||Object.values(s.deps)[0]||{replicas:3}).replicas}\n  readyReplicas: ${(s.deps[n]||Object.values(s.deps)[0]||{ready:3}).ready}`}}
@@ -1025,8 +1084,21 @@ function dispatch(s,verb,f,argv){const one=f.rest[2];
   return{txt:ports.map(pp=>{const[a,b]=pp.split(':');return`Forwarding from 127.0.0.1:${a} -> ${b||a}\nForwarding from [::1]:${a} -> ${b||a}`}).join('\n'),note:LANG==='pt'?'# (simulado: no seu terminal o comando fica rodando até Ctrl+C; abra outro terminal e use curl localhost:'+ports[0].split(':')[0]+')':'# (simulated: in your terminal the command keeps running until Ctrl+C; open another terminal and use curl localhost:'+ports[0].split(':')[0]+')'}}
  if(verb==='set'&&f.rest[1]==='image'){const t=f.rest[2]||'';return{txt:`${t.replace(/^deploy\//,'deployment.apps/').replace(/^deployment\//,'deployment.apps/')} image updated`}}
  if(verb==='rollout'){const sub=f.rest[1],t=(f.rest[2]||'').replace(/^deploy(ment)?\//,''),n=f.rest[3]||t;const d=s.deps[n];if(!d)return err404('deployments.apps',n);
-  if(sub==='status')return{txt:d.ready>=d.replicas?`deployment "${n}" successfully rolled out`:`Waiting for deployment "${n}" rollout to finish: ${d.ready} of ${d.replicas} updated replicas are available...`};
-  if(sub==='history')return{txt:`deployment.apps/${n}\nREVISION  CHANGE-CAUSE\n1         <none>\n2         <none>`};
+  if(sub==='status'){
+   // Mesma ordem de checagem e mesmas frases do kubectl (polymorphichelpers/rollout_status.go).
+   if(s.so.deadline)return{txt:`error: deployment "${n}" exceeded its progress deadline`,err:1};
+   const x=depStatus(s,d),wait=`Waiting for deployment "${n}" rollout to finish: `;
+   return{txt:x.updated<d.replicas?wait+`${x.updated} out of ${d.replicas} new replicas have been updated...`:x.total>x.updated?wait+`${x.total-x.updated} old replicas are pending termination...`:
+    x.ready<x.updated?wait+`${x.ready} of ${x.updated} updated replicas are available...`:`deployment "${n}" successfully rolled out`};
+  }
+  const revisions=d.revs?Object.values(d.revs).map(r=>r[0]).sort((a,b)=>a-b):[1,2];
+  if(sub==='history')return{txt:`deployment.apps/${n}\nREVISION  CHANGE-CAUSE\n`+revisions.map(r=>String(r).padEnd(10)+'<none>').join('\n')};
+  if(sub==='undo'&&d.revs){
+   const to=Number(f.kv['to-revision']||0);
+   if(!to&&revisions.length<2)return{txt:`error: no rollout history found for deployment "${n}"`,err:1};
+   if(to&&!revisions.includes(to))return{txt:`error: unable to find specified revision ${to} in history`,err:1};
+   if(to===revisions.at(-1))return{txt:`deployment.apps/${n} skipped rollback (current template already matches revision ${to})`};
+  }
   if(sub==='undo')return{txt:`deployment.apps/${n} rolled back`};if(sub==='restart')return{txt:`deployment.apps/${n} restarted`};if(sub==='pause')return{txt:`deployment.apps/${n} paused`};if(sub==='resume')return{txt:`deployment.apps/${n} resumed`};
   return{txt:'error: unknown rollout subcommand',err:1}}
  if(verb==='top')return top(s,f);
@@ -1059,6 +1131,14 @@ function suggest(s,cmd){const o=[];const add=c=>{if(c&&!o.includes(c))o.push(c)}
  if(Object.keys(s.deps).length&&o.length<4)add('kubectl get deploy');
  if(!bad&&s.pods[0]&&o.length<4)add('kubectl logs '+s.pods[0].name);
  return o.slice(0,4)}
+
+// Pergunta sobre o assunto da lição, só quando a consulta tem resposta na cena.
+function askOf(s){
+ const ask=s.so.ask||ASK?.[s.lesson];
+ if(!ask||s.so.apiDown||ask[3]&&!ask[3].includes(s.step+1))return null;
+ const r=exec(ask[2]),rows=String(r.txt||'').split('\n');
+ return r.err||!rows[0].trim()||/^No resources/.test(rows[0])||/custom-columns|\btop\b/.test(ask[2])&&rows.length<2?null:{text:ask[LANG==='pt'?0:1],cmd:ask[2]};
+}
 
 /* ---------- UI ---------- */
 let root,out,inp,chipsEl,hiFn,lastKey='',busy=false,QUEUE=[],timer;
@@ -1146,15 +1226,21 @@ function run(line){if(busy){QUEUE.push(line);return}line=line.trim();if(!line)re
  out.append(commandRow);out.scrollTop=out.scrollHeight;
  let r;try{r=exec(line)}catch(e){r={txt:'error: '+e.message,err:1};console.error(e)}
  if(r&&r.clear){out.replaceChildren();return}
- if(r.tutorial!=null)queryGuide?.open(r.tutorial);
- queryGuide?.report(line,r,()=>ST.pods.filter(p=>!p.gone&&p.ns==='default'),()=>[...sysPods(ST),...ST.pods.filter(p=>!p.gone)]);
+ if(r.guide)queryGuide?.open();
+ queryGuide?.report(line,r,CTX?.cmd);
  busy=true;const fin=()=>{
   if(r.txt?.startsWith('{\n')&&commandRow.isConnected){
    out.scrollTop+=commandRow.getBoundingClientRect().top-out.getBoundingClientRect().top-6;
    out.scrollLeft=0;
   }
   busy=false;practice?.confirm(r.confirmation);if(r.hi||r.hiE)hiFn([...(r.hi||[]).flatMap(p=>p.eid||[]),...(r.hiE||[])]);if(QUEUE.length)run(QUEUE.shift())};
- const after=()=>{if(r.note)print(r.note,'nt',fin);else fin()};
+ const after=()=>{
+  if(r.lesson){
+   const row=document.createElement('div'),link=document.createElement('a');
+   link.href='#'+r.lesson;link.textContent=LANG==='pt'?'Abrir a lição JSONPath na prática →':'Open the lesson JSONPath in practice →';
+   row.className='tlink';row.append(link);out.append(row);out.scrollTop=out.scrollHeight;
+  }
+  if(r.note)print(r.note,'nt',fin);else fin()};
  const w=()=>{if(r.watch&&r.watch.length){let k=0;const nx=()=>{if(k>=r.watch.length){after();return}const l=r.watch[k++];timer=setTimeout(()=>print(l,/^#/.test(l)?'nt':'',nx),900)};nx()}else after()};
  if(r.editor){
   closeEditor=window.K8STermEditor(r.editor,LANG,result=>{
@@ -1219,11 +1305,14 @@ function drawChips(c){
   const examples=['k edit deploy/api','k scale deploy/api --replicas='+view.goal,'k get deploy api -o wide','k set image deploy/api api=loja/api:2.0'];
   for(const cmd of examples)if(!commands.includes(cmd))commands.push(cmd);
  }
- chipsEl.replaceChildren(...commands.map(cmd=>{
+ const chip=cmd=>{
   const button=document.createElement('button');
   button.type='button';button.dataset.c=cmd;button.textContent=cmd;
   return button;
- }));
+ };
+ const ask=askOf(ST),row=ask&&!commands.includes(ask.cmd)?document.createElement('p'):null;
+ if(row){row.className='task-q';row.append(ask.text,' ',chip(ask.cmd));}
+ chipsEl.replaceChildren(...commands.map(chip),...(row?[row]:[]));
 }
 function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;sceneView=o.scene;
  root.innerHTML=`<div class="thd"><span class="tdots"><i></i><i></i><i></i></span><b class="ttl"></b><em class="tsim"></em><button type="button" class="tclr"></button></div><p class="tdisc"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span></span></p><div class="tchips"><span class="ttry"></span><span class="tcl"></span></div><div class="tout" role="log" aria-live="polite"></div><label class="tin"><b>$</b><input type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="kubectl"></label>`;
@@ -1250,7 +1339,7 @@ function init(o){root=document.getElementById('term');if(!root)return;hiFn=o.hi;
   if(pager)pageMore(0);
   resetHistoryCursor();closeSuggestions?.();
   inp.value=cmd;inp.focus();inp.setSelectionRange(cmd.length,cmd.length);
- });
+ },cmd=>exec(cmd));
  inp.addEventListener('input',resetHistoryCursor);
  inp.addEventListener('keydown',e=>{
   e.stopPropagation();

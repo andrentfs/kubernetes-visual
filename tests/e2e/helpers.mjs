@@ -5,7 +5,7 @@ export async function hermetic(page) {
 }
 export async function open(page, hash = 'intro-1', lang = 'pt') {
   await hermetic(page);
-  await page.addInitScript(l => { try { localStorage.setItem('k8s-lang', l); } catch {} }, lang);
+  await page.addInitScript(l => { try { localStorage.setItem('k8s-lang', l); localStorage.setItem('k8s-start', '1'); } catch {} }, lang);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -31,7 +31,7 @@ export async function installStepVisitor(page, block) {
   await page.evaluate(({modules,all}) => {
     const lessons=window.__dbg.L();
     if (lessons.some(l=>all.filter(n=>n===l.mod).length!==1) ||
-        lessons.reduce((sum,l)=>sum+l.steps.length,0)<390) throw Error('Cobertura incompleta das lições');
+        lessons.reduce((sum,l)=>sum+l.steps.length,0)<403) throw Error('Cobertura incompleta das lições');
     window.sweepLessons=lessons.filter(l=>modules.includes(l.mod));
     if (!window.sweepLessons.length) throw Error('Bloco vazio');
     window.visitLessonStep = async (lesson, index) => {

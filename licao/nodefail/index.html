@@ -37,7 +37,7 @@ h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
 .st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
 .st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
 .nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
-pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
 nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
 </style>
@@ -113,6 +113,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 
 <table><thead><tr><th>Quando</th><th>O que acontece</th></tr></thead><tbody><tr><td>0 s</td><td>O node para de avisar; nada muda no kubectl</td></tr><tr><td>~50 s</td><td>NotReady, pods saem dos Services, taints unreachable</td></tr><tr><td>~5 min 50 s</td><td>Pods despejados; o Deployment recria em outro node</td></tr><tr><td>StatefulSet</td><td>Espera confirmação: out-of-service ou --force</td></tr><tr><td>Volume RWO</td><td>Só solta com out-of-service ou após mais 6 min</td></tr></tbody></table></section>
 <a class="cta" href="../../?lang=pt#nodefail-1">▶ Abrir a lição interativa</a>
+<p><b>Pratique:</b> <a href="../../incidente/node-notready/">Node NotReady</a></p>
 <nav class="pn"><a href="../../licao/probes/" rel="prev">Lição anterior: Health checks: readiness, liveness e startup</a><a href="../../licao/helm/" rel="next">Próxima lição: Helm e Kustomize</a></nav>
 </main>
 </body>

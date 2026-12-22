@@ -1,6 +1,6 @@
 # Guide — adding a lesson
 
-A lesson is **four pieces**, all keyed by the same id (e.g. `quotas`):
+A lesson is **six pieces**, all keyed by the same id (e.g. `quotas`):
 
 | Piece | File | What it holds |
 |---|---|---|
@@ -8,6 +8,8 @@ A lesson is **four pieces**, all keyed by the same id (e.g. `quotas`):
 | Scenes | `data/scenes.js` → `quotas:{min,lvl,mod,steps:[…]}` | One diagram per step, language-neutral |
 | Texts | `i18n/pt.js` and `i18n/en.js` → `les.quotas` and `cap.quotas` | Title, steps, captions, exam box |
 | Diagram labels (if new) | `i18n/labels.js` → `TXT.pt.lbl` and `TXT.en.lbl` | Short words used inside diagrams via `tl('key')`; always loaded ([ADR-003](../adr/ADR-003-lazy-language.md)) |
+| Prerequisites | `js/recall/map.js` → `prerequisites` | Lessons to study first. The knowledge map stops working without this entry |
+| Glossary | `data/glossary.js` | The terms the lesson introduces: name, synonyms, step, official source and a short definition in both languages. `make test` fails if a lesson has none |
 | Certification mapping (optional) | `data/certs.js` | Which CKA/CKAD/CKS competencies the lesson covers |
 
 ## 1. Scenes (`data/scenes.js`)
@@ -47,6 +49,8 @@ Rules:
 ## 3. Terminal practice
 
 Every entry in `LESSON_ORDER` gets the terminal. Set lesson suggestions and sample output in `js/term/practice.js` or define a detailed profile in `js/term/lessons.js`. Test each step command, suggestion and exam example with both `kubectl` and `k`. The engine derives pods, nodes and Services from the diagram. Use `OV.quotas` for per-step adjustments (`chips`, `out`, `pods`, …) and `js/term/files.js` for example YAMLs.
+
+To suggest a question about the topic with a `jsonpath` or `custom-columns` command, add it to `ASK` in `js/term/lessons.js` ([ADR-042](../adr/ADR-042-jsonpath-lesson.md)). It only shows in steps where the command has an answer.
 
 ## 4. Static pages
 

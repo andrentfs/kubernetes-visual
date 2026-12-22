@@ -19,6 +19,8 @@ O [interpretador de prática](../../js/term/shell.js) funciona nas aulas interat
 
 ### Consultas guiadas
 
+> Substituída pela [ADR-042](ADR-042-jsonpath-lesson.md) em 21/12/2026: o curso virou uma lição e saiu das outras. O texto abaixo registra a decisão original.
+
 O [roteiro de jq e JSONPath](../guides/jq-jsonpath.md) acompanha a prática em nove etapas. `help jq` começa na leitura do objeto e `help jsonpath` abre a comparação. O terminal pode ocupar a janela inteira sem recriar a sessão. O exercício usa dados da cena e não atribui nota.
 
 O simulador produz JSON para Pods e Deployments, com os campos necessários ao exercício. `kubectl explain` descreve campos do catálogo local. O interpretador de jq recebe um documento JSON por arquivo ou pipe e oferece campos, índices, iteração, `-r`, `keys`, `length` e `select` com comparações simples. JSONPath aceita campos, índices, `[*]`, filtros simples, `range`, separadores e `..image`. As expressões são interpretadas localmente sem executar código. Os laboratórios de incidentes mantêm seu próprio conjunto de comandos e evidências.

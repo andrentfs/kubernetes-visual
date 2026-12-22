@@ -313,48 +313,47 @@ for(const lang of ['pt','en'])test('kubectl edit · validate, commit and discard
  expect(errors).toEqual([]);
 });
 
-for(const lang of ['pt','en'])test('jq and JSONPath · guided comparison and full screen · '+lang,async({page})=>{
+for(const lang of ['pt','en'])test('ADR-042 · JSONPath lesson builds, checks and expands · '+lang,async({page})=>{
  if(lang==='en')await page.setViewportSize({width:375,height:812});
- const errors=await open(page,'escala-1',lang);
+ const errors=await open(page,'jsonpath-6',lang);
  const term=page.locator('#term'),guide=term.locator('.query-guide'),input=term.locator('.tin input');
+ await expect(guide.locator('summary')).toBeVisible();
  await term.locator('.term-expand').click();
  await expect(page.locator('.term-wide')).toBeVisible();
- await guide.locator('summary').click();
- const next=guide.locator('[data-next]'),fill=guide.locator('[data-fill]');
- const answers=[];
- for(let i=0;i<8;i++){
-  await fill.click();
-  await expect(input).toBeFocused();
-  expect(await input.inputValue()).toMatch(/^k (get|explain)/);
-  await input.press('Enter');
-  await expect(guide.locator('output')).not.toHaveText(/Enter/);
-  await expect(term.locator('.tout .cm')).toHaveCount(i+1);
-  await expect(term.locator('.tout .er')).toHaveCount(0);
-  if(i===0)await expect(term.locator('.tout .ty').filter({hasText:'"items"'})).toBeInViewport();
-  if(i===3||i===4){
-   await expect(term.locator('.tout > div').last()).toContainText('api-');
-   answers.push(await term.locator('.tout .cm').last().evaluate(el=>{
-    const parts=[];
-    for(let e=el.nextElementSibling;e;e=e.nextElementSibling)parts.push(e.textContent);
-    return parts.join(' ').trim();
-   }));
-  }
-  await next.click();
- }
- expect(answers[0]).toEqual(answers[1]);
- await expect(guide.locator('code')).toBeHidden();
- await fill.click();
- await expect(guide.locator('code')).toContainText('nodeName');
- await fill.click();await fill.click();
+ const next=guide.locator('[data-next]'),preview=guide.locator('.qg-res pre');
+ for(let i=0;i<4;i++)await next.click();
+ await expect(preview).toContainText('10.244.');
+ expect((await preview.innerText()).trim().split('\n')).toHaveLength(4);
+ await guide.locator('[data-fill]').click();
+ await expect(input).toBeFocused();
  await input.press('Enter');
- await expect(guide.locator('output')).toContainText(/Acertou|Correct/);
- await input.fill("k get pods -o jsonpath='{.items[*].spec.nodeName}'");
+ await expect(term.locator('.tout .cm')).toHaveCount(1);
+ await expect(term.locator('.tout')).toContainText('api-7d9');
+ // A tarefa compara a saída, e não o texto do comando.
+ await input.fill("k get pods -o jsonpath='{range .items[*]}{.metadata.name} {.metadata.nome}{end}'");
  await input.press('Enter');
- await expect(term.locator('.tout .cm')).toHaveCount(10);
- await expect(guide.locator('output')).toContainText(/Acertou|Correct/);
+ await expect(guide.locator('output')).toContainText(/Ainda não|Not yet/);
+ await input.fill(`k get po -o jsonpath='{range .items[*]}{.metadata.name}{"\\t"}{.spec.nodeName}{"\\n"}{end}'`);
+ await input.press('Enter');
+ await expect(guide.locator('output')).toContainText(/Certo|Correct/);
  expect(await term.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
  await input.press('Escape');
  await expect(page.locator('.term-wide')).toBeHidden();
- await expect(term.locator('.tout .cm')).toHaveCount(10);
+ await expect(term.locator('.tout .cm')).toHaveCount(3);
+ expect(errors).toEqual([]);
+});
+
+test('ADR-042 · other lessons keep the query, not the course',async({page})=>{
+ const errors=await open(page,'rbac-1','pt');
+ const term=page.locator('#term'),input=term.locator('.tin input');
+ await expect(term.locator('.query-guide')).toBeHidden();
+ await expect(term.locator('.task-q')).toContainText('Quem tem cluster-admin?');
+ await term.locator('.task-q button').click();
+ await expect(term.locator('.tout')).toContainText('ci-bot');
+ await input.fill('help jsonpath');
+ await input.press('Enter');
+ await term.locator('.tlink a').click();
+ await expect(page).toHaveURL(/#jsonpath-3$/);
+ await expect(term.locator('.query-guide')).toBeVisible();
  expect(errors).toEqual([]);
 });

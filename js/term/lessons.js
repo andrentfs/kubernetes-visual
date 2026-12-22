@@ -7,7 +7,24 @@
    Carregar ANTES de js/term/engine.js. */
 (function(){
 const NP=(ns,name,sel,ing,eg,types)=>({ns,name,sel,ing:ing||(types.includes('Ingress')?'Allowing ingress traffic:\n  <none> (Selected pods are isolated for ingress connectivity)':null),eg,types});
+// Pods da lição de rollout: desligando, no ar sem estar pronto, e os que já rodam há uma semana.
+const DOWN={status:'Terminating',ready:false,phase:'Running',reason:''},UP={status:'Running',ready:false,phase:'Running',unsched:false,reason:''};
+const WEEK={r3a:{age:'7d'},r3b:{age:'7d'},r3c:{age:'7d'}};
 const OV={
+ jsonpath:{
+  all:{fx:[[/\bsecret db-cred\b/,{secret:{name:'db-cred',data:{password:'czNuaDQ=',username:'bG9qYQ=='}}}]],names:{a0:'api-7d9',a1:'api-x2k',w0:'web-5f6',w1:'web-q8z'},pods:{a0:{age:'5d'},a1:{age:'2h'},w0:{age:'1d'},w1:{age:'40s'}}},
+  2:{chips:['kubectl get pod api-7d9 -o json']},
+  3:{chips:["kubectl get pods -o jsonpath='{.items[0].metadata.labels.app}'","kubectl get pods -o jsonpath='.items[0].metadata.name'"]},
+  4:{chips:["kubectl get pods -o jsonpath='{.items[-1].metadata.name}'","kubectl get pods -o jsonpath='{.items[0:2].metadata.name}'","kubectl get pods -o jsonpath='{.items[9].metadata.name}'"]},
+  6:{chips:["kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{\"\\n\"}{end}'"]},
+  7:{chips:['kubectl explain pod.spec','kubectl explain pod.status.podIP']},
+  8:{chips:["kubectl get deploy -o jsonpath='{.items[?(@.spec.replicas>1)].metadata.name}'",'kubectl get pods -l app=web']},
+  9:{chips:['kubectl get nodes -o custom-columns=NODE:.metadata.name,TAINT:.spec.taints[*].key',"kubectl get nodes -o jsonpath='{.items[0].metadata.labels.kubernetes\\.io/hostname}'"]},
+  10:{chips:['kubectl get pods --sort-by=.metadata.creationTimestamp','kubectl get pods --no-headers -o custom-columns=POD:.metadata.name']},
+  11:{chips:["kubectl get secret db-cred -o jsonpath='{.data}'",'kubectl describe secret db-cred']},
+  12:{chips:['kubectl get pods --no-headers | wc -l','kubectl get pods -o custom-columns=POD:.metadata.name']},
+  13:{chips:["kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{\"\\t\"}{.spec.nodeName}{\"\\n\"}{end}' > pods.txt",'cat pods.txt']},
+ },
  pods:{
   // fx: recursos citados nos comandos da caixa “Na prova”; o terminal cria quando o comando não acha o recurso no passo.
   all:{fx:[[/\bdeploy(ment)?\/?\s*web\b/,{deploy:{name:'web',replicas:2,image:'nginx:1.27'}}],[/^kubectl (logs|exec)( -it)? api /,{pod:{name:'api',node:'node-2',containers:['api','log']}}]]},
@@ -32,6 +49,13 @@ const OV={
  service:{
   all:{svc:{sv:{name:'api'},ws:{name:'web'}}},
   3:{out:[[/^kubectl expose deployment api/,'service/api exposed']]},
+ },
+ sched:{
+  5:{nodeX:{'node-2':{labels:{disktype:'ssd'}}},ask:['Qual node tem disco SSD?','Which node has an SSD?','kubectl get nodes -o custom-columns=NODE:.metadata.name,DISK:.metadata.labels.disktype']},
+  8:{nodeX:{'node-3':{taint:'gpu=true:NoSchedule'}}},
+  9:{nodeX:{'node-3':{taint:'gpu=true:NoSchedule'}}},
+  10:{nodeX:{'node-2':{cordoned:true}}},
+  12:{nodeX:{'node-2':{labels:{disktype:'ssd'}},'node-3':{taint:'gpu=true:NoSchedule'}}},
  },
  probes:{
   all:{fx:[[/\bpod web-xyz\b|logs web-xyz\b/,{pod:{name:'web-xyz',lb:'web',image:'nginx:1.27',restarts:3,probeFx:'http-get http://:80/healthz delay=0s timeout=1s period=10s #success=1 #failure=3'}}],[/describe pod api\b/,{pod:{name:'api',probeFx:'http-get http://:8080/healthz delay=0s timeout=1s period=10s #success=1 #failure=3'}}]],svc:{sv:{name:'api'}},names:{j0:'relatorios-6d5f8b7c9-m2xkp',j1:'relatorios-6d5f8b7c9-w8tqz'}},
@@ -117,7 +141,67 @@ const OV={
   9:{apiDown:true,apiExited:true,chips:['crictl ps -a | grep kube-apiserver','crictl logs 7f3e2a9c1b4d','cat /etc/kubernetes/manifests/kube-apiserver.yaml | grep etcd']},
   10:{schedDown:true,chips:['kubectl get pods','kubectl get pods -n kube-system','kubectl describe pod '+'$P0']},
  },
+ // Um Deployment api com um ReplicaSet por versão. revs: {versão:[revisão, idade do ReplicaSet]}; a maior revisão é a atual.
+ // st corrige o que o diagrama simplifica: o pod novo já está no node, só não está pronto.
+ rollout:{
+  1:{revs:{v1:[1,'2d']}},
+  2:{revs:{v1:[1,'2d'],v2:[2,'4s']},strategy:{type:'Recreate',unavailable:0},pods:{r1a:{st:DOWN},r1b:{st:DOWN},r1c:{st:DOWN}}},
+  3:{revs:{v1:[1,'2d'],v2:[2,'3s']},pods:{r2a:{st:{status:'ContainerCreating',phase:'Pending',unsched:false,reason:'',age:'3s'},ip:'<none>'}}},
+  4:{revs:{v1:[1,'2d'],v2:[2,'9s']},pods:{r2a:{st:{...UP,reason:'starting',age:'9s'}}}},
+  5:{revs:{v1:[1,'2d'],v2:[2,'25s']},pods:{r2a:{age:'25s'}}},
+  6:{revs:{v1:[1,'2d'],v2:[2,'70s']},pods:{r2a:{age:'70s'},r2b:{age:'40s'},r2c:{st:{...UP,reason:'starting',age:'9s'}}}},
+  7:{revs:{v1:[1,'2d'],v2:[2,'3m']},pods:{r2a:{age:'3m'},r2b:{age:'2m'},r2c:{age:'90s'}}},
+  8:{revs:{v1:[1,'2d'],v2:[2,'33m']},pods:{r2a:{age:'33m',bug:true},r2b:{age:'32m'},r2c:{age:'31m',bug:true}}},
+  9:{revs:{v2:[2,'35m'],v1:[3,'2d']}},
+  10:{revs:{v2:[2,'7d'],v1:[3,'9d'],'v2.1':[4,'2m']},pods:{...WEEK,r4a:{noDb:true,st:{...UP,reason:'readiness',age:'2m'}}}},
+  11:{revs:{v2:[2,'7d'],v1:[3,'9d'],'v2.1':[4,'2m']},strategy:{surge:0,unavailable:1},pods:{...WEEK,r4a:{noDb:true,st:{...UP,reason:'readiness',age:'2m'}}}},
+  12:{revs:{v2:[2,'7d'],v1:[3,'9d'],'v2.1':[4,'11m']},deadline:true,pods:{...WEEK,r4a:{noDb:true,st:{...UP,reason:'readiness',age:'11m'}}}},
+  13:{revs:{v2:[2,'7d'],'v2.1':[4,'2h'],v1:[5,'9d']},pods:{...WEEK,r3b:{ready:false,age:'7d'}}},
+  14:{revs:{v2:[2,'7d'],'v2.1':[4,'2h'],v1:[5,'9d']},pods:WEEK},
+ },
+ // Imagens que os comandos e o diagrama citam. O admission recusa o miner, então ele não existe no cluster.
+ supply:{
+  all:{images:{p0:'loja/api:v3',p1:'loja/api:v3'}},
+  1:{images:{p0:'loja/api:v2',p1:'loja/api:v2'}},2:{images:{p0:'loja/api:v2',p1:'loja/api:v2'}},3:{images:{p0:'loja/api:v2',p1:'loja/api:v2'}},
+  8:{pods:{x:{gone:1}}},10:{pods:{x:{gone:1}}},
+ },
+ gitops:{all:{images:{a1:'loja/api:v1',a2:'loja/api:v1'}},8:{images:{a1:'loja/api:v2',a2:'loja/api:v2'}}},
+ devsecops:{all:{images:{a0:'loja/api:v3',a1:'loja/api:v3'}}},
+};
+/* Uma consulta sobre o assunto de cada lição: [pergunta PT, pergunta EN, comando, passos]. Sem a lista de passos, vale
+   para todos. O terminal só mostra quando a consulta tem resposta no passo, e ask em OV troca a pergunta de um passo.
+   Ficam de fora as lições em que a cena não tem um objeto do assunto. Como montar o comando fica na lição jsonpath. */
+const COLS=' -o custom-columns=',NODES='kubectl get nodes',PODS='kubectl get pods',DEP='kubectl get deploy';
+const ADMIN=['Quem tem cluster-admin?','Who has cluster-admin?',`kubectl get clusterrolebindings -o jsonpath='{range .items[?(@.roleRef.name=="cluster-admin")]}{.metadata.name}{"\\t"}{.subjects[*].name}{"\\n"}{end}'`];
+const IMAGES=['Qual imagem cada pod usa?','Which image does each pod use?',PODS+COLS+'POD:.metadata.name,IMAGE:.spec.containers[*].image'];
+const WHERE=['Em qual node está cada pod?','Which node is each pod on?',PODS+COLS+'POD:.metadata.name,NODE:.spec.nodeName'];
+const DEPIMG=['Qual imagem o Deployment api usa?','Which image does the api Deployment use?',DEP+" api -o jsonpath='{.spec.template.spec.containers[0].image}'"];
+const ASK={
+ cluster:['Qual versão do kubelet roda em cada node?','Which kubelet version runs on each node?',NODES+COLS+'NODE:.metadata.name,KUBELET:.status.nodeInfo.kubeletVersion'],
+ images:IMAGES,
+ pods:['Qual é o IP de cada pod?','What’s each pod’s IP?',PODS+COLS+'POD:.metadata.name,IP:.status.podIP'],
+ workloads:['Quem criou cada pod?','What created each pod?',PODS+COLS+'POD:.metadata.name,OWNER:.metadata.ownerReferences[0].kind'],
+ config:['Qual valor está gravado em DB_HOST?','Which value is stored in DB_HOST?',"kubectl get cm loja-config -o jsonpath='{.data.DB_HOST}'"],
+ storage:['Qual volume cada PVC recebeu?','Which volume did each PVC get?','kubectl get pvc'+COLS+'PVC:.metadata.name,PV:.spec.volumeName,STATUS:.status.phase'],
+ service:['Quais são os IPs dos Services?','What are the Service IPs?','kubectl get svc'+COLS+'SERVICE:.metadata.name,IP:.spec.clusterIP,PORT:.spec.ports[0].port'],
+ network:['Qual faixa de IPs cada node distribui aos pods?','Which IP range does each node hand out to pods?',NODES+COLS+'NODE:.metadata.name,PODS:.spec.podCIDR'],
+ netpol:['Quais pods cada política seleciona?','Which pods does each policy select?','kubectl get netpol -A'+COLS+'NS:.metadata.namespace,POLICY:.metadata.name,PODS:.spec.podSelector.matchLabels'],
+ escala:['Quantas réplicas foram pedidas e quantas estão prontas?','How many replicas were requested, and how many are ready?',DEP+COLS+'DEPLOY:.metadata.name,SPEC:.spec.replicas,READY:.status.readyReplicas'],
+ sched:['Quais nodes têm taint?','Which nodes have taints?',NODES+COLS+'NODE:.metadata.name,TAINTS:.spec.taints[*].key'],
+ rollout:IMAGES,
+ probes:['Quais pods estão prontos e quantas vezes reiniciaram?','Which pods are ready, and how often did they restart?',PODS+COLS+'POD:.metadata.name,READY:.status.containerStatuses[0].ready,RESTARTS:.status.containerStatuses[0].restartCount'],
+ nodefail:['Qual é a condição Ready de cada node?','What’s the Ready condition of each node?',`kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\\t"}{.status.conditions[?(@.type=="Ready")].status}{"\\n"}{end}'`],
+ helm:['Quantas réplicas cada Deployment pede?','How many replicas does each Deployment ask for?',DEP+COLS+'DEPLOY:.metadata.name,REPLICAS:.spec.replicas',[4,9,10]],
+ observ:['Qual pod gasta mais CPU? Ele vem primeiro.','Which pod uses the most CPU? It comes first.','kubectl top pods --sort-by=cpu'],
+ kubeadm:['Qual imagem cada componente do cluster usa?','Which image does each cluster component use?',PODS+' -n kube-system'+COLS+'POD:.metadata.name,IMAGE:.spec.containers[*].image',[5,9,10,12,13]],
+ trouble:['Quais pods não estão em Running?','Which pods aren’t Running?',`kubectl get pods -o jsonpath='{range .items[?(@.status.phase!="Running")]}{.metadata.name}{"\\t"}{.status.phase}{"\\n"}{end}'`],
+ rbac:ADMIN,hardening:ADMIN,
+ tudo:WHERE,runtime:WHERE,
+ ameacas:['Com qual ServiceAccount cada pod roda?','Which ServiceAccount does each pod run as?',PODS+COLS+'POD:.metadata.name,SA:.spec.serviceAccountName'],
+ supply:[...IMAGES,[1,2,3,4,5,6,7,8,10,11]],entrega:IMAGES,
+ cilium:['Quais são os IPs dos pods da api?','What are the api pods’ IPs?',PODS+' -l app=api'+COLS+'POD:.metadata.name,IP:.status.podIP,NODE:.spec.nodeName'],
+ gitops:DEPIMG,devsecops:DEPIMG,
 };
 const D=window.K8STERM_DATA=window.K8STERM_DATA||{};
-D.LESSONS=window.LESSON_ORDER||Object.keys(OV);D.OV=OV;
+D.LESSONS=window.LESSON_ORDER||Object.keys(OV);D.OV=OV;D.ASK=ASK;
 })();

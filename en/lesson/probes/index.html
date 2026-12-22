@@ -37,7 +37,7 @@ h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
 .st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
 .st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
 .nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
-pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
 nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
 </style>
@@ -100,6 +100,7 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <p class="nt good"><b>Good to know:</b> Probes come up a lot in the exam: know httpGet, tcpSocket and exec by heart, and use kubectl explain pod.spec.containers.livenessProbe when you forget a field.</p>
 <table><thead><tr><th>Probe</th><th>Question</th><th>If it fails…</th></tr></thead><tbody><tr><td>startup</td><td>Finished starting?</td><td>Restarts; holds the others</td></tr><tr><td>readiness</td><td>Can it take customers?</td><td>Leaves the Service</td></tr><tr><td>liveness</td><td>Still alive?</td><td>Restarts the container</td></tr></tbody></table></section>
 <a class="cta" href="../../../?lang=en#probes-1">▶ Open the interactive lesson</a>
+<p><b>Practice:</b> <a href="../../../en/incident/readiness-probe-404/">Readiness probe failing with 404</a></p>
 <nav class="pn"><a href="../../../en/lesson/rollout/" rel="prev">Previous lesson: Updating without downtime</a><a href="../../../en/lesson/nodefail/" rel="next">Next lesson: When a node goes down</a></nav>
 </main>
 </body>

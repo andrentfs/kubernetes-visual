@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ContainerCreating and FailedMount: how to investigate it in Kubernetes — Kubernetes Visual</title>
+<meta name="description" content="The container is stuck creating. The app expects /etc/web/app.ini. See the commands to run, the cause and the fix, then solve the case in a simulated terminal.">
+<meta name="author" content="André Luiz">
+<link rel="canonical" href="https://andrentfs.github.io/kubernetes-visual/en/incident/containercreating-failedmount/">
+<link rel="icon" href="https://andrentfs.github.io/kubernetes-visual/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="pt-BR" href="https://andrentfs.github.io/kubernetes-visual/incidente/containercreating-failedmount/">
+<link rel="alternate" hreflang="en" href="https://andrentfs.github.io/kubernetes-visual/en/incident/containercreating-failedmount/">
+<link rel="alternate" hreflang="x-default" href="https://andrentfs.github.io/kubernetes-visual/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kubernetes Visual">
+<meta property="og:title" content="ContainerCreating and FailedMount: how to investigate it in Kubernetes">
+<meta property="og:description" content="The container is stuck creating. The app expects /etc/web/app.ini.">
+<meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/en/incident/containercreating-failedmount/">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ContainerCreating and FailedMount: how to investigate it in Kubernetes">
+<meta name="twitter:description" content="The container is stuck creating. The app expects /etc/web/app.ini.">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"ContainerCreating and FailedMount: how to investigate it in Kubernetes","description":"The container is stuck creating","url":"https://andrentfs.github.io/kubernetes-visual/en/incident/containercreating-failedmount/","inLanguage":"en","isAccessibleForFree":true,"learningResourceType":"Exercise","about":"Kubernetes","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
+<style>
+body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1.2rem 4rem}
+a{color:#1d4ed8}.bc{font-size:.85rem;color:#6b6259}.bc a{color:inherit}
+h1{font-size:1.9rem;line-height:1.2;margin:.4rem 0}.lede{color:#4a433c}
+.chips span{display:inline-block;border:1.5px solid #211e1b;border-radius:99px;padding:.05rem .6rem;margin:0 .3rem .3rem 0;font-size:.8rem;background:#fffaf3}
+.cta{display:inline-block;margin:1rem 0;padding:.7rem 1.1rem;background:#cfe7b9;color:#211e1b;border:2px solid #211e1b;border-radius:10px;box-shadow:3px 3px 0 #211e1b;text-decoration:none;font-weight:700}
+.st{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.4rem 1rem;margin:.8rem 0}
+.st h3 span{display:block;font-size:.75rem;color:#6b6259;font-weight:400}
+.nt{border-left:4px solid #9bc47a;padding-left:.7rem}.nt.warn{border-color:#e6a23c}.nt.key{border-color:#8b7bd8}
+pre{background:#211e1b;color:#f3ede4;padding:.6rem .8rem;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}th,td{border:1px solid #d9cfc2;padding:.3rem .5rem;text-align:left}
+nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:#6b6259}
+details{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.8rem 1rem;margin:1.2rem 0}summary{cursor:pointer;font-weight:700}
+pre b{color:#cfe7b9;font-weight:400}ul.cases{list-style:none;padding:0}ul.cases li{background:#fffaf3;border:1.5px solid #d9cfc2;border-radius:12px;padding:.6rem 1rem;margin:.6rem 0}ul.cases small{display:block}
+</style>
+</head>
+<body>
+<main>
+<p class="bc"><a href="../../../?lang=en">Kubernetes Visual</a> / <a href="../../../en/incident/">Incidents</a> · <a href="../../../incidente/containercreating-failedmount/" hreflang="pt-BR">Versão em português</a></p>
+<h1>ContainerCreating and FailedMount: how to investigate it in Kubernetes</h1>
+<p class="lede">The container is stuck creating. The app expects /etc/web/app.ini.</p>
+<a class="cta" href="../../../?lang=en#sim/incident/07">▶ Solve it in the simulated terminal</a>
+<h2>Where to look</h2>
+<pre><b>$ kubectl get events</b>
+Warning  FailedMount  pod/web-1  configmap &quot;web-conf&quot; not found
+
+<b>$ kubectl get configmaps</b>
+web-config   app.ini
+
+<b>$ kubectl exec web-1 -- cat /etc/web/app.ini</b>
+container is not running
+
+<b>$ kubectl get pods</b>
+web-1   0/1   ContainerCreating   0</pre>
+<p class="nt key"><b>Hint:</b> Compare the volume reference with available ConfigMaps.</p>
+<details><summary>Show the cause and the fix</summary>
+<p><b>Cause:</b> Wrong volume reference</p>
+<p><b>Fix:</b> <code>volumes.configMap.name → web-config</code></p>
+<p><b>After the fix:</b></p>
+<pre><b>$ kubectl get events</b>
+Normal  Mounted  pod/web-1  web-config mounted
+
+<b>$ kubectl get configmaps</b>
+web-config   app.ini
+
+<b>$ kubectl exec web-1 -- cat /etc/web/app.ini</b>
+[web] port=80
+
+<b>$ kubectl get pods</b>
+web-1   1/1   Running   0</pre>
+</details>
+<p><small>Outputs are shortened from the simulated lab. The cluster, names and addresses are fictional.</small></p>
+<p>Related lesson: <a href="../../../en/lesson/storage/">Storage: volumes, PV, PVC and StorageClass</a></p>
+<nav class="pn"><a href="../../../en/incident/pending-insufficient-cpu/" rel="prev">Previous case: Pod Pending: Insufficient cpu</a><a href="../../../en/incident/pvc-pending/" rel="next">Next case: PVC Pending</a><a href="../../../en/incident/">All incidents</a></nav>
+</main>
+</body>
+</html>
