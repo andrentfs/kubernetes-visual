@@ -168,14 +168,14 @@ function sed(args,list,bad){
  let quiet=false,ext=false;const scripts=[],rest=[];
  for(let i=0;i<args.length;i++){const w=args[i];if(w==='-e')scripts.push(args[++i]??'');else if(/^-[nEr]+$/.test(w)){quiet=quiet||w.includes('n');ext=ext||/[Er]/.test(w)}else rest.push(w)}
  if(!scripts.length)scripts.push(rest.shift()??bad('Usage: sed [OPTION]... {script} [input-file]...'));
- const re=(p,f='')=>{try{return new RegExp(ext?p:p.replace(/\\?[|+?(){}]/g,m=>m[0]==='\\'?m[1]:'\\'+m),f)}catch{bad('sed: -e expression #1: invalid regular expression')}};
- const cmds=[];
+ // Os padrões ficam guardados e são compilados juntos, depois da leitura: {re} é o texto, {f} as opções.
+ const cmds=[],sources=[],re=(source,f='')=>{sources.push({source,f});return sources.length-1};
  for(let src of scripts){
   while(src=src.replace(/^[\s;]+/,'')){
    const at=[];let m;
    for(let n=0;n<2;n++){
     if(m=/^(\d+|\$)/.exec(src)){at.push(m[1]==='$'?'$':+m[1]);src=src.slice(m[0].length)}
-    else if(m=/^\/((?:\\.|[^/])*)\//.exec(src)){at.push(re(m[1].replace(/\\\//g,'/')));src=src.slice(m[0].length)}
+    else if(m=/^\/((?:\\.|[^/])*)\//.exec(src)){at.push({at:re(m[1].replace(/\\\//g,'/'))});src=src.slice(m[0].length)}
     else break;
     if(!n&&src[0]===',')src=src.slice(1);else break;
    }
@@ -190,15 +190,22 @@ function sed(args,list,bad){
    cmds.push({at,not,c,re:re(part[0],(m[0].includes('g')?'g':'')+(/i/i.test(m[0])?'i':'')),to:part[1],show:m[0].includes('p')});
   }
  }
+ const built=[];
+ for(const s of sources){
+  // Repetição dentro de repetição, como (a+)+, pode travar a página.
+  if(s.source.length>300||/[+*}]\\?\)\\?[+*{]/.test(s.source))bad("sed: "+(LAB.pt?'padrão longo ou repetido demais para este laboratório':'pattern too long or too nested for this lab'));
+  const source=ext?s.source:s.source.replace(/\\?[|+?(){}]/g,m=>m[0]==='\\'?m[1]:'\\'+m);
+  try{built.push(new RegExp(source,s.f))}catch{bad('sed: -e expression #1: invalid regular expression')}
+ }
  const fill=(t,g)=>t.replace(/\\(.)|&/g,(x,c)=>x==='&'?g[0]:/\d/.test(c)?g[+c]??'':c==='n'?'\n':c==='t'?'\t':c),out=[],on=cmds.map(()=>null);
  list.forEach((line,i)=>{
-  let l=line,gone=false;const after=[],is=a=>a==='$'?i===list.length-1:typeof a==='number'?i+1===a:a.test(l);
+  let l=line,gone=false;const after=[],is=a=>a==='$'?i===list.length-1:typeof a==='number'?i+1===a:built[a.at].test(l);
   for(const [n,c] of cmds.entries()){
    let hit=!c.at.length||c.at.length===1&&is(c.at[0]);
    if(c.at.length===2){if(on[n]){hit=true;if(typeof c.at[1]==='number'?i+1>=c.at[1]:is(c.at[1]))on[n]=null}else if(is(c.at[0])){hit=true;on[n]=typeof c.at[1]==='number'&&c.at[1]<=i+1?null:1}}
    if(hit===c.not)continue;
    if(c.c==='d'){gone=true;break}if(c.c==='p')out.push(l);if(c.c==='a')after.push(c.text);if(c.c==='i')out.push(c.text);if(c.c==='c'){out.push(c.text);gone=true;break}
-   if(c.c==='s'){let did=false;l=l.replace(c.re,(...g)=>{did=true;return fill(c.to,g)});if(did&&c.show)out.push(l)}
+   if(c.c==='s'){let did=false;l=l.replace(built[c.re],(...g)=>{did=true;return fill(c.to,g)});if(did&&c.show)out.push(l)}
   }
   if(!gone&&!quiet)out.push(l);out.push(...after);
  });
@@ -309,9 +316,9 @@ Anything not simulated says so. You may use https://kubernetes.io/docs, as in th
  /** *.yaml e web-? fora de aspas viram os nomes que existem; sem nenhum, a palavra fica como está, como no bash. */
  const glob=s=>/[*?]/.test(s)&&!/^(k|kubectl|find)\s/.test(s)?s.replace(/"[^"]*"|'[^']*'|[^\s"']+/g,w=>{
   if(/["'\\]/.test(w[0])||!/^[\w./~*?-]+$/.test(w)||!/[*?]/.test(w))return w;
-  const cut=w.lastIndexOf('/')+1,dir=w.slice(0,cut),re=new RegExp('^'+w.slice(cut).replace(/[.]/g,'\\.').replace(/\*/g,'[^/]*').replace(/\?/g,'[^/]')+'$');
+  const cut=w.lastIndexOf('/')+1,dir=w.slice(0,cut),tail=w.slice(cut);
   if(/[*?]/.test(dir))return w;
-  const hit=[...new Set(shell.names(dir).map(n=>n.replace(/\/$/,'').split('/').pop()))].filter(n=>re.test(n)&&(n[0]!=='.'||w[cut]==='.')).sort().map(n=>dir+n);
+  const hit=[...new Set(shell.names(dir).map(n=>n.replace(/\/$/,'').split('/').pop()))].filter(n=>LAB.wild(tail,n)&&(n[0]!=='.'||w[cut]==='.')).sort().map(n=>dir+n);
   return hit.length?hit.join(' '):w}):s;
  function one(raw){
   let line=raw.trim(),m;

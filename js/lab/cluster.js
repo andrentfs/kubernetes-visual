@@ -965,7 +965,21 @@ function podSecurity(s,level){
  add('seccompProfile',sec.length?`pod or ${who(sec,'must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost"')}`:'');
  return out;
 }
+/** * vale qualquer trecho e ? um caractere, sem expressão regular: o tempo cresce só com o tamanho dos textos. */
+function wild(pattern,text){
+ let p=0,t=0,star=-1,mark=0;
+ while(t<text.length){
+  if(pattern[p]==='*'){star=p++;mark=t}
+  else if(p<pattern.length&&(pattern[p]==='?'||pattern[p]===text[t])){p++;t++}
+  else if(star>=0){p=star+1;t=++mark}
+  else return false;
+ }
+ while(pattern[p]==='*')p++;
+ return p===pattern.length;
+}
+/** Uma ajuda de comando lista o subcomando no começo de uma linha recuada. */
+const listed=(help,word)=>!!word&&help.split('\n').some(l=>l.startsWith(' ')&&l.trim().split(/\s+/)[0]===word);
 const bytes=s=>unescape(encodeURIComponent(s));
-Object.assign(LAB,{cluster,can,reach,rules,hash,KINDS,byKind,kindOf,ApiError,strict,qty,showQty,matches,has,clone,same,sortKeys,image,podSecurity,
+Object.assign(LAB,{cluster,can,reach,rules,hash,wild,listed,KINDS,byKind,kindOf,ApiError,strict,qty,showQty,matches,has,clone,same,sortKeys,image,podSecurity,
  b64:s=>btoa(bytes(s)),unb64:s=>{try{const b=atob(s);try{return decodeURIComponent(escape(b))}catch{return b}}catch{return s}}});
 })();

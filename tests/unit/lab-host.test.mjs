@@ -140,6 +140,14 @@ test('sha256sum e sed iguais aos do sistema', () => {
   assert.match(run(s, 'cat /tmp/t'), /^z: 1/);
 });
 
+test('padrões que poderiam travar a página são recusados, e os curingas não usam expressão regular', () => {
+  const s = start();
+  s.env.put('/tmp/t', 'a'.repeat(40) + 'b');
+  assert.match(s.exec("sed -E 's/(a+)+$/x/' /tmp/t").txt, /too nested/);
+  assert.equal(LAB.wild('*a*a*a*a*a*a*c', 'a'.repeat(5000)), false);
+  for (const [p, t, ok] of [['1.37.4-*', '1.37.4-1.1', true], ['1.37.4-*', '1x37.4-1.1', false], ['?b*', 'abc', true], ['', '', true], ['*', '', true], ['a', 'ab', false]]) assert.equal(LAB.wild(p, t), ok, p);
+});
+
 test('curingas, grep em vários arquivos e $(comando)', () => {
   const s = start();
   run(s, 'ssh controlplane', 'mkdir -p /root/a/b', 'cp /etc/kubernetes/manifests/*.yaml /root/a/b/');

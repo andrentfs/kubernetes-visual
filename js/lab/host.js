@@ -96,8 +96,8 @@ LAB.host=function({C,shell,say,version='v1.37.4'}){
  /** null quando o componente sobe; senão, {why, log}. */
  function start(name,pod){
   const c=pod.spec?.containers?.[0],argv=[...(c?.command||[]),...(c?.args||[])];
-  const img=new RegExp('^registry\\.k8s\\.io/'+name+':(.+)$').exec(c?.image||''),known=name==='etcd'?/^3\.[67]\.\d+-0$/:/^v1\.3[67]\.\d+$/;
-  if(!img||!known.test(img[1]))return{why:'ImagePullBackOff',log:''};
+  const from=`registry.k8s.io/${name}:`,tag=c?.image?.startsWith(from)?c.image.slice(from.length):'',known=name==='etcd'?/^3\.[67]\.\d+-0$/:/^v1\.3[67]\.\d+$/;
+  if(!known.test(tag))return{why:'ImagePullBackOff',log:''};
   if(argv[0]!==name)return{why:'RunContainerError',log:''};
   const flags={},list=D.flags[name].split(' ');
   for(const w of argv.slice(1)){
@@ -127,7 +127,7 @@ LAB.host=function({C,shell,say,version='v1.37.4'}){
   const cp='controlplane';if(!C.hosts[cp]||!C.raw('Node','',cp))return;
   const text=PARTS.map(n=>H.file(cp,DIR+n+'.yaml')),up=C.hosts[cp].kubelet;
   const mark=JSON.stringify([text,up,READS.length,PARTS.slice(0,2).map((n,i)=>{const o=text[i]&&manifest(text[i]);return o?.spec?.volumes?.map(v=>v.hostPath&&[v.hostPath.path,kind(cp,v.hostPath.path),H.file(cp,v.hostPath.path+'/member/snap/db')])})]);
-  const deep=mark+JSON.stringify(['audit-policy-file','encryption-provider-config'].map(f=>{const m=text[1]&&new RegExp('--'+f+'=(\\S+)').exec(text[1]),o=m&&manifest(text[1]),p=o?.spec&&outside(o,m[1]);return p&&H.file(cp,p)}));
+  const deep=mark+JSON.stringify(['audit-policy-file','encryption-provider-config'].map(f=>{const head=`--${f}=`,at=text[1]?text[1].indexOf(head):-1,o=at>=0&&manifest(text[1]),p=o?.spec&&outside(o,text[1].slice(at+head.length).split(/\s/)[0]);return p&&H.file(cp,p)}));
   if(deep===last)return;last=deep;if(!up)return;   // sem kubelet, os containers seguem como estavam
   const was=H.state;H.state={};
   PARTS.forEach((n,i)=>{
@@ -209,7 +209,7 @@ LAB.host=function({C,shell,say,version='v1.37.4'}){
   const cmd=pos.slice(0,['snapshot','endpoint','member'].includes(pos[0])?2:1).join(' ');
   if(cmd==='version')return{txt:`etcdctl version: ${ETCD['1.37'].split('-')[0]}\nAPI version: 3.7`};
   if(['snapshot','endpoint','member'].includes(cmd)||pos[0]==='snapshot'&&cmd!=='snapshot save')return H.help(['etcdctl',pos[0]]);
-  if(!['snapshot save','endpoint health','endpoint status','member list','get'].includes(cmd))return D.help['etcdctl'].map(i=>D.parts[i]).join('\n').match(new RegExp('^\\s+'+pos[0]+'\\b','m'))?note('etcdctl '+cmd):bad(`Error: unknown command "${pos[0]}" for "etcdctl"\nRun 'etcdctl --help' for usage.`);
+  if(!['snapshot save','endpoint health','endpoint status','member list','get'].includes(cmd))return LAB.listed(D.help['etcdctl'].map(i=>D.parts[i]).join('\n'),pos[0])?note('etcdctl '+cmd):bad(`Error: unknown command "${pos[0]}" for "etcdctl"\nRun 'etcdctl --help' for usage.`);
   if(cmd==='snapshot save'&&pos.length!==3)return bad('Error: snapshot save expects one argument <filename>');
   for(const k of ['cacert','cert','key'])if(f[k]&&shell.kind(plain(cwd(f[k])))!=='file')return bad(`Error: open ${f[k]}: no such file or directory`);
   if(!f.cert!==!f.key)return bad(`Error: KeyFile and CertFile must both be present[key: ${f.key||''}, cert: ${f.cert||''}]`);
@@ -345,7 +345,7 @@ LAB.host=function({C,shell,say,version='v1.37.4'}){
   const list=[];
   for(const w of pos.slice(1)){
    const [p,v]=w.split('=');if(!APT.includes(p))return bad(LISTS+'\nE: Unable to locate package '+p,100);
-   const to=v===undefined?PKGS[0]:PKGS.find(x=>new RegExp('^'+v.replace(/[.+]/g,'\\$&').replace(/\*/g,'.*')+'$').test(x));
+   const to=v===undefined?PKGS[0]:PKGS.find(x=>LAB.wild(v,x));
    if(!to)return bad(`${LISTS}\nPackage ${p} is not available, but is referred to by another package.\nThis may mean that the package is missing, has been obsoleted, or\nis only available from another source\n\nE: Version '${v}' for '${p}' was not found`,100);
    list.push([p,to]);
   }
