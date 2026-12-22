@@ -45,6 +45,20 @@ test('a primeira pintura já traz a lição 1 e nada muda de lugar depois', asyn
   expect(await page.evaluate(() => window.shift)).toBeLessThan(0.1);
 });
 
+test('os arquivos da primeira etapa saem juntos, sem esperar um pelo outro', async ({ page }) => {
+  await hermetic(page);
+  const at = {};
+  await page.route(/\/(js|data|i18n)\/.*\.js$/, async r => {
+    at[new URL(r.request().url()).pathname] = Date.now();
+    await new Promise(done => setTimeout(done, 400));
+    await r.continue();
+  });
+  await page.goto('/?lang=pt');
+  await ready(page);
+  const first = ['/js/locales.js', '/js/start.js', '/data/scenes.js', '/js/boot.js', '/js/ui.js'].map(p => at[p]);
+  expect(Math.max(...first) - Math.min(...first)).toBeLessThan(400);
+});
+
 test('primeira visita: escolhe um caminho, e a faixa não volta', async ({ page }) => {
   await hermetic(page);
   await page.goto('/?lang=pt');

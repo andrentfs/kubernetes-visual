@@ -33,6 +33,20 @@
 <link rel="preload" href="assets/vendor/jetbrains-mono/jetbrains-mono-v24-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/app.css">
+<!-- Com a CSP em <meta>, o navegador não antecipa os scripts do body e os baixa um por vez. Aqui eles são pedidos juntos (ADR-041). -->
+<link rel="preload" href="js/locales.js" as="script">
+<link rel="preload" href="data/first.js" as="script">
+<link rel="preload" href="js/start.js" as="script">
+<link rel="preload" href="data/meta.js" as="script">
+<link rel="preload" href="data/certs.js" as="script">
+<link rel="preload" href="data/scenes.js" as="script">
+<link rel="preload" href="i18n/labels.js" as="script">
+<link rel="preload" href="js/geometry.js" as="script">
+<link rel="preload" href="js/boot.js" as="script">
+<link rel="preload" href="js/content.js" as="script">
+<link rel="preload" href="js/renderer.js" as="script">
+<link rel="preload" href="js/guide.js" as="script">
+<link rel="preload" href="js/ui.js" as="script">
 </head>
 <body>
 <header class="bar">

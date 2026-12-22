@@ -6,7 +6,7 @@
 
 Uma avaliação do site publicado em 21/12/2026 (revisão `0bb0bde`) encontrou cinco problemas:
 
-- **Primeira abertura lenta.** O curso só aparecia depois que todos os scripts terminavam, incluindo o terminal e as perguntas. Num celular com 1,6 Mbps, 150 ms de latência e CPU quatro vezes mais lenta, o texto levava 7,5 s e a tela mudava de lugar no caminho (CLS 0,895).
+- **Primeira abertura lenta.** O curso só aparecia depois que todos os scripts terminavam, incluindo o terminal e as perguntas. Num celular com 1,6 Mbps, 150 ms de latência e CPU quatro vezes mais lenta, o texto levava 7,3 s e a tela mudava de lugar no caminho (CLS 0,895). Com a CSP em `<meta>`, o navegador também não antecipava os scripts do `body`: cada arquivo só era pedido depois que o anterior chegava.
 - **Prática escondida.** Os 16 incidentes só tinham link na lição de troubleshooting e na Revisão. A busca não encontrava "plantão" nem "simulado".
 - **Chegada sem orientação.** Quem vinha por uma prova ou pelos laboratórios caía na lição 1. A Revisão de quem não tinha estudado mostrava três zeros e um formulário de IA.
 - **Sem canal para avisar erros** de conteúdo dentro do site.
@@ -17,6 +17,8 @@ Uma avaliação do site publicado em 21/12/2026 (revisão `0bb0bde`) encontrou c
 ### Carregamento em duas etapas
 
 [start.js](../../js/start.js) roda antes dos dados. Ele escolhe o idioma, antecipa o download dos textos e, na lição 1, escreve título, resumo e o texto do primeiro passo a partir de `data/first.js`. O gerador de páginas cria esse arquivo a partir dos textos do curso, e um teste confere se os dois são iguais.
+
+O `<head>` pede os scripts da primeira etapa juntos, com `<link rel="preload">`. A lista precisa seguir a ordem de `index.html` e de `boot.js`, e um teste confere isso.
 
 [boot.js](../../js/boot.js) carrega primeiro o que desenha a lição. Terminal e perguntas vêm depois. Quando chegam, `K8S_extras` os liga ao passo aberto sem redesenhar a tela. Rotas que dependem deles mostram "Carregando…" e abrem sozinhas.
 
@@ -55,16 +57,20 @@ O playground empresta o diagrama das lições, como o laboratório de incidentes
 
 ## Medição
 
-Mediana de três aberturas, servidor local com gzip, 1,6 Mbps, 150 ms e CPU 4×, em 21/12/2026. São valores de laboratório, não de visitantes.
+Mediana de três aberturas da página inicial em servidor local com gzip, 150 ms de latência, em 21/12/2026. São valores de laboratório, não de visitantes.
 
-| Tela | Texto da lição | Diagrama | Tudo | CLS |
-|---|---|---|---|---|
-| Celular, início | 7,5 s → 1,0 s | 7,5 s → 3,0 s | 7,5 s → 4,3 s | 0,895 → 0,015 |
-| Celular, link para uma lição | 7,6 s → 3,1 s | 7,6 s → 3,1 s | 7,6 s → 4,4 s | 0,895 → 0,000 |
-| Computador, início | 7,4 s → 1,1 s | 7,4 s → 3,0 s | 7,4 s → 4,3 s | 0,195 → 0,008 |
+| Perfil | Versão | Texto da lição | Diagrama | Tudo | CLS |
+|---|---|---|---|---|---|
+| Computador, 10 Mbps | Antes | 5,1 s | 5,1 s | 5,1 s | 0,195 |
+| | Só com as duas etapas | 0,7 s | 1,9 s | 2,6 s | 0,007 |
+| | Com os pedidos juntos | 0,4 s | 0,8 s | 1,5 s | 0,007 |
+| Celular, 1,6 Mbps, CPU 4× | Antes | 7,3 s | 7,3 s | 7,3 s | 0,895 |
+| | Só com as duas etapas | 1,0 s | 2,9 s | 4,2 s | 0,015 |
+| | Com os pedidos juntos | 1,0 s | 1,9 s | 3,2 s | 0,015 |
 
 ## Consequências
 
+- Um script novo na primeira etapa também entra na lista de `preload` do `index.html`.
 - Código que usa `K8STERM` ou `RECALLUI` precisa conferir se já chegaram. `stepExtras` concentra essa ligação.
 - Mudar o primeiro passo da lição 1, um incidente ou o menu exige rodar `node scripts/gen-lesson-pages.mjs`. O teste de páginas avisa.
 - O pacote do Pages e a imagem de prévia incluem `incidente/`.
