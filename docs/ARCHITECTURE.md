@@ -53,7 +53,7 @@ Classic scripts share top-level declarations, so **the order of `<script>` tags 
 
 ## State kept in the browser (`localStorage`)
 
-`k8s-lang`, `k8s-theme`, `k8s-done` (lessons completed), `k8s-chk` (CKA/CKAD/CKS checklist), `k8s-exam` (tab chosen in the “On the exam” box), `k8s-side` (sidebar), `k8s-srs` (review schedule), `k8s-quiz-<id>` (exam attempt) and `k8s-quiz-best` (best scores).
+`k8s-lang`, `k8s-theme` (set only by the theme button; without it the site is light, whatever the system prefers), `k8s-done` (lessons completed), `k8s-chk` (CKA/CKAD/CKS checklist), `k8s-exam` (tab chosen in the “On the exam” box), `k8s-side` (sidebar), `k8s-srs` (review schedule), `k8s-quiz-<id>` (exam attempt) and `k8s-quiz-best` (best scores).
 
 The [adaptive review](adaptive-review.md) uses `js/recall/evidence.js` for the last 2,000 local outcomes in `k8s-evidence`. Review loads `study.js`, `exchange.js`, `study-ui.js` and the incident catalog on demand. The `k8s-ai-sessions` key holds pending session IDs, scopes and confirmed external reports. Imported reports cannot update Leitner boxes. Only explicit progress restoration replaces local review data.
 

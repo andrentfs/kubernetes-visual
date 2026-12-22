@@ -1,10 +1,11 @@
 /* Kubernetes Visual — js/start.js (ADR-041)
-   Primeira pintura. Roda antes dos dados do curso: escolhe o idioma, antecipa o download dos textos e,
+   Primeira pintura. Roda antes dos dados do curso: aplica o tema escolhido, escolhe o idioma, antecipa o download dos textos e,
    para quem chega na primeira lição, já mostra título, resumo e o texto do passo 1 (data/first.js, gerado).
    ui.js desenha tudo de novo por cima quando chega; os elementos são os mesmos, então nada muda de lugar. */
 (function(){
   var locales=window.K8SLocales,query=new URLSearchParams(location.search).get('lang'),saved,last,done,seen;
   try{
+    if(localStorage.getItem('k8s-theme')==='dark')document.documentElement.dataset.k8s='dark';
     saved=localStorage.getItem('k8s-lang');last=localStorage.getItem('k8s-last-step');
     done=JSON.parse(localStorage.getItem('k8s-done')||'[]').length;seen=localStorage.getItem('k8s-start');
   }catch(e){}

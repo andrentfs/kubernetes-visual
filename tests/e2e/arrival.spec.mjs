@@ -116,3 +116,27 @@ test('revisão de quem ainda não começou explica como funciona; depois mostra 
   await expect(page.locator('.study-stats')).toContainText('1 lições concluídas');
   await expect(page.locator('.study-empty')).toHaveCount(0);
 });
+
+test('o site abre no tema claro e só escurece quando a pessoa clica', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, 'pods-1', 'pt');
+  const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await paper(), button = page.locator('#theme');
+  expect(await scheme()).toBe('light');
+  await expect(button).toHaveAttribute('aria-label', 'Tema escuro');
+  await button.click();
+  await expect.poll(scheme).toBe('dark');
+  expect(await paper()).not.toBe(light);
+  // a escolha fica no navegador e já vale antes de o curso carregar
+  await page.route(/\/js\/ui\.js/, async r => { await new Promise(f => setTimeout(f, 600)); await r.continue(); });
+  await page.reload({ waitUntil: 'commit' });
+  await page.waitForFunction(() => document.body?.classList.contains('on'));
+  expect(await scheme()).toBe('dark');
+  await ready(page);
+  await expect(button).toHaveAttribute('aria-label', 'Tema claro');
+  await button.click();
+  await page.reload();
+  await ready(page);
+  expect(await scheme()).toBe('light');
+});

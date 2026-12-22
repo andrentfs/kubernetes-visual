@@ -29,6 +29,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 - Publish a Burmese translation preview with English source text and shareable links for individual corrections. The course language selector still offers Portuguese and English.
 
 ### Lesson navigation
+- The site always opens in the light theme. Use the theme button to switch to dark; your choice is kept on this browser.
 - Choose from seven learning paths in the sidebar and look up 15 glossary terms with lesson links and official references in Portuguese and English.
 - Resume the last step on the home page, bookmark steps and restart lesson progress from Backup. Bookmarks and reading position stay on this browser.
 

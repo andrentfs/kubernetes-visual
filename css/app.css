@@ -7,7 +7,7 @@
    LAYOUT laptop: wide stage (metrics and controls over the diagram) + step panel with its own nav; phone: one column, fixed nav */
 /* Google Fonts · JetBrains Mono v24, Latin variable (SIL OFL 1.1) */
 @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:100 800;font-display:swap;src:url('../assets/vendor/jetbrains-mono/jetbrains-mono-v24-latin.woff2') format('woff2')}
-:root{color-scheme:light dark;--paper:light-dark(#f4ebe0,#15130f);--paper2:light-dark(#f7efe4,#1b1914);--card:light-dark(#f9f2e8,#211e18);--line:light-dark(#ddd3c5,#3a352c);--line2:light-dark(#c6bbac,#504a3e);--ink:light-dark(#1d1b18,#f1e9dc);--muted:light-dark(#6f6961,#a89f92);--drop:light-dark(#1d1b18,#000);--green:light-dark(#cfe3b2,#36502a);--green3:#5fae57;--vio:light-dark(#ebe3f1,#2c2636);--vioL:light-dark(#d5c8e2,#4a3f5c);--org:light-dark(#fcdcbd,#55391f);--yel:light-dark(#fbe5bd,#52421d);--red:light-dark(#f8d5cf,#4e231d);--redL:light-dark(#efc0b8,#6b3129);--redink:light-dark(#c0392b,#ff8b7b);--grid:light-dark(#e2d6c6,#2b2821);--slabT:light-dark(#fbf6ef,#2a2720);--slabS:light-dark(#e6dccd,#1f1c17);--edge:light-dark(#211e1b,#0b0a08);--k8s:#326ce5}
+:root{color-scheme:light;--paper:light-dark(#f4ebe0,#15130f);--paper2:light-dark(#f7efe4,#1b1914);--card:light-dark(#f9f2e8,#211e18);--line:light-dark(#ddd3c5,#3a352c);--line2:light-dark(#c6bbac,#504a3e);--ink:light-dark(#1d1b18,#f1e9dc);--muted:light-dark(#6f6961,#a89f92);--drop:light-dark(#1d1b18,#000);--green:light-dark(#cfe3b2,#36502a);--green3:#5fae57;--vio:light-dark(#ebe3f1,#2c2636);--vioL:light-dark(#d5c8e2,#4a3f5c);--org:light-dark(#fcdcbd,#55391f);--yel:light-dark(#fbe5bd,#52421d);--red:light-dark(#f8d5cf,#4e231d);--redL:light-dark(#efc0b8,#6b3129);--redink:light-dark(#c0392b,#ff8b7b);--grid:light-dark(#e2d6c6,#2b2821);--slabT:light-dark(#fbf6ef,#2a2720);--slabS:light-dark(#e6dccd,#1f1c17);--edge:light-dark(#211e1b,#0b0a08);--k8s:#326ce5}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 html[data-k8s=light]{color-scheme:light!important}html[data-k8s=dark]{color-scheme:dark!important}
 *{box-sizing:border-box;min-width:0}
@@ -822,7 +822,6 @@ section.stage{container-type:inline-size}
 #study .study-share .pop{gap:8px;line-height:1.35}
 .study-share img{flex:none}
 html[data-k8s=dark] .study-share img[src$="/openai.svg"]{filter:invert(1)}
-@media(prefers-color-scheme:dark){html:not([data-k8s=light]) .study-share img[src$="/openai.svg"]{filter:invert(1)}}
 @container(max-width:365px){
   #study .study-share .pop{flex-direction:column;gap:5px;padding:10px 4px}
 }
