@@ -63,8 +63,8 @@ h1{font-size:clamp(24px,2.6vw,32px);line-height:1.08;font-weight:800;letter-spac
 .ovl{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;pointer-events:none}
 .ovl>*{pointer-events:auto}
 .mets{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;max-width:calc(100% - 300px);padding-bottom:3px}
-.met{flex:none;background:var(--card);border:1.5px solid var(--line2);border-left:4px solid var(--line2);border-radius:10px;padding:5px 12px 6px;min-width:100px;box-shadow:0 2px 0 rgba(0,0,0,.04)}
-.met small{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.met{flex:none;background:var(--card);border:1.5px solid var(--line2);border-left:4px solid var(--line2);border-radius:10px;padding:5px 10px 6px;min-width:100px;box-shadow:0 2px 0 rgba(0,0,0,.04)}
+.met small{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0;white-space:nowrap}
 .met small svg{width:12px;height:12px;flex:none}
 .met b{font-size:16px;font-weight:800;white-space:nowrap;display:block;line-height:1.3;transition:color .3s}
 .met.bad{border-left-color:var(--redink)}.met.bad b{color:var(--redink)}
@@ -88,7 +88,7 @@ h1{font-size:clamp(24px,2.6vw,32px);line-height:1.08;font-weight:800;letter-spac
 .dot button{all:unset;cursor:pointer;position:relative;z-index:1;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--ink);background:var(--card);display:grid;place-items:center;font-size:11.5px;font-weight:700;margin-top:1px}
 .dot.past button{background:var(--green);}
 .dot.on button{background:var(--green);box-shadow:1.5px 2px 0 var(--drop);width:30px;height:30px;margin-top:-1px;outline:3px solid color-mix(in srgb,var(--green3) 35%,transparent)}
-.dot em{font-style:normal;font-size:11px;text-align:center;line-height:1.25;margin-top:6px;color:var(--muted);padding:0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
+.dot em{font-style:normal;font-size:10.8px;text-align:center;line-height:1.25;margin-top:6px;color:var(--muted);padding:0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
 .dots.stg .dot em{width:calc(200% - 6px);max-width:none;flex:none}
 .dots.stg .dot:nth-child(even) em{margin-top:calc(6px + var(--stg,16px))}
 .dots.stg .dot:first-child{align-items:flex-start}.dots.stg .dot:first-child em{text-align:left;width:calc(150% - 6px)}
@@ -1386,3 +1386,5 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 .study-go{display:flex;flex-wrap:wrap;gap:10px}
 #study .study-go .pop{font-size:13px;min-height:42px;text-decoration:none}
 #study .study-go .pop.go{background:var(--ink);color:var(--card)}
+/* Janelas de até 1400 px: os indicadores continuam em uma linha com a barra de rolagem visível (Windows, Linux). */
+@media(min-width:1001px) and (max-width:1400px){.met{padding:4px 7px 5px}.met small{font-size:10.5px;gap:4px}}
