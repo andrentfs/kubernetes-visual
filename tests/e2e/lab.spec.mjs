@@ -39,6 +39,15 @@ test('terminal: Tab completa, seta traz o histórico e heredoc cola em bloco', a
   await expect(page.locator('.lxLog')).toContainText('configmap/pasted created');
 });
 
+test('--help e explain ensinam a montar o comando', async ({ page }) => {
+  await open(page, 'sim/lab/rbac-user');
+  await ready(page);
+  await type(page, 'k create clusterrole --help');
+  await expect(page.locator('.lxLog pre').last()).toContainText('kubectl create clusterrole pod-reader --verb=get,list,watch --resource=pods');
+  await type(page, 'k explain pod.spec.restartPolicy');
+  await expect(page.locator('.lxLog pre').last()).toContainText('OnFailure');
+});
+
 test('vim: teclas da prova, recuo e gravação', async ({ page }) => {
   await open(page, 'sim/lab/manifest-review');
   await ready(page);

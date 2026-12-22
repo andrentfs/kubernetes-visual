@@ -158,7 +158,7 @@ function openQuiz(sub){setView('quiz');window.K8S_load(['data/quiz/kcna.js','dat
 /** Página “Praticar”. Os laboratórios abertos a partir dela voltam para ela (labExit). */
 const PRACTICE_FILES=['js/sim/incidents.js','js/sim/catalog.js','data/lab/tasks.js','js/practice.js'];
 /** Provas práticas e treino por tarefa (ADR-043). */
-const LAB_FILES=['assets/vendor/js-yaml/js-yaml.umd.min.js','data/lab/schema.js','data/lab/tasks.js','js/lab/cluster.js','js/lab/kubectl.js','js/lab/session.js','js/lab/vim.js','js/lab/ui.js'];
+const LAB_FILES=['assets/vendor/js-yaml/js-yaml.umd.min.js','data/lab/schema.js','data/lab/explain.js','data/lab/help.js','data/lab/tasks.js','js/lab/cluster.js','js/lab/kubectl.js','js/lab/session.js','js/lab/vim.js','js/lab/ui.js'];
 let LABBACK=false;
 window.labExit=(href,label)=>LABBACK?['#'+U_('practiceHash'),CT().tabs.practice]:[href,label];
 function openPractice(){

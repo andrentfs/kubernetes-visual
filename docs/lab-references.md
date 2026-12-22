@@ -34,3 +34,8 @@ Para gravar de novo:
 ## Código de terceiros
 
 [js-yaml](https://github.com/nodeca/js-yaml) 5.6.1, licença MIT, em `assets/vendor/js-yaml/`.
+
+Textos do [Kubernetes](https://github.com/kubernetes/kubernetes) v1.37.4, licença Apache 2.0 ([cópia](../data/lab/LICENSE-kubernetes)), sem alterações:
+
+- `data/lab/help.js`: a saída de `kubectl COMANDO --help` em inglês, como na prova. São 110 telas, todas iguais às do programa.
+- `data/lab/explain.js`: as descrições do `/openapi/v2`. De 430 páginas do `kubectl explain` comparadas, 428 saíram iguais. As exceções são `metadata`, que não lista `managedFields`, e um campo do agendamento em grupo de Jobs.

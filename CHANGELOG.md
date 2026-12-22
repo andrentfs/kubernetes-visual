@@ -8,6 +8,8 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 - Take a 2-hour practice exam for CKA, CKAD or CKS in a terminal. Tasks are in English, weights follow the official curriculum and the report shows a score for each domain with links to the lessons.
 - Practice any of the 40 tasks on its own, with a hint, a solution, instant grading and a Portuguese translation. Grading looks at the cluster, so any correct path counts.
 - The simulated cluster changes with each command: `create`, `apply`, `edit`, `patch`, `set`, `scale`, `rollout`, `label`, `taint`, `drain`, `auth can-i`, `exec` and more. Output matches kubectl v1.37 in 330 recorded commands.
+- Add `--help` to any command, or type `kubectl help`, to read the kubectl v1.37 help with its examples. Tab suggests the options of each command.
+- `kubectl explain` shows the description, type and accepted values of each field.
 - Edit files with common vim keys, paste heredocs, use pipes with `grep`, `awk`, `cut` and `sed`, and connect to a node with `ssh`.
 - A running exam continues after a reload. Lab progress is part of the backup, and older backups still work.
 

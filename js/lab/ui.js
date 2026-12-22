@@ -56,7 +56,7 @@ function suggest(s,text){
  else if(prev==='-o')list=['yaml','wide','name','json','jsonpath=','custom-columns='];
  else{
   const i=words.findIndex(w=>w==='-n'||w==='--namespace'),ns=i>0?words[i+1]:s.K.ctx.namespace,rest=words.slice(1).filter((w,j)=>!w.startsWith('-')&&words[j]!=='-n'),verb=rest[0],typed=/^([a-z.]+)\/(.*)$/.exec(word);
-  if(word.startsWith('-'))list=(FLAGS[verb]||'-n -o').split(' ');
+  if(word.startsWith('-'))list=[...(FLAGS[verb]||'-n -o').split(' ').filter(f=>/^-\w/.test(f)||/=./.test(f)||verb!=='create'),...LAB.options(s.K.helpKey(rest)).map(o=>'--'+o+'='),'--help'];
   else if(!verb)list=s.K.verbs;
   else if(SUB[verb]&&rest.length===1)list=SUB[verb];
   else if(typed&&LAB.kindOf(typed[1]))list=names(LAB.kindOf(typed[1]).kind,ns).map(n=>typed[1]+'/'+n);
@@ -83,7 +83,7 @@ function mount(host,s,{lang=LANG,onRun=()=>{},onSave=()=>{},lines=[]}={}){
  function print(prompt,line,r){
   if(r.clear){log.replaceChildren();return}
   const cmd=document.createElement('div');cmd.className='lxCmd';cmd.innerHTML=`<b>${esc(prompt)}</b> `;cmd.append(line);log.append(cmd);
-  if(r.txt){const out=document.createElement('pre');if(r.err)out.className='err';out.textContent=r.txt;log.append(out)}
+  if(r.txt){const out=document.createElement('pre');if(r.err||r.wrap)out.className=r.err?'err':'wrap';out.textContent=r.txt;log.append(out)}
   while(log.childElementCount>600)log.firstChild.remove();
  }
  function run(line){
@@ -105,7 +105,7 @@ function mount(host,s,{lang=LANG,onRun=()=>{},onSave=()=>{},lines=[]}={}){
    let common=list[0];for(const x of list)while(!x.startsWith(common))common=common.slice(0,-1);
    const add=common.slice(word.length)+(list.length===1&&!/[=/]$/.test(common)?' ':'');
    if(add)input.setRangeText(add,input.selectionStart,input.selectionEnd,'end');
-   else{print(s.prompt(),before,{txt:list.join('  ')});end()}
+   else{print(s.prompt(),before,{txt:list.join(list.length>12?'\n':'  ')});end()}
    return;
   }
   if((key==='ArrowUp'||key==='ArrowDown')&&!input.value.includes('\n')||(key==='ArrowUp'||key==='ArrowDown')&&at<past().length&&input.value===past()[at]){

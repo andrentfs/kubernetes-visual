@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { loadSite, ROOT } from '../tools/load.mjs';
 import { CORPUS, MANIFESTS, normalize } from '../tools/lab-corpus.mjs';
 
-const FILES = ['js/term/jsonpath.js', 'js/term/query.js', 'js/term/shell.js', 'assets/vendor/js-yaml/js-yaml.umd.min.js', 'data/lab/schema.js',
+const FILES = ['js/term/jsonpath.js', 'js/term/query.js', 'js/term/shell.js', 'assets/vendor/js-yaml/js-yaml.umd.min.js', 'data/lab/schema.js', 'data/lab/explain.js', 'data/lab/help.js',
   'data/lab/tasks.js', 'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/session.js', 'js/lab/vim.js', 'js/lab/ui.js'];
 const w = loadSite(['i18n/labels.js', 'i18n/pt.js', 'i18n/en.js', 'data/certs.js', ...FILES]), LAB = w.K8SLAB;
 const official = JSON.parse(readFileSync(ROOT + '/tests/unit/lab-official.json', 'utf8'));
@@ -104,4 +104,24 @@ test('laboratório · patch JSON não alcança o protótipo dos objetos', () => 
   assert.equal(s.exec('kubectl get deployment a -o json').txt.includes('"hit"'), false);
   assert.equal(s.K.ctx.hit, undefined);
   assert.equal(s.exec(`kubectl patch deployment a --type=json -p '[{"op":"replace","path":"/spec/replicas","value":2}]'`).txt, 'deployment.apps/a patched');
+});
+
+test('laboratório · --help mostra a ajuda do kubectl para todo comando e subcomando', () => {
+  const s = LAB.session(), keys = Object.keys(LAB.help.commands), out = c => s.exec(c).txt;
+  assert.ok(keys.length >= 110);
+  for (const v of s.K.verbs) assert.ok(keys.includes(v), v);
+  assert.match(out('k create clusterrole --help'), /^Create a cluster role\.\n\nExamples:[\s\S]*--resource=\[\][\s\S]*Usage:\n  kubectl create clusterrole NAME --verb=verb/);
+  for (const [a, b] of [['k create sa -h', 'k create serviceaccount --help'], ['k help create cm', 'k create configmap --help'], ['k top po --help', 'k top pod --help'], ['k create role x --verb=get --help', 'k create role --help']]) assert.equal(out(a), out(b), a);
+  assert.match(out('k'), /^kubectl controls the Kubernetes cluster manager/);
+  assert.match(out('k create role --help | grep -A1 Usage'), /kubectl create role NAME/);
+  // Depois de --, a opção é do container.
+  assert.equal(out('k run x --image=nginx -- app --help'), 'pod/x created');
+  assert.equal(out('k create role x --blah=1'), "error: unknown flag: --blah\nSee 'kubectl create role --help' for usage.");
+  assert.match(out('k create clusterrole x --aggregation-rule=a'), /não simula|not simulated/i);
+  assert.ok([...w.LABUI.suggest(s, 'k create clusterrole --res')].includes('--resource-name='));
+});
+
+test(`laboratório · explain: mesma página do kubectl ${official.version}`, () => {
+  const s = LAB.session();
+  for (const [path, text] of official.explain) assert.equal(s.exec('kubectl explain ' + path).txt.trimEnd(), text, path);
 });

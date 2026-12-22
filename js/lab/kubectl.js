@@ -34,6 +34,10 @@ function lines_(v,pad){
 const leaf=(x,pad,col)=>Array.isArray(x)?'[]':x&&typeof x==='object'?'{}':scalar(x,pad,col);
 const dump=o=>o&&typeof o==='object'&&Object.keys(o).length?lines_(JSON.parse(JSON.stringify(o)),''):leaf(o,'',0);
 LAB.dump=dump;
+/** Opções de um comando do kubectl, lidas da ajuda oficial. option(nome): existe em algum comando. */
+const optionsIn=text=>[...text.matchAll(/^    (?:-\w, )?--([\w-]+)=/gm)].map(m=>m[1]);
+LAB.options=key=>(LAB.help?.commands[key]||[]).flatMap(i=>optionsIn(LAB.help.parts[i]));
+LAB.option=name=>!!LAB.help?.parts.some(p=>optionsIn(p).includes(name));
 
 /* ---------- argumentos ---------- */
 const VALUE='namespace output selector filename image replicas port target-port name type labels env from-literal from-file from-env-file verb resource resource-name role clusterrole serviceaccount user group rule class schedule restart dry-run cascade grace-period timeout for tail container patch as as-group min max cpu cpu-percent requests limits containers from external-name tcp node-port clusterip cluster-ip protocol sort-by field-selector to-revision revision subresource context current-replicas default-backend annotation hard server-side field-manager min-available max-unavailable value description since show-kind-x type-x overrides template key cert docker-username docker-password docker-server load-balancer-ip kubeconfig keys pod-selector'.split(' ');
@@ -48,6 +52,7 @@ function parse(words){
    const [,k,v]=m;
    if(k==='dry-run'&&v===undefined){put(k,'unchanged');continue}
    if(BOOL.includes(k)){put(k,v===undefined?'true':v);continue}
+   if(!VALUE.includes(k)&&LAB.option(k))throw new Usage((LAB.pt?'Este laboratório não simula a opção --':'Not simulated in this lab: option --')+k);
    if(!VALUE.includes(k))fail(`error: unknown flag: --${k}\nSee 'kubectl ${pos[0]||''} --help' for usage.`);
    if(v!==undefined)put(k,v);else if(++i<list.length)put(k,list[i]);else fail(`error: flag needs an argument: --${k}\nSee 'kubectl ${pos[0]||''} --help' for usage.`);
   }else if(w.length>1&&w[0]==='-'&&!/^-\d/.test(w)){
@@ -895,16 +900,32 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
   if(s==='view')return{txt:dump({apiVersion:'v1',clusters:[{cluster:{'certificate-authority-data':'DATA+OMITTED',server:'https://192.168.1.10:6443'},name:'kubernetes'}],contexts:[{context:{cluster:'kubernetes',...(ctx.namespace!=='default'?{namespace:ctx.namespace}:{}),user:'kubernetes-admin'},name:ctx.name}],'current-context':ctx.name,kind:'Config',users:[{name:'kubernetes-admin',user:{'client-certificate-data':'DATA+OMITTED','client-key-data':'DATA+OMITTED'}}]})};
   note('config '+(s||''));
  }
+ /** Quebra em 76 colunas como o kubectl explain: junta linhas do mesmo parágrafo; linha com recuo ou vazia começa outra. */
+ function wrap(d){
+  const src=d.split('\n'),joined=[];
+  src.forEach((l,i)=>{const flat=x=>x!==undefined&&/^\S/.test(x);if(i&&flat(l)&&flat(src[i-1]))joined[joined.length-1]+=' '+l;else joined.push(l)});
+  return joined.flatMap(l=>{const out=[];let rest=l.trimEnd();while(rest.length>76){let cut=rest.lastIndexOf(' ',76);if(cut<=0||!rest.slice(0,cut).trim())cut=rest.indexOf(' ',76);if(cut<0)break;out.push(rest.slice(0,cut).trimEnd());rest=rest.slice(cut+1).trimStart()}out.push(rest);return out});
+ }
  function explain(a){
-  const [w,...path]=(a.pos[1]||fail('error: You must specify the type of resource to explain. Use "kubectl api-resources" for a complete list of supported resources.')).split('.'),k=need(w),S=LAB.schema;
+  const [w,...path]=(a.pos[1]||fail('error: You must specify the type of resource to explain. Use "kubectl api-resources" for a complete list of supported resources.')).split('.'),k=need(w),DOC=LAB.docs||note('explain'),S={...DOC['+'],...LAB.schema};
   if(!S[k.kind])note('explain '+w);
-  let t=k.kind,type='';
-  for(const p of path){const v=S[t]?.[p];if(!v)fail([...(k.group?['GROUP:      '+k.group]:[]),'KIND:       '+k.kind,'VERSION:    '+version(k),'',`error: field "${p}" does not exist`].join('\n'));type=v;t=v.replace(/^[[{]+/,'')}
-  const name={s:'string',i:'integer',b:'boolean',n:'number',q:'Quantity',x:'IntOrString',o:'Object'},say=v=>v[0]==='['?'[]'+say(v.slice(1)):v[0]==='{'?`map[string]${say(v.slice(1))}`:name[v]||v;
+  let t=k.kind,type='',owner='';
+  for(const p of path){const v=S[t]?.[p];if(!v)fail([...(k.group?['GROUP:      '+k.group]:[]),'KIND:       '+k.kind,'VERSION:    '+version(k),'',`error: field "${path.at(-1)}" does not exist`].join('\n'));type=v;owner=t;t=v==='o'?DOC['*'][owner]?.[p]||v:v.replace(/^[[{]+/,'')}
+  const name={s:'string',i:'integer',b:'boolean',n:'number',q:'Quantity',x:'IntOrString',o:'Object'},base=v=>v.replace(/^[[{]+/,''),say=(v,ty,f)=>v[0]==='['?'[]'+say(v.slice(1)):v[0]==='{'?`map[string]${say(v.slice(1))}`:(x=>x&&!/Time$/.test(x)&&x)(DOC['*'][ty]?.[f])||name[v]||v;
+  const at=path.at(-1),entry=(ty,f)=>{const d=DOC[ty]?.[f];return Array.isArray(d)?d:[d||'']},pad='    ',text=d=>wrap(d).map(l=>pad+l);
   const out=[...(k.group?['GROUP:      '+k.group]:[]),'KIND:       '+k.kind,'VERSION:    '+version(k),''];
-  if(path.length)out.push(`FIELD: ${path.at(-1)} <${say(type)}>`,'');
-  if(S[t]){const must=(S[t]['*']||'').split(','),tree=(ty,pad,seen)=>Object.keys(S[ty]).filter(f=>f!=='*').sort().flatMap(f=>{const v=S[ty][f],n=v.replace(/^[[{]+/,'');return[`${pad}${f}\t<${say(v)}>${(S[ty]['*']||'').split(',').includes(f)?' -required-':''}`,...(a.on('recursive')&&S[n]&&!seen.includes(n)?tree(n,pad+'  ',[...seen,n]):[])]});out.push('FIELDS:',...tree(t,'  ',[t]))}
-  out.push('',pt()?'# As descrições dos campos estão em https://kubernetes.io/docs/reference/kubernetes-api/':'# Field descriptions: https://kubernetes.io/docs/reference/kubernetes-api/');
+  let about=[DOC[k.kind]?.['']].filter(Boolean);
+  if(path.length){
+   const [d,values]=entry(owner,at),own=DOC['*'][owner]?.[at]||{q:'Quantity',x:'IntOrString'}[base(type)]||base(type);
+   out.push(`FIELD: ${at} <${say(type,owner,at)}>`,...(values?['ENUM:',...values.map(v=>pad+v)]:['']),'');about=[d,DOC[own]?.['']].filter(Boolean);
+  }
+  out.push('DESCRIPTION:',...(about.length?about:['<empty>']).flatMap(text),pad);
+  if(S[t]){
+   const deep=a.on('recursive'),must=ty=>(S[ty]['*']||'').split(','),tree=(ty,space,seen)=>Object.keys(S[ty]).filter(f=>f!=='*').sort().flatMap(f=>{
+    const v=S[ty][f],n=v==='o'?DOC['*'][ty]?.[f]||v:base(v),[d,list]=entry(ty,f),values=list?.map(x=>x||'""');
+    return[`${space}${f}\t<${say(v,ty,f)}>${must(ty).includes(f)?' -required-':''}`,...(values?[`${space}enum: ${values.length>4?values.slice(0,4).join(', ')+', ....':values.join(', ')}`]:[]),...(deep?S[n]&&!seen.includes(n)?tree(n,space+'  ',[...seen,n]):[]:[...text(d||'<no description>'),''])]});
+   out.push('FIELDS:',...tree(t,'  ',[t]),'');
+  }
   return{txt:out.join('\n')};
  }
  function wait(a){
@@ -922,22 +943,33 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
   'api-resources':resources,'cluster-info':()=>({txt:'Kubernetes control plane is running at https://192.168.1.10:6443\nCoreDNS is running at https://192.168.1.10:6443/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy\n\nTo further debug and diagnose cluster problems, use \'kubectl cluster-info dump\'.'}),
   version:()=>({txt:'Client Version: v1.37.4\nKustomize Version: v5.8.1\nServer Version: v1.37.4'}),
   events:a=>{const all=a.on('all-namespaces'),l=C.list('Event',all?null:nsOf(a,byKind.Event)).filter(e=>!a.one('for')||(e.involvedObject.kind.toLowerCase()+'/'+e.involvedObject.name)===a.one('for').replace(/^po(ds)?\//,'pod/').replace(/^deploy\//,'deployment/'));return{txt:l.length?table([...(all?['NAMESPACE']:[]),'LAST SEEN','TYPE','REASON','OBJECT','MESSAGE'],l.map(e=>[...(all?[e.metadata.namespace]:[]),...T.Event[1](e).map((v,i)=>i===3?e.involvedObject.kind+'/'+e.involvedObject.name:v)])):`No events found in ${nsOf(a)} namespace.`}}};
+ /* --help, -h, kubectl help X e kubectl sozinho: a tela do kubectl v1.37 (data/lab/help.js). */
+ const SAME={create:ALIAS,top:{pod:'pod',pods:'pod',po:'pod',node:'node',nodes:'node',no:'node'},set:{sa:'serviceaccount'},'':{}};
+ const helpKey=pos=>{let key='';for(const w of pos){const n=Object.hasOwn(SAME[key]||{},w)?SAME[key][w]:w,next=(key+' '+n).trim();if(!Object.hasOwn(LAB.help?.commands||{},next))break;key=next}return key};
+ function help(words){
+  const cut=words.indexOf('--'),list=cut<0?words:words.slice(0,cut),first=list[0]==='help',H=LAB.help;
+  if(!H||list.length&&!first&&list[0]!=='options'&&!list.some(w=>w==='--help'||w==='-h'))return null;
+  const pos=(first?list.slice(1):list).filter(w=>!w.startsWith('-')),key=helpKey(pos);
+  if(pos.length&&!key)return first?{txt:`Unknown help topic "${pos.join(' ')}"`,err:1}:null;
+  return{txt:H.commands[key].map(i=>H.parts[i]).join('\n\n'),wrap:true};
+ }
  /** words: argumentos sem o kubectl. io: {read(nome), input}. */
  function run_(words,io={}){
   try{
+   LAB.pt=pt();const asked=help(words);if(asked)return asked;
    const a=parse(words),verb=a.pos[0];
    if(!verb)return{txt:pt()?'kubectl controla o cluster. Ex.: kubectl get pods -A':'kubectl controls the cluster. Example: kubectl get pods -A'};
    if(!VERBS[verb])return{txt:['attach','cp','port-forward','proxy','debug','diff','kustomize','plugin','certificate','completion','alpha','options'].includes(verb)?(pt()?'Este laboratório não simula: kubectl ':'Not simulated in this lab: kubectl ')+verb:`error: unknown command "${verb}" for "kubectl"`,err:1};
-   if(a.on('help'))return{txt:(pt()?'Ajuda oficial: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_':'Official help: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_')+verb.replace(/-/g,'_')+'/'};
    C.warnings.length=0;
    const r=VERBS[verb](a,{read:n=>fail(`error: the path "${n}" does not exist`),...io});
    return C.warnings.length?{...r,txt:[...new Set(C.warnings)].map(w=>'Warning: '+w).concat(r.txt||[]).join('\n')}:r;
   }catch(e){
-   if(e instanceof Usage)return{txt:e.message,err:1};
+   // O erro de opção aponta para a ajuda do subcomando: kubectl create role --help.
+   if(e instanceof Usage)return{txt:e.message.replace(/^See 'kubectl \S* ?--help' for usage/m,`See 'kubectl ${helpKey(words.filter(w=>!w.startsWith('-')))||words[0]} --help' for usage`),err:1};
    if(e instanceof ApiError)return{txt:errText(e),err:1};
    throw e;
   }
  }
- return{run:run_,ctx,verbs:Object.keys(VERBS),generators:Object.keys(GEN),fetch,setLang:l=>{lang=l}};
+ return{run:run_,ctx,verbs:Object.keys(VERBS),generators:Object.keys(GEN),fetch,helpKey,setLang:l=>{lang=l}};
 };
 })();

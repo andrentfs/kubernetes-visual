@@ -34,7 +34,7 @@ Practice exams (`#sim/lab`, `#sim/lab/<task>`, `#sim/exam/<cka|ckad|cks>`, [ADR-
 - `js/lab/kubectl.js`: commands, tables, generators and errors over that cluster.
 - `js/lab/session.js`: initial cluster, command line, filters, `ssh` to nodes and grading (`K8SLAB.query`, `K8SLAB.grade`).
 - `js/lab/ui.js` and `vim.js`: screens, terminal, exam clock and editor keys.
-- `data/lab/tasks.js`: tasks with setup, solution and checks. `data/lab/schema.js`: field names and types from the v1.37 OpenAPI.
+- `data/lab/tasks.js`: tasks with setup, solution and checks. `data/lab/schema.js`: field names and types from the v1.37 OpenAPI. `explain.js` and `help.js`: field descriptions and `--help` pages of kubectl v1.37.
 - `k8s-lab` keeps progress and is part of the backup. `k8s-lab-exam` keeps the running exam as the list of typed commands, replayed after a reload.
 
 Mock exams (`#quiz`): `data/quiz/kcna.js` and `data/quiz/kcsa.js` (`window.K8SQUIZ`, both languages) and `js/quiz/ui.js` (`window.QUIZ`), loaded on demand when the tab opens and drawn inside `#cert`. Review loads these banks when local evidence refers to exam questions or when validating a backup. `scripts/gen-quiz-refs.mjs` writes `docs/quiz-references.md` so the CI link check covers every question link.

@@ -1438,7 +1438,7 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 .lxBar button{font:inherit;color:#f5efe6;background:#303745;border:1px solid #646e7e;border-radius:6px;padding:5px 10px;cursor:pointer}
 .lxScroll{flex:1;overflow:auto;padding:12px 14px;min-height:0;cursor:text}
 .lxLog{outline-offset:4px}.lxLog:focus-visible,.lxBar button:focus-visible,.lxSol:focus-visible{outline:2px solid #a6d0ff}
-.lxLog pre{margin:0 0 8px;font:inherit;white-space:pre;tab-size:8}.lxLog pre.err{color:#ffb8aa;white-space:pre-wrap;overflow-wrap:anywhere}
+.lxLog pre{margin:0 0 8px;font:inherit;white-space:pre;tab-size:8}.lxLog pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}.lxLog pre.err{color:#ffb8aa;white-space:pre-wrap;overflow-wrap:anywhere}
 .lxCmd{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:600}.lxCmd b,.lxPs{color:#a9dd93;font-weight:700}
 .lxScroll form{display:flex;gap:8px;align-items:flex-start}
 .lxScroll textarea{flex:1;min-width:0;resize:none;border:0;padding:0;margin:0;background:transparent;color:inherit;font:inherit;outline:0;overflow:hidden;caret-color:#a9dd93}
