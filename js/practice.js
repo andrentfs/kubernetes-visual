@@ -48,7 +48,7 @@
     ['#sim/scaling/queue',t('KEDA e RabbitMQ','KEDA and RabbitMQ'),t('Encha a fila e acompanhe os consumidores subindo e descendo.','Fill the queue and watch consumers scale up and back down.'),'M4 5h16v4H4zM4 11h16v4H4zM4 17h10v3H4z']
   ];
   const exams=()=>[...['cka','ckad','cks'].map(c=>['#sim/exam/'+c,c.toUpperCase(),t('Prova prática de 2 horas, em inglês, com correção automática e nota por domínio.','2-hour practice exam with automatic grading and a score for each domain.'),'M9 4h6l1 3h3v13H5V7h3zM9 13l2 2 4-4']),
-    ['#sim/lab',t('Treinar uma tarefa','Practice one task'),t(`${window.K8SLAB.tasks.length} tarefas de prova, com dica, solução e correção na hora.`,`${window.K8SLAB.tasks.length} exam tasks with hints, solutions and instant grading.`),'M4 6h16M4 12h10M4 18h7']];
+    ['#sim/lab',t('Treinar uma tarefa','Practice one task'),t(`${Object.keys(window.K8SLABTASKS).length} tarefas de prova, com dica, solução e correção na hora.`,`${Object.keys(window.K8SLABTASKS).length} exam tasks with hints, solutions and instant grading.`),'M4 6h16M4 12h10M4 18h7']];
   const sims=()=>[
     ['#sim/nodefail',t('Um node cai','A node goes down'),t('Derrube um node e siga os pods minuto a minuto. Dá para voltar no tempo.','Take a node down and follow the pods minute by minute. You can rewind.'),'M12 3v9M6.5 7a8 8 0 1 0 11 0'],
     ['#sim/compare',t('Comparar interrupções','Compare disruptions'),t('Duas falhas lado a lado, com PodDisruptionBudget em cada uma.','Two failures side by side, each with its own PodDisruptionBudget.'),'M4 8h15l-4-4M20 16H5l4 4'],
@@ -64,7 +64,7 @@
     return [
       ...ids().map(id=>['#sim/incident/'+id,pick(text(id,0)),lab+' '+id,[lab,t('laboratório','lab'),...text(id,0),...SIGNALS[id],window.INCIDENTS.cases[id].status||''].join(' ')]),
       ...exams().map(([href,a,b])=>[href,a+' · '+t('prova prática','practice exam'),t('Praticar','Practice'),a+' '+b+' '+t('simulado laboratório','mock exam lab')]),
-      ...window.K8SLAB.tasks.map(x=>['#sim/lab/'+x.id,pick(x.title),Object.keys(x.at).map(k=>k.toUpperCase()).join(' · '),[...x.title,x.id,t('tarefa prova prática','practice exam task')].join(' ')]),
+      ...Object.entries(window.K8SLABTASKS).map(([id,[a,b,,at]])=>['#sim/lab/'+id,pick([a,b]),Object.keys(at).map(k=>k.toUpperCase()).join(' · '),[a,b,id,t('tarefa prova prática','practice exam task')].join(' ')]),
       ...[...shifts(),...sims()].map(([href,a,b])=>[href,a,t('Praticar','Practice'),a+' '+b+' '+t('simulador plantão','simulator on-call')]),
       ...labs().map(([href,a])=>[href,'YAML · '+a,t('Laboratório de YAML','YAML lab'),'YAML '+a+' '+t('laboratório','lab')]),
       ['#quiz',t('Simulados KCNA e KCSA','KCNA and KCSA mock exams'),t('60 questões, 90 minutos','60 questions, 90 minutes'),t('simulado prova','mock exam practice')+' KCNA KCSA']

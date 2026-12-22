@@ -97,7 +97,7 @@ The [integrity rule](.semgrep/integrity.yml) checks external scripts and stylesh
 | `js/recall/`, `data/recall/` | Lesson questions, module checks and spaced review |
 | `js/quiz/`, `data/quiz/` | KCNA and KCSA mock exams, loaded on demand |
 | `js/sim/` | Simulators, loaded on demand: `engine.js` (clock), `disruptions.js` + `compare.js`, `packet.js` + `packet-ui.js`, `nodefail.js` (model), `ui.js` (screen) |
-| `js/lab/`, `data/lab/` | Practice exams ([ADR-043](docs/adr/ADR-043-practical-lab.md)): in-memory cluster, kubectl, tasks and grading, loaded on demand |
+| `js/lab/`, `data/lab/` | Practice exams ([ADR-043](docs/adr/ADR-043-practical-lab.md)): in-memory cluster, kubectl, control plane, Helm, Kustomize, tasks and grading, loaded on demand |
 | `js/term/` | Simulated terminal: `lessons.js` (data), `practice.js` (lesson commands), `files.js` (example YAML), `jsonpath.js` and `objects.js` (kubectl queries), `engine.js` (interpreter) |
 | `tests/` | `unit/`, `e2e/`, `tools/` |
 

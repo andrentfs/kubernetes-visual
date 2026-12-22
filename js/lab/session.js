@@ -81,6 +81,7 @@ function filter(rows,[cmd,...args],bad){
   const o={},pats=[];let i=0;
   for(;i<args.length;i++){
    const w=args[i];
+   if(w==='--'){i++;break}
    if(/^-[ABC]$/.test(w)){o[w[1]]=+args[++i];continue}
    if(/^-[ABC]\d+$/.test(w)){o[w[1]]=+w.slice(2);continue}
    if(w==='-e'){pats.push(args[++i]);continue}
@@ -124,14 +125,7 @@ function filter(rows,[cmd,...args],bad){
    return[m[8].split(',').map(p=>(p.match(/"[^"]*"|\$NF|\$\d+|NR|NF/g)||[]).map(t=>t[0]==='"'?t.slice(1,-1).replace(/\\t/g,'\t').replace(/\\n/g,'\n'):t==='$NF'?F.at(-1):t==='NR'?n+1:t==='NF'?F.length:get(t.slice(1))).join('')).join(' ')];
   });
  }
- if(cmd==='sed'){
-  const a=args.filter(x=>!/^-(E|r|e)$/.test(x)),ext=args.length!==a.length,quiet=a[0]==='-n';if(quiet)a.shift();
-  const e=a[0]||'',s=/^s([^\w\s])((?:\\.|(?!\1).)*)\1((?:\\.|(?!\1).)*)\1([gi]*)$/.exec(e),line=/^(\d+)(?:,(\d+|\$))?([pd])$/.exec(e),pat=/^\/((?:\\.|[^/])*)\/([pd])$/.exec(e);
-  if(args.includes('-i'))bad('sed: -i: use vim');
-  if(s){let re;try{re=new RegExp(ext?s[2]:s[2].replace(/\\?[|+?(){}]/g,m=>m[0]==='\\'?m[1]:'\\'+m),(s[4].includes('g')?'g':'')+(s[4].includes('i')?'i':''))}catch{bad('sed: invalid expression')}return list.map(l=>l.replace(re,s[3].replace(/\$/g,'$$$$').replace(/\\(\d)/g,'$$$1').replace(/(^|[^\\])&/g,'$1$$&').replace(/\\(.)/g,'$1')))}
-  if(line||pat){const on=(l,i)=>line?i+1>=+line[1]&&i+1<=(line[2]==='$'?1e9:+(line[2]||line[1])):new RegExp(pat[1]).test(l),del=(line?.[3]||pat?.[2])==='d';return list.filter((l,i)=>del?!on(l,i):quiet?on(l,i):true)}
-  bad("sed: use 's/old/new/g', '2,5p' or '/text/d'");
- }
+ if(cmd==='sed')return sed(args,list,bad);
  if(cmd==='nl')return list.map((l,i)=>String(i+1).padStart(6)+'\t'+l);
  bad(cmd+': unsupported');
 }
@@ -139,9 +133,10 @@ Object.assign(LAB,{words,sequence,filter});
 
 /* ---------- correção ---------- */
 /** O que as tarefas podem conferir. api só precisa de get e list, para as mesmas conferências valerem num cluster real. */
-LAB.query=function(api,{file=()=>null,host=()=>({}),local=false}={}){
+LAB.query=function(api,{file=()=>null,host=()=>({}),disk=()=>null,up=()=>true,saved=()=>null,audit=()=>null,local=false}={}){
  const pod=ref=>{if(ref===null)return null;const [ns,name]=ref.split('/');return api.get('Pod',ns,name)||{metadata:{name,namespace:ns,labels:name==='dns'?{'k8s-app':'kube-dns'}:{app:name}},spec:{containers:[]}}};
- const q={local,get:(k,ns,n)=>api.get(k,ns,n),list:(k,ns)=>api.list(k,ns),host,
+ const q={local,get:(k,ns,n)=>api.get(k,ns,n),list:(k,ns)=>api.list(k,ns),host,disk,up,saved,audit,
+  sealed:(ns,n)=>api.sealed?.get(api.get('Secret',ns,n).metadata.uid),
   file:p=>{const t=file(p);if(t===null||t===undefined)throw new Error('no file');return t},
   secret:(ns,n)=>Object.fromEntries(Object.entries(api.get('Secret',ns,n).data||{}).map(([k,v])=>[k,LAB.unb64(v)])),
   ready:p=>!!p?.status?.conditions?.some(c=>c.type==='Ready'&&c.status==='True'),
@@ -165,6 +160,65 @@ LAB.grade=function(task,q){
 
 /* ---------- sessão ---------- */
 /** task: tarefa de data/lab/tasks.js. now: relógio, para refazer uma sessão gravada. */
+/**
+ * sed com o que se usa numa prova: s, d, p, a, i e c; endereços por número, $, /texto/ e intervalos; -n, -E, -e e vários comandos.
+ * args sem o nome do arquivo.
+ */
+function sed(args,list,bad){
+ let quiet=false,ext=false;const scripts=[],rest=[];
+ for(let i=0;i<args.length;i++){const w=args[i];if(w==='-e')scripts.push(args[++i]??'');else if(/^-[nEr]+$/.test(w)){quiet=quiet||w.includes('n');ext=ext||/[Er]/.test(w)}else rest.push(w)}
+ if(!scripts.length)scripts.push(rest.shift()??bad('Usage: sed [OPTION]... {script} [input-file]...'));
+ const re=(p,f='')=>{try{return new RegExp(ext?p:p.replace(/\\?[|+?(){}]/g,m=>m[0]==='\\'?m[1]:'\\'+m),f)}catch{bad('sed: -e expression #1: invalid regular expression')}};
+ const cmds=[];
+ for(let src of scripts){
+  while(src=src.replace(/^[\s;]+/,'')){
+   const at=[];let m;
+   for(let n=0;n<2;n++){
+    if(m=/^(\d+|\$)/.exec(src)){at.push(m[1]==='$'?'$':+m[1]);src=src.slice(m[0].length)}
+    else if(m=/^\/((?:\\.|[^/])*)\//.exec(src)){at.push(re(m[1].replace(/\\\//g,'/')));src=src.slice(m[0].length)}
+    else break;
+    if(!n&&src[0]===',')src=src.slice(1);else break;
+   }
+   src=src.replace(/^\s+/,'');const not=src[0]==='!';if(not)src=src.slice(1);
+   const c=src[0];src=src.slice(1);
+   if(c==='d'||c==='p'){cmds.push({at,not,c});continue}
+   if('aic'.includes(c)&&c){m=/^\s*(?:\\\n?)?([^\n]*)/.exec(src);cmds.push({at,not,c,text:m[1].replace(/\\n/g,'\n')});src=src.slice(m[0].length);continue}
+   if(c!=='s')bad("sed: -e expression #1, char 1: unknown command: `"+(c||'')+"'");
+   const d=src[0],part=[''];let k=1;for(;k<src.length&&part.length<3;k++){if(src[k]==='\\'&&k+1<src.length){part[part.length-1]+=src[k+1]===d?d:src[k]+src[k+1];k++}else if(src[k]===d)part.push('');else part[part.length-1]+=src[k]}
+   if(part.length<3)bad("sed: -e expression #1, char "+(k+1)+": unterminated `s' command");
+   m=/^[gpiI]*/.exec(src.slice(k));src=src.slice(k+m[0].length);
+   cmds.push({at,not,c,re:re(part[0],(m[0].includes('g')?'g':'')+(/i/i.test(m[0])?'i':'')),to:part[1],show:m[0].includes('p')});
+  }
+ }
+ const fill=(t,g)=>t.replace(/\\(.)|&/g,(x,c)=>x==='&'?g[0]:/\d/.test(c)?g[+c]??'':c==='n'?'\n':c==='t'?'\t':c),out=[],on=cmds.map(()=>null);
+ list.forEach((line,i)=>{
+  let l=line,gone=false;const after=[],is=a=>a==='$'?i===list.length-1:typeof a==='number'?i+1===a:a.test(l);
+  for(const [n,c] of cmds.entries()){
+   let hit=!c.at.length||c.at.length===1&&is(c.at[0]);
+   if(c.at.length===2){if(on[n]){hit=true;if(typeof c.at[1]==='number'?i+1>=c.at[1]:is(c.at[1]))on[n]=null}else if(is(c.at[0])){hit=true;on[n]=typeof c.at[1]==='number'&&c.at[1]<=i+1?null:1}}
+   if(hit===c.not)continue;
+   if(c.c==='d'){gone=true;break}if(c.c==='p')out.push(l);if(c.c==='a')after.push(c.text);if(c.c==='i')out.push(c.text);if(c.c==='c'){out.push(c.text);gone=true;break}
+   if(c.c==='s'){let did=false;l=l.replace(c.re,(...g)=>{did=true;return fill(c.to,g)});if(did&&c.show)out.push(l)}
+  }
+  if(!gone&&!quiet)out.push(l);out.push(...after);
+ });
+ return out.flatMap(l=>l.split('\n'));
+}
+/** sed ARQUIVO…, sed -i e sed depois de um pipe. */
+function sedFiles(args,rows,read,bad,save){
+ const inplace=args.filter(a=>/^-i/.test(a)||/^-[nEr]+i$/.test(a)),opts=[],names=[];let script=args.includes('-e')?0:1;
+ for(let i=0;i<args.length;i++){const w=args[i];if(inplace.includes(w)){if(/^-[nEr]/.test(w))opts.push(w.slice(0,-1));continue}if(w==='-e'){opts.push(w,args[++i]);continue}if(/^-[nEr]+$/.test(w)){opts.push(w);continue}if(/^-./.test(w))bad(`sed: invalid option -- '${w.replace(/^-+/,'')[0]}'`);if(script){script=0;opts.push(w);continue}names.push(w)}
+ if(inplace.length){if(!names.length)bad('sed: no input files');for(const n of names){const old=read(n),keep=inplace[0].slice(2);if(keep)save(n+keep,old);save(n,sed(opts,old.map(text),bad))}return[]}
+ return sed(opts,names.length?names.flatMap(n=>read(n).map(text)):rows.map(text),bad);
+}
+/** sha256sum de arquivos, da entrada e com -c, que confere uma lista. */
+function sums(args,rows,read,bad){
+ const check=args.some(a=>/^(-c|--check)$/.test(a)),names=args.filter(a=>!a.startsWith('-')),body=r=>r.map(text).join('\n')+(r.noNewline?'':'\n');
+ if(!check)return names.length?names.map(n=>LAB.sha256(body(read(n)))+'  '+n):[LAB.sha256(body(rows))+'  -'];
+ let wrong=0;const list=(names.length?names.flatMap(n=>read(n)):rows).map(text).filter(l=>l.trim()),out=list.map(l=>{const m=/^([0-9a-f]{64}) [ *](.+)$/.exec(l);if(!m)bad('sha256sum: no properly formatted checksum lines found');let ok=false;try{ok=LAB.sha256(body(read(m[2])))===m[1]}catch{bad(`sha256sum: ${m[2]}: No such file or directory`)}if(!ok)wrong++;return m[2]+(ok?': OK':': FAILED')});
+ if(wrong){out.code=1;out.said=`sha256sum: WARNING: ${wrong} computed checksum${wrong>1?'s':''} did NOT match`}
+ return out;
+}
 LAB.session=function({lang='en',seed='lab',now=()=>Date.now(),task,namespace}={}){
  // O cluster nasceu semanas antes e a preparação da tarefa rodou há pouco: as idades ficam plausíveis.
  let shift=-38*864e5;const C=LAB.cluster({seed,now:()=>now()+shift}),K=LAB.kubectl(C,{lang,context:{namespace:namespace||'default'}}),vars={},aliases={k:'kubectl'},past=[];
@@ -172,17 +226,34 @@ LAB.session=function({lang='en',seed='lab',now=()=>Date.now(),task,namespace}={}
  const pt=()=>L==='pt',say=(a,b)=>pt()?a:b;
  LAB.start(C);for(const e of C.list('Event'))C.remove('Event',e.metadata.namespace,e.metadata.name);
  C.hosts=Object.fromEntries(C.list('Node').map(n=>[n.metadata.name,{kubelet:true,enabled:true}]));
- const shell=window.K8SPracticeShell.create({names:()=>[],example:()=>null,readonly:()=>'',editable:true,full:true,home:'root',folders:['root','opt','opt/answers','tmp','etc','etc/kubernetes'],extra:['cut','awk','sed','nl'],
+ const shell=window.K8SPracticeShell.create({names:()=>[],example:()=>null,readonly:()=>'',editable:true,full:true,home:'root',folders:['root','opt','opt/answers','tmp','etc','var','var/lib','var/log'],extra:['cut','awk','nl'],own:{sha256sum:sums,sed:sedFiles},
   filter:(rows,args)=>filter(rows,args,m=>{throw Object.assign(new Error(m),{shell:true})}),
   command:(source,read,input)=>{
    const [cmd,...rest]=words(source),real=aliases[cmd]?.split(' ')||[cmd];
-   if(real[0]==='kubectl')return K.run([...real.slice(1),...rest],{read:n=>{try{return read(n)}catch{throw Object.assign(new Error(`error: the path "${n}" does not exist`),{shell:true})}},input});
-   return tool(cmd,rest);
+   if(real[0]==='kubectl'&&H.refused()&&!rest.some(a=>a==='--help'||a==='-h')&&!/^(help|options|explain|config|kustomize)$/.test(rest[0]||'')&&!rest.some(a=>/^--dry-run(=client)?$/.test(a)))return H.refused();
+   if(real[0]==='kubectl'){const r=K.run([...real.slice(1),...rest],{server:H.version,read:n=>{try{return read(n)}catch{throw Object.assign(new Error(`error: the path "${n}" does not exist`),{shell:true})}},input,fs:disk});track(rest,r);return r}
+   return tool(cmd,rest,read);
   }});
  const env={shell,put:(name,body)=>shell.put(name.replace(/^\//,''),body),file:name=>shell.file(name.replace(/^\//,''))};
+ /** Pedidos do kubectl que o log de auditoria mostra: verbo da API, tipo, namespace e nome. */
+ function track(args,r){
+  if(!H.audit||r.err||args.some(a=>/^--dry-run/.test(a)))return;
+  const pos=[];let ns='';for(let i=0;i<args.length;i++){const w=args[i],m=/^(?:-n|--namespace)(?:=(.+))?$/.exec(w);if(m){ns=m[1]||args[++i];continue}if(/^-[olf]$/.test(w)){i++;continue}if(!w.startsWith('-'))pos.push(w)}
+  const API={get:'get',describe:'get',delete:'delete',edit:'patch',patch:'patch',label:'patch',annotate:'patch',scale:'patch',set:'patch',create:'create',run:'create'}[pos[0]];
+  const done=[...r.txt.matchAll(/^([a-z]+)(?:\.[a-z0-9.]+)?\/([\w.-]+) (created|configured|patched|labeled|annotated|scaled|replaced|edited)/gm)];
+  if(done.length){for(const [,kind,name,what] of done){const k=LAB.kindOf(kind);if(k)H.record(what==='created'?'create':what==='replaced'?'update':'patch',k,k.namespaced?ns||K.ctx.namespace:'',name)}return}
+  const [type,slash]=(pos[1]||'').split('/'),k=API&&type&&LAB.kindOf(type.split(',')[0]);if(!k)return;const name=slash||pos[2]||'';
+  H.record(API==='get'&&!name?'list':API,k,k.namespaced?ns||K.ctx.namespace:'',name);
+ }
+ // A mesma pasta de arquivos, com caminho absoluto, para kubectl -k e helm.
+ const plain=p=>p.replace(/^\/+/,'').replace(/\/+$/,'');
+ const disk={resolve:p=>{const out=p.startsWith('/')?[]:plain(shell.cwd()).split('/').filter(Boolean);for(const x of p.split('/'))if(x==='..')out.pop();else if(x&&x!=='.')out.push(x);return'/'+out.join('/')},stat:p=>shell.kind(plain(p)),text:p=>shell.file(plain(p))};
+ const H=LAB.host({C,shell,say});let charts=null;H.start();
  shift=-9e5;
- function tool(cmd,rest){
-  if(cmd==='sudo')return rest.length?rest[0]==='-i'||rest[0]==='su'?{txt:''}:tool(rest[0],rest.slice(1)):{txt:'usage: sudo command',err:1};
+ function tool(cmd,rest,read){
+  if(cmd==='sudo')return rest.length?rest[0]==='-i'||rest[0]==='su'?{txt:''}:tool(rest[0],rest.slice(1),read):{txt:'usage: sudo command',err:1};
+  if(cmd==='etcdctl')return H.etcdctl(rest,vars);if(cmd==='etcdutl')return H.etcdutl(rest);if(cmd==='kubeadm')return H.kubeadm(rest);if(/^apt(-get|-mark|-cache)?$/.test(cmd))return H.apt(cmd,rest);
+  if(cmd==='helm')return(charts=charts||LAB.helm({C,K,fs:disk,shell,say,help:H.help,ns:()=>K.ctx.namespace,refused:H.refused})).run(rest);
   if(cmd==='date')return{txt:new Date(C.now()).toUTCString().replace('GMT','UTC')};
   if(cmd==='clear')return{clear:true};
   if(cmd==='hostname')return{txt:host};
@@ -190,9 +261,9 @@ LAB.session=function({lang='en',seed='lab',now=()=>Date.now(),task,namespace}={}
   if(cmd==='ssh'){
    if(host!=='base')return{txt:say('Saia deste node antes de entrar em outro (exit).','Leave this node before opening another one (exit).'),err:1};
    if(!C.hosts[rest[0]])return{txt:`ssh: Could not resolve hostname ${rest[0]||''}: Name or service not known`,err:1};
-   host=rest[0];return{txt:say(`# Você está no node ${host}. Digite exit para voltar.`,`# You are on ${host}. Type exit to go back.`)};
+   host=rest[0];H.enter(host);return{txt:say(`# Você está no node ${host}. Digite exit para voltar.`,`# You are on ${host}. Type exit to go back.`)};
   }
-  if(cmd==='exit'||cmd==='logout'){if(host==='base')return{txt:''};const h=host;host='base';return{txt:`logout\nConnection to ${h} closed.`}}
+  if(cmd==='exit'||cmd==='logout'){if(host==='base')return{txt:''};const h=host;host='base';H.enter('base');return{txt:`logout\nConnection to ${h} closed.`}}
   if(['systemctl','journalctl','crictl','service'].includes(cmd))return host==='base'?{txt:say(`${cmd}: rode no node. Entre com ssh NOME.`,`${cmd}: run it on the node. Connect with ssh NAME.`),err:1}:unit(cmd,rest);
   if(cmd==='curl'||cmd==='wget')return{txt:say('# Teste de dentro do cluster: kubectl run t --image=busybox --rm -it --restart=Never -- wget -qO- http://servico','# Test from inside the cluster: kubectl run t --image=busybox --rm -it --restart=Never -- wget -qO- http://service'),err:1};
   if(cmd==='help')return{txt:help(),help:true};
@@ -202,7 +273,7 @@ LAB.session=function({lang='en',seed='lab',now=()=>Date.now(),task,namespace}={}
  const clock=t=>{const d=new Date(t);return`${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]} ${d.toISOString().slice(0,19).replace('T',' ')} UTC`};
  function unit(cmd,rest){
   const h=C.hosts[host];
-  if(cmd==='crictl'){if(rest[0]!=='ps'&&rest[0]!=='pods')return{txt:'crictl ps',err:1};const pods=C.list('Pod').filter(p=>p.spec.nodeName===host&&p.status.phase==='Running');return{txt:['CONTAINER           STATE     NAME                      POD',...pods.flatMap(p=>p.spec.containers.map(c=>(LAB.b64(p.metadata.uid+c.name).toLowerCase().replace(/[^a-f0-9]/g,'').padEnd(13,'0').slice(0,13)).padEnd(20)+'Running   '+c.name.padEnd(26)+p.metadata.name))].join('\n')}}
+  if(cmd==='crictl')return H.crictl(rest);
   if(cmd==='journalctl'){if(!/kubelet/.test(rest.join(' ')))return{txt:'-- No entries --'};return{txt:h.log?.length?h.log.join('\n'):`${clock(C.now()).slice(4,23)} ${host} systemd[1]: ${h.kubelet?'Started':'Stopped'} kubelet.service - kubelet: The Kubernetes Node Agent.`}}
   const verb=cmd==='service'?rest[1]:rest.find(x=>!x.startsWith('-')),name=(cmd==='service'?rest[0]:rest.filter(x=>!x.startsWith('-'))[1]||'').replace(/\.service$/,'');
   if(verb==='daemon-reload')return{txt:''};
@@ -211,7 +282,7 @@ LAB.session=function({lang='en',seed='lab',now=()=>Date.now(),task,namespace}={}
   if(verb==='status'||verb==='is-active')return verb==='is-active'?{txt:h.kubelet?'active':'inactive',err:h.kubelet?0:1}:{txt:[`${h.kubelet?'●':'○'} kubelet.service - kubelet: The Kubernetes Node Agent`,`     Loaded: loaded (/usr/lib/systemd/system/kubelet.service; ${h.enabled?'enabled':'disabled'}; preset: enabled)`,`     Active: ${h.kubelet?'active (running)':'inactive (dead)'}`,'       Docs: https://kubernetes.io/docs/'].join('\n'),err:h.kubelet?0:1};
   if(['start','restart','stop','enable','disable'].includes(verb)){
    if(verb==='enable'||verb==='disable'){h.enabled=verb==='enable';if(rest.includes('--now'))h.kubelet=h.enabled}else h.kubelet=verb!=='stop';
-   C.settle();return{txt:verb==='enable'?'Created symlink /etc/systemd/system/multi-user.target.wants/kubelet.service → /usr/lib/systemd/system/kubelet.service.':verb==='disable'?'Removed "/etc/systemd/system/multi-user.target.wants/kubelet.service".':''};
+   if(verb==='restart'||verb==='start'||rest.includes('--now')&&h.enabled)H.restart(host);H.sync();C.settle();return{txt:verb==='enable'?'Created symlink /etc/systemd/system/multi-user.target.wants/kubelet.service → /usr/lib/systemd/system/kubelet.service.':verb==='disable'?'Removed "/etc/systemd/system/multi-user.target.wants/kubelet.service".':''};
   }
   return{txt:`Unknown command verb '${verb}'.`,err:1};
  }
@@ -220,15 +291,28 @@ LAB.session=function({lang='en',seed='lab',now=()=>Date.now(),task,namespace}={}
   Arquivos        vim, cat, ls, cd, cp, mv, rm, mkdir, > e >>
   Filtros         grep, awk, cut, sed, sort, uniq, head, tail, wc, tr, base64, jq
   Nodes           ssh node-1, systemctl, journalctl, crictl, exit
+  Control plane   ssh controlplane, vim /etc/kubernetes/manifests/…, etcdctl, etcdutl, kubeadm, apt-get, apt-mark
+  Pacotes         helm (repositório https://charts.lab.example), kubectl kustomize e -k
   Atalhos         export do="--dry-run=client -o yaml"   Tab completa   ↑ histórico
 O que não é simulado avisa. Pode consultar https://kubernetes.io/docs, como na prova.`:`This terminal is simulated and runs in your browser.
   kubectl (k)     ${K.verbs.join(' ')}
   Files           vim, cat, ls, cd, cp, mv, rm, mkdir, > and >>
   Filters         grep, awk, cut, sed, sort, uniq, head, tail, wc, tr, base64, jq
   Nodes           ssh node-1, systemctl, journalctl, crictl, exit
+  Control plane   ssh controlplane, vim /etc/kubernetes/manifests/…, etcdctl, etcdutl, kubeadm, apt-get, apt-mark
+  Packages        helm (repository https://charts.lab.example), kubectl kustomize and -k
   Shortcuts       export do="--dry-run=client -o yaml"   Tab completes   ↑ history
 Anything not simulated says so. You may use https://kubernetes.io/docs, as in the exam.`;
- const expand=s=>{let out='',q='';for(let i=0;i<s.length;i++){const c=s[i];if(c==='\\'&&q!=="'"){out+=c+(s[++i]??'');continue}if(c==="'"&&q!=='"')q=q?'':"'";else if(c==='"'&&q!=="'")q=q?'':'"';if(c==='$'&&q!=="'"){const m=/^\$\{?([A-Za-z_]\w*)\}?/.exec(s.slice(i));if(m){out+=vars[m[1]]??'';i+=m[0].length-1;continue}}out+=c}return out};
+ /** $(comando): a saída entra na linha, sem o fim de linha. */
+ const nested=(s,i)=>{let depth=0,q='';for(let j=i+1;j<s.length;j++){const c=s[j];if(q){if(c===q)q='';continue}if(c==="'"||c==='"')q=c;else if(c==='(')depth++;else if(c===')'&&!--depth)return j}return -1};
+ const expand=s=>{let out='',q='';for(let i=0;i<s.length;i++){const c=s[i];if(c==='\\'&&q!=="'"){out+=c+(s[++i]??'');continue}if(c==="'"&&q!=='"')q=q?'':"'";else if(c==='"'&&q!=="'")q=q?'':'"';if(c==='$'&&s[i+1]==='('&&q!=="'"){const j=nested(s,i);if(j>0){const said=one(s.slice(i+2,j)).txt||'';out+=q?said.replace(/(["\\$`])/g,'\\$1'):said.replace(/\n/g,' ');i=j;continue}}if(c==='$'&&q!=="'"){const m=/^\$\{?([A-Za-z_]\w*)\}?/.exec(s.slice(i));if(m){out+=vars[m[1]]??'';i+=m[0].length-1;continue}}out+=c}return out};
+ /** *.yaml e web-? fora de aspas viram os nomes que existem; sem nenhum, a palavra fica como está, como no bash. */
+ const glob=s=>/[*?]/.test(s)&&!/^(k|kubectl|find)\s/.test(s)?s.replace(/"[^"]*"|'[^']*'|[^\s"']+/g,w=>{
+  if(/["'\\]/.test(w[0])||!/^[\w./~*?-]+$/.test(w)||!/[*?]/.test(w))return w;
+  const cut=w.lastIndexOf('/')+1,dir=w.slice(0,cut),re=new RegExp('^'+w.slice(cut).replace(/[.]/g,'\\.').replace(/\*/g,'[^/]*').replace(/\?/g,'[^/]')+'$');
+  if(/[*?]/.test(dir))return w;
+  const hit=[...new Set(shell.names(dir).map(n=>n.replace(/\/$/,'').split('/').pop()))].filter(n=>re.test(n)&&(n[0]!=='.'||w[cut]==='.')).sort().map(n=>dir+n);
+  return hit.length?hit.join(' '):w}):s;
  function one(raw){
   let line=raw.trim(),m;
   if(/^sudo\s+(?!-i|su\b)/.test(line))line=line.replace(/^sudo\s+/,'');
@@ -236,14 +320,18 @@ Anything not simulated says so. You may use https://kubernetes.io/docs, as in th
   if(m=/^alias\s+([\w-]+)=(.*)$/.exec(line)){aliases[m[1]]=words(m[2]).join(' ');return{txt:''}}
   if(/^source\s|^complete\s|^set\s-o|^history\s*$/.test(line))return{txt:/^history/.test(line)?past.map((h,i)=>String(i+1).padStart(5)+'  '+h).join('\n'):''};
   line=expand(line).replace(/(^|\s)~(?=\/|\s|$)/g,'$1/root');
+  line=glob(line);
   const first=line.split(/\s/)[0];
   if(aliases[first]&&first!=='k')line=aliases[first]+line.slice(first.length);
   // echo: -n sem fim de linha, -e com \n e \t. O shell da ADR-039 só junta as palavras.
-  try{const r=shell.execute(line,L);return r}
+  const set_=/^((?:ETCDCTL|HELM|KUBECONFIG)\w*=\S*\s+)+/.exec(line);if(set_){for(const w of set_[0].trim().split(/\s+/))vars[w.slice(0,w.indexOf('='))]=w.slice(w.indexOf('=')+1);line=line.slice(set_[0].length)}
+  try{const r=shell.execute(line,L);H.sync();if(r.editor){const save=r.editor.save;r.editor.save=v=>{const x=save(v);H.sync();return x}}return r}
   catch(e){if(e.shell)return{txt:e.message,err:1};throw e}
  }
  /** Uma linha ou um bloco colado com heredoc. */
  function exec(input){
+  // Um comando que fez uma pergunta (kubeadm, apt) recebe a próxima linha como resposta.
+  if(H.ask){const answer=H.ask;H.ask=null;const r=answer(input);H.sync();return r}
   const raw=input.replace(/\r/g,'').trim();if(!raw)return{txt:''};
   past.push(raw);
   const doc=/^([\s\S]*?)<<-?\s*(['"]?)(\w+)\2([^\n]*)\n([\s\S]*?)\n?\3\s*$/.exec(raw+'\n');
@@ -260,10 +348,11 @@ Anything not simulated says so. You may use https://kubernetes.io/docs, as in th
   }
   return{...last,txt:out.join('\n')};
  }
- const expandDoc=s=>s.replace(/\$\{?([A-Za-z_]\w*)\}?/g,(m,k)=>vars[k]??'');
- task?.world?.(C,env);
+ const expandDoc=t=>{let s=t,i;while((i=s.search(/\$\(/))>=0){const j=nested(s,i);if(j<0)break;s=s.slice(0,i)+(one(s.slice(i+2,j)).txt||'')+s.slice(j+1)}return vars_(s)};
+ const vars_=s=>s.replace(/\$\{?([A-Za-z_]\w*)\}?/g,(m,k)=>vars[k]??'');
+ task?.world?.(C,env,H);H.sync();
  const setup=(task?.setup||[]).map(line=>({line,...exec(line)}));past.length=0;C.settle();shift=0;
- const query=()=>LAB.query(C,{file:p=>env.file(p),host:n=>C.hosts[n]});
+ const query=()=>LAB.query(C,{file:p=>env.file(p),host:n=>C.hosts[n],disk:(n,p)=>H.file(n,p),up:()=>!C.down,saved:p=>H.saved(p),audit:e=>H.state['kube-apiserver'].ok&&H.audit?LAB.auditLevel(H.policy(),e):null});
  return{C,K,exec,env,past,setup,query,grade:()=>{C.settle();return LAB.grade(task,query())},prompt:()=>host==='base'?'$':`root@${host}:~#`,host:()=>host,setLang:l=>{L=l;K.setLang(l)}};
 };
 })();

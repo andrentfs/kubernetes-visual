@@ -38,6 +38,19 @@ spec:${spec}
 const SLEEP=`
         command: ["sleep", "infinity"]`;
 const first=d=>d.spec.template.spec.containers[0];
+/* comandos do node, usados na preparação e nas soluções */
+const ETCD=c=>`etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key ${c}`;
+const PKG=list=>[`apt-mark unhold ${list}`,`apt-get install -y ${list.split(' ').map(p=>p+"='1.37.4-*'").join(' ')}`,`apt-mark hold ${list}`];
+/** Acrescenta opções e pastas do host ao manifesto do API server. No terminal da pessoa, isso é uma edição no vim. */
+const MANIFEST=(from,flags,dirs)=>`sed 's#^    - --advertise-address=.*#${flags.map(f=>'    - '+f+'\\n').join('')}&#' ${from}${dirs.length?` | sed 's#^    volumeMounts:$#&${dirs.map(([n,p])=>`\\n    - mountPath: ${p}\\n      name: ${n}`).join('')}#' | sed 's#^  volumes:$#&${dirs.map(([n,p])=>`\\n  - hostPath:\\n      path: ${p}\\n      type: DirectoryOrCreate\\n    name: ${n}`).join('')}#'`:''} > /etc/kubernetes/manifests/kube-apiserver.yaml`;
+const FLAGS=q=>Object.fromEntries(q.get('Pod','kube-system','kube-apiserver-controlplane').spec.containers[0].command.slice(1).map(f=>{const i=f.indexOf('=');return i<0?[f.slice(2),'true']:[f.slice(2,i),f.slice(i+1)]}));
+const RELEASES=(q,ns,n)=>q.list('Secret',ns).filter(s=>s.type==='helm.sh/release.v1').map(s=>JSON.parse(q.secret(ns,s.metadata.name).release)).filter(r=>r.name===n).sort((a,b)=>a.revision-b.revision);
+const RELEASE=(q,ns,n)=>RELEASES(q,ns,n).at(-1);
+const ENC=q=>globalThis.jsyaml.load(q.disk('controlplane','/etc/kubernetes/enc/config.yaml'));
+const KEY32=()=>window.K8SLAB.b64('k'.repeat(32));   // valor de treino, montado na hora
+const EGRESS=q=>q.get('NetworkPolicy','cloud','deny-metadata').spec.egress.flatMap(r=>r.to?.length?r.to:[{}]);
+const number=ip=>ip.split('.').reduce((n,x)=>n*256+ +x,0),within=(cidr,ip)=>{const [a,b]=cidr.split('/'),size=2**(32-b);return Math.floor(number(a)/size)===Math.floor(number(ip)/size)};
+const COVERS=(b,ip)=>!!b&&within(b.cidr,ip)&&!(b.except||[]).some(x=>within(x,ip));
 const T=(id,at,minutes,ns,lesson,rest)=>({id,at,minutes,ns,lesson,...rest});
 const D='https://kubernetes.io/docs/';
 
@@ -163,7 +176,7 @@ Entre nele com \`ssh node-2\`, encontre a causa e corrija. A correção deve con
  hint:['Quem avisa o control plane que o node está vivo é o kubelet. No node: systemctl status kubelet.','The kubelet tells the control plane that the node is alive. On the node: systemctl status kubelet.'],
  docs:D+'tasks/debug/debug-cluster/',
  setup:[],local:true,
- world:C=>{C.hosts['node-2']={kubelet:false,enabled:false}},
+ world:C=>{Object.assign(C.hosts['node-2'],{kubelet:false,enabled:false})},
  solve:['ssh node-2','sudo systemctl enable --now kubelet','exit'],
  checks:[
   ['O node-2 está Ready','node-2 is Ready',q=>q.get('Node','','node-2').status.conditions.find(c=>c.type==='Ready').status==='True'],
@@ -1195,6 +1208,466 @@ T('suspicious',{cks:'runtime-threat'},7,'payments','runtime',{
   ['O arquivo tem o Deployment certo','The file has the right Deployment',q=>q.file('/opt/answers/suspect.txt').trim().replace(/^deploy\w*(\.apps)?\//,'')==='receipts'],
   ['O receipts tem 0 réplicas e ainda existe','receipts has 0 replicas and still exists',q=>q.get('Deployment','payments','receipts').spec.replicas===0],
   ['Os outros continuam rodando','The others are still running',q=>['api','invoices','mailer'].every(n=>q.rolled('payments',n,1))&&q.get('Deployment','payments','receipts').spec.replicas===0,1],
+ ]}),
+
+/* ---------- o node do control plane: etcd, kubeadm, manifestos ---------- */
+T('etcd-backup',{cka:'arch-life'},7,'bank','kubeadm',{local:true,
+ title:['Backup do etcd','etcd backup'],
+ en:`etcd runs as a static Pod on node \`controlplane\`. Connect to it with \`ssh controlplane\`.
+
+1. Save a snapshot of etcd to \`/opt/backup/etcd.db\`. The certificates are in \`/etc/kubernetes/pki/etcd\`.
+2. Write the status of the snapshot, as a table, to \`/opt/backup/status.txt\`.`,
+ pt:`O etcd roda como Pod estático no node \`controlplane\`. Entre nele com \`ssh controlplane\`.
+
+1. Salve um snapshot do etcd em \`/opt/backup/etcd.db\`. Os certificados estão em \`/etc/kubernetes/pki/etcd\`.
+2. Grave o status do snapshot, em tabela, em \`/opt/backup/status.txt\`.`,
+ hint:['O manifesto /etc/kubernetes/manifests/etcd.yaml mostra o endereço e os certificados. etcdctl salva; etcdutl lê o arquivo.','The manifest /etc/kubernetes/manifests/etcd.yaml shows the address and the certificates. etcdctl saves; etcdutl reads the file.'],
+ docs:D+'tasks/administer-cluster/configure-upgrade-etcd/#backing-up-an-etcd-cluster',
+ setup:['mkdir -p /opt/backup','kubectl create namespace bank','kubectl create configmap ledger -n bank --from-literal=owner=finance'],
+ solve:['ssh controlplane',ETCD('snapshot save /opt/backup/etcd.db'),'etcdutl snapshot status /opt/backup/etcd.db --write-out=table > /opt/backup/status.txt','exit'],
+ checks:[
+  ['O arquivo é um snapshot deste cluster','The file is a snapshot of this cluster',q=>q.saved('/opt/backup/etcd.db').list.some(o=>o.kind==='ConfigMap'&&o.metadata.namespace==='bank'&&o.metadata.name==='ledger'),3],
+  ['O status está em tabela no arquivo certo','The status is a table in the right file',q=>{const t=q.file('/opt/backup/status.txt');return/HASH.*REVISION/.test(t)&&t.includes(q.saved('/opt/backup/etcd.db').hash.toString(16))}],
+ ]}),
+T('etcd-restore',{cka:'arch-life'},12,'bank','kubeadm',{local:true,
+ title:['Restaurar o etcd','Restore etcd'],
+ en:`Someone deleted namespace \`bank\`. A snapshot taken before that is on node \`controlplane\`, at \`/opt/backup/etcd.db\`.
+
+1. Restore the snapshot into a new data directory, \`/var/lib/etcd-restored\`. Keep \`/var/lib/etcd\` as it is.
+2. Make etcd use the restored directory.
+
+Namespace \`bank\` and its Deployment \`ledger\` must be back.`,
+ pt:`Alguém apagou o namespace \`bank\`. Um snapshot tirado antes disso está no node \`controlplane\`, em \`/opt/backup/etcd.db\`.
+
+1. Restaure o snapshot num diretório de dados novo, \`/var/lib/etcd-restored\`. Deixe \`/var/lib/etcd\` como está.
+2. Faça o etcd usar o diretório restaurado.
+
+O namespace \`bank\` e o Deployment \`ledger\` precisam voltar.`,
+ hint:['Pare o control plane tirando os manifestos da pasta. etcdutl snapshot restore cria o diretório, e o hostPath do volume etcd-data, no manifesto do etcd, aponta para ele. Depois, devolva os manifestos.','Stop the control plane by moving the manifests out of the directory. etcdutl snapshot restore creates the new directory, and the hostPath of the etcd-data volume, in the etcd manifest, points to it. Then move the manifests back.'],
+ docs:D+'tasks/administer-cluster/configure-upgrade-etcd/#restoring-an-etcd-cluster',
+ setup:['mkdir -p /opt/backup','kubectl create namespace bank',deploy('bank','ledger','nginx:1.27',{replicas:2}),'ssh controlplane',ETCD('snapshot save /opt/backup/etcd.db'),'exit','kubectl delete namespace bank'],
+ // A documentação manda parar o API server antes: com ele no ar, os componentes ainda agem com o estado antigo em memória.
+ solve:['ssh controlplane','mkdir -p /root/manifests','mv /etc/kubernetes/manifests/*.yaml /root/manifests/','etcdutl snapshot restore /opt/backup/etcd.db --data-dir=/var/lib/etcd-restored',"sed -i 's#path: /var/lib/etcd$#path: /var/lib/etcd-restored#' /root/manifests/etcd.yaml",'mv /root/manifests/*.yaml /etc/kubernetes/manifests/','exit'],
+ checks:[
+  ['O namespace bank e o Deployment ledger voltaram','Namespace bank and Deployment ledger are back',q=>q.up()&&q.rolled('bank','ledger',2),3],
+  ['O etcd usa /var/lib/etcd-restored','etcd uses /var/lib/etcd-restored',q=>q.up()&&q.get('Pod','kube-system','etcd-controlplane').spec.volumes.some(v=>/^\/var\/lib\/etcd-restored\/?$/.test(v.hostPath?.path))],
+  ['Os dados antigos continuam em /var/lib/etcd','The old data is still in /var/lib/etcd',q=>!!q.get('Deployment','bank','ledger')&&/^etcd live/.test(q.disk('controlplane','/var/lib/etcd/member/snap/db')),1],
+ ]}),
+T('kubeadm-upgrade',{cka:'arch-life',cks:'harden-upgrade'},14,'','kubeadm',{local:true,
+ title:['Atualizar o control plane','Upgrade the control plane'],
+ en:`The cluster runs Kubernetes \`v1.36.0\`. Upgrade node \`controlplane\`, and only this node, to \`v1.37.4\`:
+
+- the control plane components, with \`kubeadm\`
+- \`kubelet\` and \`kubectl\`
+
+Drain the node before you upgrade the kubelet and make it schedulable again at the end. The package repository for v1.37 is already configured, and the packages are on hold.`,
+ pt:`O cluster roda Kubernetes \`v1.36.0\`. Atualize o node \`controlplane\`, e só ele, para \`v1.37.4\`:
+
+- os componentes do control plane, com o \`kubeadm\`
+- o \`kubelet\` e o \`kubectl\`
+
+Esvazie o node antes de atualizar o kubelet e, no fim, libere-o para receber Pods. O repositório de pacotes da v1.37 já está configurado, e os pacotes estão travados (hold).`,
+ hint:['A ordem é: pacote kubeadm, kubeadm upgrade apply, drain, pacotes kubelet e kubectl, reiniciar o kubelet, uncordon.','The order is: kubeadm package, kubeadm upgrade apply, drain, kubelet and kubectl packages, restart the kubelet, uncordon.'],
+ docs:D+'tasks/administer-cluster/kubeadm/kubeadm-upgrade/',
+ setup:[],world:(C,env,H)=>H.old('v1.36.0'),
+ solve:['ssh controlplane',...PKG('kubeadm'),'kubeadm upgrade plan','kubeadm upgrade apply v1.37.4 -y','kubectl drain controlplane --ignore-daemonsets',...PKG('kubelet kubectl'),'systemctl daemon-reload','systemctl restart kubelet','kubectl uncordon controlplane','exit'],
+ checks:[
+  ['O control plane roda v1.37.4','The control plane runs v1.37.4',q=>q.up()&&['kube-apiserver','kube-controller-manager','kube-scheduler'].every(n=>q.get('Pod','kube-system',n+'-controlplane').spec.containers[0].image.endsWith(':v1.37.4')),3],
+  ['O kubelet e o kubectl do node estão em v1.37.4','The node’s kubelet and kubectl are at v1.37.4',q=>q.get('Node','','controlplane').status.nodeInfo.kubeletVersion==='v1.37.4'&&q.host('controlplane').pkg.kubectl.startsWith('1.37.4')],
+  ['O node está Ready e recebe Pods','The node is Ready and schedulable',q=>{const n=q.get('Node','','controlplane');return n.status.nodeInfo.kubeletVersion==='v1.37.4'&&!n.spec.unschedulable&&q.ready(n)}],
+  ['Os outros nodes não mudaram','The other nodes didn’t change',q=>q.get('Node','','controlplane').status.nodeInfo.kubeletVersion==='v1.37.4'&&['node-1','node-2'].every(n=>q.get('Node','',n).status.nodeInfo.kubeletVersion==='v1.36.0'),1],
+ ]}),
+T('worker-upgrade',{cka:'arch-kubeadm',cks:'harden-upgrade'},10,'prod','kubeadm',{local:true,
+ title:['Atualizar um worker','Upgrade a worker node'],
+ en:`The control plane already runs \`v1.37.4\`, but node \`node-1\` is still at \`v1.36.0\`.
+
+Upgrade \`kubeadm\`, the node configuration and \`kubelet\` on \`node-1\` to \`v1.37.4\`. Move the workloads away first, and make the node schedulable again at the end. Deployment \`orders\` in namespace \`prod\` must keep its \`4\` replicas.`,
+ pt:`O control plane já roda \`v1.37.4\`, mas o node \`node-1\` ainda está em \`v1.36.0\`.
+
+Atualize o \`kubeadm\`, a configuração do node e o \`kubelet\` do \`node-1\` para \`v1.37.4\`. Antes, tire as cargas dele e, no fim, libere-o para receber Pods. O Deployment \`orders\`, no namespace \`prod\`, deve manter as \`4\` réplicas.`,
+ hint:['No worker o comando é kubeadm upgrade node. O drain e o uncordon rodam fora do node.','On a worker, the command is kubeadm upgrade node. Run drain and uncordon from outside the node.'],
+ docs:D+'tasks/administer-cluster/kubeadm/upgrading-linux-nodes/',
+ world:(C,env,H)=>H.old('v1.36.0'),
+ setup:['ssh controlplane',...PKG('kubeadm'),'kubeadm upgrade apply v1.37.4 -y',...PKG('kubelet kubectl'),'systemctl restart kubelet','exit','kubectl create namespace prod',deploy('prod','orders','nginx:1.27',{replicas:4})],
+ solve:['kubectl drain node-1 --ignore-daemonsets','ssh node-1',...PKG('kubeadm'),'kubeadm upgrade node',...PKG('kubelet kubectl'),'systemctl daemon-reload','systemctl restart kubelet','exit','kubectl uncordon node-1'],
+ checks:[
+  ['O kubelet do node-1 roda v1.37.4','The kubelet on node-1 runs v1.37.4',q=>q.get('Node','','node-1').status.nodeInfo.kubeletVersion==='v1.37.4',3],
+  ['O kubeadm upgrade node rodou com a versão nova','kubeadm upgrade node ran with the new version',q=>q.host('node-1').config==='v1.37.4'],
+  ['O node-1 está Ready e recebe Pods','node-1 is Ready and schedulable',q=>{const n=q.get('Node','','node-1');return n.status.nodeInfo.kubeletVersion==='v1.37.4'&&!n.spec.unschedulable&&q.ready(n)}],
+  ['O orders tem 4 réplicas prontas','orders has 4 ready replicas',q=>q.get('Node','','node-1').status.nodeInfo.kubeletVersion==='v1.37.4'&&q.rolled('prod','orders',4),1],
+ ]}),
+T('scheduler-down',{cka:'trouble-tcomp'},7,'queue','trouble',{local:true,
+ title:['Pods que ninguém agenda','Pods nobody schedules'],
+ en:`The Pods of Deployment \`jobs\` in namespace \`queue\` stay \`Pending\`, and \`kubectl describe\` shows no events.
+
+A control plane component is failing on node \`controlplane\`. Find it, fix its manifest and get the \`2\` replicas running. Don't assign the Pods to a node by hand.`,
+ pt:`Os Pods do Deployment \`jobs\`, no namespace \`queue\`, ficam em \`Pending\`, e o \`kubectl describe\` não mostra eventos.
+
+Um componente do control plane está falhando no node \`controlplane\`. Descubra qual é, corrija o manifesto dele e deixe as \`2\` réplicas rodando. Não escolha o node dos Pods na mão.`,
+ hint:['Sem evento de agendamento, quem está fora é o scheduler. Veja kubectl get pods -n kube-system e o log dele.','With no scheduling event, the scheduler is the one that’s down. Look at kubectl get pods -n kube-system and at its log.'],
+ docs:D+'tasks/debug/debug-cluster/',
+ setup:['ssh controlplane','cp /etc/kubernetes/manifests/kube-scheduler.yaml /tmp/s.yaml',"sed 's#--kubeconfig=/etc/kubernetes/scheduler.conf#--kubeconfig=/etc/kubernetes/schedule.conf#' /tmp/s.yaml > /etc/kubernetes/manifests/kube-scheduler.yaml",'rm /tmp/s.yaml','exit','kubectl create namespace queue',deploy('queue','jobs','nginx:1.27',{replicas:2})],
+ solve:['ssh controlplane','cp /etc/kubernetes/manifests/kube-scheduler.yaml /root/s.yaml',"sed 's#/etc/kubernetes/schedule.conf#/etc/kubernetes/scheduler.conf#' /root/s.yaml > /etc/kubernetes/manifests/kube-scheduler.yaml",'exit'],
+ checks:[
+  ['O kube-scheduler está rodando','kube-scheduler is running',q=>q.ready(q.get('Pod','kube-system','kube-scheduler-controlplane'))],
+  ['As 2 réplicas estão prontas','Both replicas are ready',q=>q.rolled('queue','jobs',2)&&!q.get('Deployment','queue','jobs').spec.template.spec.nodeName],
+ ]}),
+T('apiserver-down',{cka:'trouble-tcomp'},9,'','trouble',{local:true,
+ title:['O kubectl parou de responder','kubectl stopped answering'],
+ en:`After a change on node \`controlplane\`, every \`kubectl\` command fails with \`connection refused\`.
+
+Find out why the API server doesn't start and fix it. Don't remove any of its other options.`,
+ pt:`Depois de uma mudança no node \`controlplane\`, todo comando \`kubectl\` falha com \`connection refused\`.
+
+Descubra por que o API server não sobe e corrija. Não retire nenhuma outra opção dele.`,
+ hint:['Sem API, o kubectl não ajuda. No node: crictl ps -a mostra o container que caiu, e crictl logs ID mostra o motivo.','With no API, kubectl can’t help. On the node: crictl ps -a shows the container that exited, and crictl logs ID shows why.'],
+ docs:D+'tasks/debug/debug-cluster/crictl/',
+ setup:['ssh controlplane','cp /etc/kubernetes/manifests/kube-apiserver.yaml /tmp/a.yaml',"sed 's#--etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt#--etcd-cafile=/etc/kubernetes/pki/etcd/etcd-ca.crt#' /tmp/a.yaml > /etc/kubernetes/manifests/kube-apiserver.yaml",'rm /tmp/a.yaml','exit'],
+ solve:['ssh controlplane','cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/a.yaml',"sed 's#etcd/etcd-ca.crt#etcd/ca.crt#' /root/a.yaml > /etc/kubernetes/manifests/kube-apiserver.yaml",'exit'],
+ checks:[
+  ['O API server responde','The API server answers',q=>q.up(),3],
+  ['Ele usa a CA do etcd','It uses the etcd CA',q=>q.up()&&FLAGS(q)['etcd-cafile']==='/etc/kubernetes/pki/etcd/ca.crt'],
+  ['As outras opções continuam lá','The other options are still there',q=>q.up()&&Object.keys(FLAGS(q)).length>=27&&FLAGS(q)['authorization-mode']==='Node,RBAC',1],
+ ]}),
+
+/* ---------- Helm e Kustomize ---------- */
+T('helm-install',{cka:'arch-helm',ckad:'deploy-helm'},7,'platform','helm',{local:true,
+ title:['Instalar um chart','Install a chart'],
+ en:`Use Helm to install a cache:
+
+1. Add the repository \`https://charts.lab.example\` with the name \`lab\`.
+2. Install version \`2.0.0\` of chart \`lab/cache\` as release \`session\` in namespace \`platform\`. The namespace doesn't exist yet. The release must run \`2\` replicas: set the chart value \`replicaCount\`.
+3. Write the manifests of the release to \`/opt/answers/session.yaml\`.`,
+ pt:`Use o Helm para instalar um cache:
+
+1. Adicione o repositório \`https://charts.lab.example\` com o nome \`lab\`.
+2. Instale a versão \`2.0.0\` do chart \`lab/cache\` como release \`session\`, no namespace \`platform\`. O namespace ainda não existe. A release deve rodar \`2\` réplicas: use o valor \`replicaCount\` do chart.
+3. Grave os manifestos da release em \`/opt/answers/session.yaml\`.`,
+ hint:['helm show values mostra o que o chart aceita. --version, --set e --create-namespace resolvem o passo 2; helm get manifest, o 3.','helm show values shows what the chart accepts. --version, --set and --create-namespace solve step 2; helm get manifest, step 3.'],
+ docs:'https://helm.sh/docs/intro/using_helm/',
+ setup:[],
+ solve:['helm repo add lab https://charts.lab.example','helm install session lab/cache --version 2.0.0 --set replicaCount=2 -n platform --create-namespace','helm get manifest session -n platform > /opt/answers/session.yaml'],
+ checks:[
+  ['A release session usa o chart cache 2.0.0','Release session uses chart cache 2.0.0',q=>{const r=RELEASE(q,'platform','session');return r.status==='deployed'&&r.chart.name==='cache'&&r.chart.version==='2.0.0'},3],
+  ['O Deployment tem 2 réplicas prontas','The Deployment has 2 ready replicas',q=>q.rolled('platform','session-cache',2)&&RELEASE(q,'platform','session').values.replicaCount===2],
+  ['O arquivo tem os manifestos','The file has the manifests',q=>{const t=q.file('/opt/answers/session.yaml');return/kind: Deployment/.test(t)&&/kind: Service/.test(t)&&/name: session-cache/.test(t)&&/redis:7\.4/.test(t)}],
+ ]}),
+T('helm-rollback',{cka:'arch-helm',ckad:'deploy-helm'},8,'retail','helm',{local:true,
+ title:['Voltar e atualizar uma release','Roll back and upgrade a release'],
+ en:`Release \`shop\` in namespace \`retail\` was upgraded, and the new Pods don't start.
+
+1. Roll the release back to its last working revision.
+2. Then upgrade it to version \`1.1.0\` of chart \`lab/web\`. Keep the custom values of the release: it must still run \`3\` replicas.`,
+ pt:`A release \`shop\`, no namespace \`retail\`, foi atualizada, e os Pods novos não sobem.
+
+1. Volte a release para a última revisão que funcionava.
+2. Depois, atualize para a versão \`1.1.0\` do chart \`lab/web\`. Mantenha os valores próprios da release: ela deve continuar com \`3\` réplicas.`,
+ hint:['helm history mostra as revisões, e helm get values --revision N, o que mudou. O upgrade sem --set nem -f reaproveita os valores.','helm history shows the revisions, and helm get values --revision N shows what changed. An upgrade with no --set or -f reuses the values.'],
+ docs:'https://helm.sh/docs/helm/helm_rollback/',
+ setup:['helm repo add lab https://charts.lab.example','helm install shop lab/web --version 1.0.0 --set replicaCount=3 -n retail --create-namespace','helm upgrade shop lab/web --version 1.0.0 --set replicaCount=3,image.tag=stable-broken-1 -n retail'],
+ solve:['helm rollback shop 1 -n retail','helm upgrade shop lab/web --version 1.1.0 -n retail'],
+ checks:[
+  ['O histórico tem a volta para a revisão 1','The history has the rollback to revision 1',q=>RELEASES(q,'retail','shop').some(r=>r.about==='Rollback to 1')],
+  ['A release usa o chart web 1.1.0','The release uses chart web 1.1.0',q=>{const r=RELEASE(q,'retail','shop');return r.status==='deployed'&&r.chart.version==='1.1.0'}],
+  ['As 3 réplicas estão prontas com a imagem do chart','The 3 replicas are ready with the chart’s image',q=>q.rolled('retail','shop-web',3)&&first(q.get('Deployment','retail','shop-web')).image==='nginx:1.28'],
+ ]}),
+T('kustomize-overlay',{cka:'arch-helm',ckad:'deploy-kust'},9,'prod-web','helm',{
+ title:['Um overlay de produção','A production overlay'],
+ en:`The directory \`/opt/kustomize/base\` has a Kustomize base for a web server. Create an overlay in \`/opt/kustomize/prod\` that uses the base and:
+
+- puts everything in namespace \`prod-web\`, which already exists
+- adds the prefix \`prod-\` to the names
+- runs \`3\` replicas with image \`nginx:1.28\`
+- changes the key \`MODE\` of ConfigMap \`site-config\` to \`production\`, and keeps the other keys
+
+Apply the overlay. Don't change the base.`,
+ pt:`A pasta \`/opt/kustomize/base\` tem uma base do Kustomize para um servidor web. Crie um overlay em \`/opt/kustomize/prod\` que use a base e:
+
+- ponha tudo no namespace \`prod-web\`, que já existe
+- acrescente o prefixo \`prod-\` aos nomes
+- rode \`3\` réplicas com a imagem \`nginx:1.28\`
+- mude a chave \`MODE\` do ConfigMap \`site-config\` para \`production\`, mantendo as outras chaves
+
+Aplique o overlay. Não mude a base.`,
+ hint:['Campos: namespace, namePrefix, replicas, images e configMapGenerator com behavior: merge. kubectl kustomize mostra o resultado antes de aplicar.','Fields: namespace, namePrefix, replicas, images and configMapGenerator with behavior: merge. kubectl kustomize shows the result before you apply it.'],
+ docs:D+'tasks/manage-kubernetes-objects/kustomization/',
+ setup:['kubectl create namespace prod-web','mkdir -p /opt/kustomize/base',`cat <<'EOF' > /opt/kustomize/base/web.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: site
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: site
+  template:
+    metadata:
+      labels:
+        app: site
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.27
+        envFrom:
+        - configMapRef:
+            name: site-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: site
+spec:
+  selector:
+    app: site
+  ports:
+  - port: 80
+EOF`,`cat <<'EOF' > /opt/kustomize/base/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- web.yaml
+configMapGenerator:
+- name: site-config
+  literals:
+  - MODE=development
+  - LOG_LEVEL=info
+EOF`],
+ solve:['mkdir -p /opt/kustomize/prod',`cat <<'EOF' > /opt/kustomize/prod/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: prod-web
+namePrefix: prod-
+resources:
+- ../base
+replicas:
+- name: site
+  count: 3
+images:
+- name: nginx
+  newTag: "1.28"
+configMapGenerator:
+- name: site-config
+  behavior: merge
+  literals:
+  - MODE=production
+EOF`,'kubectl apply -k /opt/kustomize/prod'],
+ checks:[
+  ['O Deployment prod-site tem 3 réplicas prontas com nginx:1.28','Deployment prod-site has 3 ready replicas with nginx:1.28',q=>q.rolled('prod-web','prod-site',3)&&first(q.get('Deployment','prod-web','prod-site')).image==='nginx:1.28'],
+  ['O Pod recebe MODE=production e LOG_LEVEL=info','The Pod gets MODE=production and LOG_LEVEL=info',q=>{const e=q.env('prod-web',first(q.get('Deployment','prod-web','prod-site')));return e.MODE==='production'&&e.LOG_LEVEL==='info'}],
+  ['O Service prod-site encontra os Pods','Service prod-site finds the Pods',q=>q.local?!!q.get('Service','prod-web','prod-site'):q.endpoints('prod-web','prod-site').length===3],
+  ['O overlay existe e a base não mudou','The overlay exists and the base didn’t change',q=>/base/.test(q.file('/opt/kustomize/prod/kustomization.yaml'))&&/MODE=development/.test(q.file('/opt/kustomize/base/kustomization.yaml'))&&/nginx:1\.27/.test(q.file('/opt/kustomize/base/web.yaml')),1],
+ ]}),
+
+/* ---------- segurança do cluster e do sistema ---------- */
+T('audit-log',{cks:'runtime-audit'},12,'billing','runtime',{local:true,
+ title:['Registrar quem mexeu em quê','Record who touched what'],
+ en:`Turn on audit logging in the API server on node \`controlplane\`. Write the policy to \`/etc/kubernetes/audit/policy.yaml\`. It must log:
+
+1. Pods in namespace \`billing\`: the request and the response
+2. Secrets and ConfigMaps in every namespace: only the metadata
+3. nothing else
+
+Send the log to \`/var/log/kubernetes/audit/audit.log\` on the node. Keep files for \`7\` days and at most \`3\` old files.`,
+ pt:`Ligue os logs de auditoria do API server, no node \`controlplane\`. Grave a política em \`/etc/kubernetes/audit/policy.yaml\`. Ela deve registrar:
+
+1. Pods do namespace \`billing\`: o pedido e a resposta
+2. Secrets e ConfigMaps de todos os namespaces: só os metadados
+3. nada mais
+
+Mande o log para \`/var/log/kubernetes/audit/audit.log\`, no node. Guarde os arquivos por \`7\` dias e no máximo \`3\` arquivos antigos.`,
+ hint:['São quatro opções --audit-… no manifesto, mais dois volumes hostPath com os seus volumeMounts: a política e a pasta do log.','You need four --audit-… options in the manifest, plus two hostPath volumes with their volumeMounts: the policy and the log directory.'],
+ docs:D+'tasks/debug/debug-cluster/audit/',
+ setup:['kubectl create namespace billing'],
+ solve:['ssh controlplane','mkdir -p /etc/kubernetes/audit /var/log/kubernetes/audit',`cat <<'EOF' > /etc/kubernetes/audit/policy.yaml
+apiVersion: audit.k8s.io/v1
+kind: Policy
+rules:
+- level: RequestResponse
+  namespaces: ["billing"]
+  resources:
+  - group: ""
+    resources: ["pods"]
+- level: Metadata
+  resources:
+  - group: ""
+    resources: ["secrets", "configmaps"]
+- level: None
+EOF`,'cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/a.yaml',MANIFEST('/root/a.yaml',['--audit-policy-file=/etc/kubernetes/audit/policy.yaml','--audit-log-path=/var/log/kubernetes/audit/audit.log','--audit-log-maxage=7','--audit-log-maxbackup=3'],[['audit','/etc/kubernetes/audit'],['audit-log','/var/log/kubernetes/audit']]),'exit'],
+ checks:[
+  ['O API server está no ar com a auditoria ligada','The API server is up with audit logging on',q=>q.up()&&q.audit({verb:'get',resource:'secrets',ns:'default'})!==null&&FLAGS(q)['audit-policy-file']==='/etc/kubernetes/audit/policy.yaml'&&FLAGS(q)['audit-log-path']==='/var/log/kubernetes/audit/audit.log',3],
+  ['Pods do billing: pedido e resposta','Pods in billing: request and response',q=>q.audit({verb:'create',resource:'pods',ns:'billing'})==='RequestResponse'],
+  ['Secrets e ConfigMaps: só metadados','Secrets and ConfigMaps: metadata only',q=>['secrets','configmaps'].every(r=>['default','billing'].every(ns=>q.audit({verb:'get',resource:r,ns})==='Metadata'))],
+  ['O resto não é registrado','Nothing else is logged',q=>q.audit({verb:'get',resource:'pods',ns:'default'})==='None'&&q.audit({verb:'create',group:'apps',resource:'deployments',ns:'billing'})==='None'],
+  ['7 dias e 3 arquivos','7 days and 3 files',q=>FLAGS(q)['audit-log-maxage']==='7'&&FLAGS(q)['audit-log-maxbackup']==='3',1],
+ ]}),
+T('encrypt-secrets',{cks:'micro-secrets'},12,'vault2','isolamento',{local:true,
+ title:['Secrets cifrados no etcd','Secrets encrypted in etcd'],
+ en:`Secrets are stored in etcd as plain text. On node \`controlplane\`:
+
+1. Create \`/etc/kubernetes/enc/config.yaml\`, an EncryptionConfiguration that encrypts Secrets with provider \`aescbc\`. Name the key \`key1\` and use the base64 value in \`/root/enc.key\`. Objects that aren't encrypted yet must still be readable.
+2. Make the API server use this file.
+3. Secret \`db\` in namespace \`vault2\` already existed. Make sure it is encrypted in etcd too.`,
+ pt:`Os Secrets estão no etcd em texto puro. No node \`controlplane\`:
+
+1. Crie \`/etc/kubernetes/enc/config.yaml\`, um EncryptionConfiguration que cifra Secrets com o provider \`aescbc\`. Chame a chave de \`key1\` e use o valor em base64 de \`/root/enc.key\`. Os objetos que ainda não estão cifrados precisam continuar legíveis.
+2. Faça o API server usar esse arquivo.
+3. O Secret \`db\`, no namespace \`vault2\`, já existia. Garanta que ele também fique cifrado no etcd.`,
+ hint:['O provider identity, por último, mantém a leitura do que é antigo. Um Secret só é cifrado quando é gravado: kubectl get … -o json | kubectl replace -f -.','Provider identity, listed last, keeps old objects readable. A Secret is only encrypted when it’s written: kubectl get … -o json | kubectl replace -f -.'],
+ docs:D+'tasks/administer-cluster/encrypt-data/',
+ world:(C,env)=>env.put('/root/enc.key',KEY32()),
+ setup:['kubectl create namespace vault2','kubectl create secret generic db -n vault2 --from-literal=user=app'],
+ solve:['ssh controlplane','mkdir -p /etc/kubernetes/enc',`cat <<EOF > /etc/kubernetes/enc/config.yaml
+apiVersion: apiserver.config.k8s.io/v1
+kind: EncryptionConfiguration
+resources:
+- resources:
+  - secrets
+  providers:
+  - aescbc:
+      keys:
+      - name: key1
+        secret: $(cat /root/enc.key)
+  - identity: {}
+EOF`,'cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/a.yaml',MANIFEST('/root/a.yaml',['--encryption-provider-config=/etc/kubernetes/enc/config.yaml'],[['enc','/etc/kubernetes/enc']]),'exit','kubectl get secret db -n vault2 -o json | kubectl replace -f -'],
+ checks:[
+  ['O API server está no ar e usa o arquivo','The API server is up and uses the file',q=>q.up()&&FLAGS(q)['encryption-provider-config']==='/etc/kubernetes/enc/config.yaml',3],
+  ['aescbc com key1 vem primeiro, e identity por último','aescbc with key1 comes first, and identity last',q=>{const p=ENC(q).resources.find(r=>r.resources.includes('secrets')).providers;return p[0].aescbc.keys[0].name==='key1'&&p[0].aescbc.keys[0].secret===KEY32()&&'identity' in p.at(-1)}],
+  ['O Secret db está cifrado no etcd','Secret db is encrypted in etcd',q=>q.sealed('vault2','db')==='aescbc:v1:key1'&&q.secret('vault2','db').user==='app'],
+ ]}),
+T('kubelet-auth',{cks:'setup-cis'},7,'','hardening',{local:true,
+ title:['Um kubelet aberto demais','A kubelet that’s too open'],
+ en:`A CIS Benchmark scan failed for the kubelet on node \`node-1\`. Fix its configuration file, \`/var/lib/kubelet/config.yaml\`:
+
+- anonymous requests must be refused
+- the authorization mode must be \`Webhook\`, not \`AlwaysAllow\`
+- the read-only port must be off
+
+The change must be in effect, and the node must be \`Ready\`.`,
+ pt:`Uma varredura do CIS Benchmark reprovou o kubelet do node \`node-1\`. Corrija o arquivo de configuração dele, \`/var/lib/kubelet/config.yaml\`:
+
+- pedidos anônimos precisam ser recusados
+- o modo de autorização deve ser \`Webhook\`, e não \`AlwaysAllow\`
+- a porta somente leitura deve ficar desligada
+
+A mudança precisa estar valendo, e o node deve estar \`Ready\`.`,
+ hint:['Os campos são authentication.anonymous.enabled, authorization.mode e readOnlyPort (0 desliga). O kubelet só lê o arquivo quando sobe.','The fields are authentication.anonymous.enabled, authorization.mode and readOnlyPort (0 turns it off). The kubelet only reads the file when it starts.'],
+ docs:D+'reference/access-authn-authz/kubelet-authn-authz/',
+ setup:['ssh node-1','cp /var/lib/kubelet/config.yaml /tmp/k.yaml',"sed 's/mode: Webhook/mode: AlwaysAllow/' /tmp/k.yaml | sed '/anonymous:/,/enabled:/s/enabled: false/enabled: true/' > /var/lib/kubelet/config.yaml",'echo "readOnlyPort: 10255" >> /var/lib/kubelet/config.yaml','rm /tmp/k.yaml','systemctl restart kubelet','exit'],
+ solve:['ssh node-1','cp /var/lib/kubelet/config.yaml /root/k.yaml',"sed 's/mode: AlwaysAllow/mode: Webhook/' /root/k.yaml | sed '/anonymous:/,/enabled:/s/enabled: true/enabled: false/' | sed 's/readOnlyPort: 10255/readOnlyPort: 0/' > /var/lib/kubelet/config.yaml",'systemctl restart kubelet','exit'],
+ checks:[
+  ['Pedidos anônimos são recusados','Anonymous requests are refused',q=>q.host('node-1').live.authentication.anonymous.enabled===false],
+  ['A autorização é Webhook','Authorization is Webhook',q=>q.host('node-1').live.authorization.mode==='Webhook'],
+  ['A porta somente leitura está desligada','The read-only port is off',q=>!q.host('node-1').live.readOnlyPort],
+  ['O node-1 está Ready','node-1 is Ready',q=>q.host('node-1').live.authorization.mode==='Webhook'&&q.ready(q.get('Node','','node-1')),1],
+ ]}),
+T('apiserver-flags',{cks:'harden-api'},9,'','hardening',{local:true,
+ title:['Fechar o API server','Lock down the API server'],
+ en:`A CIS Benchmark scan reported three problems in the API server. Fix them in its manifest on node \`controlplane\`:
+
+- the authorization modes must be \`Node\` and \`RBAC\`. \`AlwaysAllow\` isn't allowed
+- the \`NodeRestriction\` admission plugin must be on
+- profiling must be off
+
+The API server must be running at the end.`,
+ pt:`Uma varredura do CIS Benchmark apontou três problemas no API server. Corrija no manifesto dele, no node \`controlplane\`:
+
+- os modos de autorização devem ser \`Node\` e \`RBAC\`. \`AlwaysAllow\` não pode
+- o plugin de admissão \`NodeRestriction\` deve estar ligado
+- o profiling deve estar desligado
+
+No fim, o API server precisa estar rodando.`,
+ hint:['As opções são --authorization-mode, --enable-admission-plugins e --profiling. Guarde uma cópia do manifesto fora da pasta manifests antes de mexer.','The options are --authorization-mode, --enable-admission-plugins and --profiling. Keep a copy of the manifest outside the manifests directory before you change it.'],
+ docs:D+'reference/command-line-tools-reference/kube-apiserver/',
+ setup:['ssh controlplane','cp /etc/kubernetes/manifests/kube-apiserver.yaml /tmp/a.yaml',"sed 's/--authorization-mode=Node,RBAC/--authorization-mode=AlwaysAllow/' /tmp/a.yaml | sed '/--enable-admission-plugins/d' > /etc/kubernetes/manifests/kube-apiserver.yaml",'rm /tmp/a.yaml','exit'],
+ solve:['ssh controlplane','cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/a.yaml',"sed 's/--authorization-mode=AlwaysAllow/--authorization-mode=Node,RBAC/' /root/a.yaml > /root/b.yaml",MANIFEST('/root/b.yaml',['--enable-admission-plugins=NodeRestriction','--profiling=false'],[]),'exit'],
+ checks:[
+  ['Os modos são Node e RBAC','The modes are Node and RBAC',q=>q.up()&&FLAGS(q)['authorization-mode'].split(',').sort().join()==='Node,RBAC'],
+  ['NodeRestriction está ligado','NodeRestriction is on',q=>q.up()&&(FLAGS(q)['enable-admission-plugins']||'').split(',').includes('NodeRestriction')],
+  ['O profiling está desligado','Profiling is off',q=>q.up()&&FLAGS(q).profiling==='false'],
+ ]}),
+T('verify-binaries',{cks:'setup-bin'},5,'','hardening',{
+ title:['Binários que não conferem','Binaries that don’t match'],
+ en:`The directory \`/opt/release\` has Kubernetes binaries that will be installed on a node. The file \`/opt/release/SHA256SUMS\` has the official checksums.
+
+Check the binaries and delete the ones that don't match. Keep the others and the checksum file.`,
+ pt:`A pasta \`/opt/release\` tem binários do Kubernetes que serão instalados num node. O arquivo \`/opt/release/SHA256SUMS\` tem os checksums oficiais.
+
+Confira os binários e apague os que não batem. Mantenha os outros e o arquivo de checksums.`,
+ hint:['sha256sum -c lê a lista e diz OK ou FAILED para cada arquivo. Rode de dentro da pasta.','sha256sum -c reads the list and says OK or FAILED for each file. Run it from inside the directory.'],
+ docs:D+'tasks/tools/install-kubectl-linux/#install-kubectl-binary-with-curl-on-linux',
+ setup:['mkdir -p /opt/release',...['kube-proxy','kubeadm','kubectl','kubelet'].map(n=>`echo "${n} v1.37.4 linux/amd64" > /opt/release/${n}`),'cd /opt/release','sha256sum kube-proxy kubeadm kubectl kubelet > SHA256SUMS','echo "kubelet v1.37.4 linux/amd64 +patch" > /opt/release/kubelet','echo "kube-proxy v1.37.4 linux/amd64 " > /opt/release/kube-proxy','cd /root'],
+ solve:['cd /opt/release','sha256sum -c SHA256SUMS || echo delete the FAILED ones','rm kubelet kube-proxy','cd /root'],
+ checks:[
+  ['Os binários alterados foram apagados','The changed binaries are gone',q=>['kubelet','kube-proxy'].every(n=>{try{q.file('/opt/release/'+n);return false}catch{return true}})],
+  ['kubeadm, kubectl e a lista continuam lá','kubeadm, kubectl and the list are still there',q=>['kubeadm','kubectl','SHA256SUMS'].every(n=>q.file('/opt/release/'+n))&&(()=>{try{q.file('/opt/release/kubelet');return false}catch{return true}})(),1],
+ ]}),
+T('apparmor',{cks:'system-kernel'},6,'guard','sistema',{
+ title:['Perfil do AppArmor','An AppArmor profile'],
+ en:`The AppArmor profile \`lab-deny-write\` is already loaded on every node.
+
+Make the container of Deployment \`reader\` in namespace \`guard\` run with this profile. Don't use the old annotation. The Deployment must finish with its \`2\` replicas ready.`,
+ pt:`O perfil do AppArmor \`lab-deny-write\` já está carregado em todos os nodes.
+
+Faça o container do Deployment \`reader\`, no namespace \`guard\`, rodar com esse perfil. Não use a anotação antiga. O Deployment deve terminar com as \`2\` réplicas prontas.`,
+ hint:['O campo é securityContext.appArmorProfile, com type Localhost e localhostProfile. kubectl explain mostra os valores.','The field is securityContext.appArmorProfile, with type Localhost and localhostProfile. kubectl explain shows the values.'],
+ docs:D+'tutorials/security/apparmor/',
+ setup:['kubectl create namespace guard',deploy('guard','reader','busybox:1.37',{replicas:2,extra:SLEEP})],
+ solve:[`kubectl patch deployment reader -n guard -p '{"spec":{"template":{"spec":{"containers":[{"name":"reader","securityContext":{"appArmorProfile":{"type":"Localhost","localhostProfile":"lab-deny-write"}}}]}}}}'`],
+ checks:[
+  ['O container usa o perfil lab-deny-write','The container uses profile lab-deny-write',q=>{const s=q.get('Deployment','guard','reader').spec.template.spec,p=s.containers[0].securityContext?.appArmorProfile||s.securityContext.appArmorProfile;return p.type==='Localhost'&&p.localhostProfile==='lab-deny-write'},3],
+  ['As 2 réplicas estão prontas','Both replicas are ready',q=>{const s=q.get('Deployment','guard','reader').spec.template.spec;return q.rolled('guard','reader',2)&&!!(s.containers[0].securityContext||s.securityContext).appArmorProfile}],
+ ]}),
+T('runtime-class',{cks:'micro-iso'},6,'tenant-x','isolamento',{
+ title:['Rodar num sandbox','Run in a sandbox'],
+ en:`The nodes already have gVisor, and containerd knows it as handler \`runsc\`.
+
+1. Create a RuntimeClass named \`sandboxed\` that uses this handler.
+2. Make the Pods of Deployment \`plugin\` in namespace \`tenant-x\` use it.`,
+ pt:`Os nodes já têm o gVisor, e o containerd o conhece como handler \`runsc\`.
+
+1. Crie um RuntimeClass chamado \`sandboxed\` que use esse handler.
+2. Faça os Pods do Deployment \`plugin\`, no namespace \`tenant-x\`, usarem ele.`,
+ hint:['handler fica na raiz do RuntimeClass, e não em spec. No Pod, o campo é runtimeClassName.','handler sits at the root of the RuntimeClass, not in spec. In the Pod, the field is runtimeClassName.'],
+ docs:D+'concepts/containers/runtime-class/',
+ setup:['kubectl create namespace tenant-x',deploy('tenant-x','plugin','nginx:1.27')],
+ solve:[yaml(`apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: sandboxed
+handler: runsc`),`kubectl patch deployment plugin -n tenant-x -p '{"spec":{"template":{"spec":{"runtimeClassName":"sandboxed"}}}}'`],
+ checks:[
+  ['O RuntimeClass sandboxed usa runsc','RuntimeClass sandboxed uses runsc',q=>q.get('RuntimeClass','','sandboxed').handler==='runsc'],
+  ['O Deployment usa o RuntimeClass e está pronto','The Deployment uses the RuntimeClass and is ready',q=>q.get('Deployment','tenant-x','plugin').spec.template.spec.runtimeClassName==='sandboxed'&&q.rolled('tenant-x','plugin',1)],
+ ]}),
+T('metadata-block',{cks:'setup-meta'},7,'cloud','netpol',{
+ title:['Bloquear os metadados da nuvem','Block the cloud metadata'],
+ en:`Pods in namespace \`cloud\` must not reach the cloud metadata service, at \`169.254.169.254\`.
+
+Create a NetworkPolicy named \`deny-metadata\` in this namespace. It applies to every Pod and allows egress to any address except that one. Don't restrict ingress.`,
+ pt:`Os Pods do namespace \`cloud\` não podem alcançar o serviço de metadados da nuvem, em \`169.254.169.254\`.
+
+Crie uma NetworkPolicy chamada \`deny-metadata\` nesse namespace. Ela vale para todos os Pods e libera a saída para qualquer endereço, menos esse. Não restrinja a entrada.`,
+ hint:['Em egress, um ipBlock com cidr 0.0.0.0/0 e except com 169.254.169.254/32.','In egress, an ipBlock with cidr 0.0.0.0/0 and an except of 169.254.169.254/32.'],
+ docs:D+'concepts/services-networking/network-policies/#behavior-of-to-and-from-selectors',
+ setup:['kubectl create namespace cloud',pod('cloud','worker','nginx:1.27')],
+ solve:[yaml(`apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-metadata
+  namespace: cloud
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except: ["169.254.169.254/32"]`)],
+ checks:[
+  ['A política vale para todos os Pods e só para a saída','The policy applies to every Pod and only to egress',q=>{const s=q.get('NetworkPolicy','cloud','deny-metadata').spec;return!Object.keys(s.podSelector||{}).length&&s.policyTypes.join()==='Egress'}],
+  ['O endereço dos metadados fica de fora','The metadata address is left out',q=>EGRESS(q).length>0&&EGRESS(q).every(t=>t.ipBlock&&!COVERS(t.ipBlock,'169.254.169.254')),3],
+  ['Os outros endereços continuam liberados','Other addresses are still allowed',q=>['8.8.8.8','10.96.0.10','169.254.169.253'].every(ip=>EGRESS(q).some(t=>COVERS(t.ipBlock,ip)))&&q.list('NetworkPolicy','cloud').find(p=>p.metadata.name==='deny-metadata').spec.egress.some(r=>!r.ports?.length)],
  ]}),
 ];
 })();

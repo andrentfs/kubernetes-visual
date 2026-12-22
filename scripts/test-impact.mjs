@@ -23,6 +23,7 @@ export const partitions = {
     'share','shift','sim','study','term-commands','terminal','training','yaml'],
 };
 const rules = [
+  [/^data\/lab\/index\.js$/, ['lab','insights','views','practice']],
   [/^(js|data)\/lab\/[a-z]+\.js$/, ['lab']],
   [/^js\/term\/deployment\.js$/, ['terminal','scaling']],
   [/^css\/app\.css$/, ['layout','lessons','lab']],

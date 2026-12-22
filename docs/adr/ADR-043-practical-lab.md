@@ -37,4 +37,4 @@ O passo a passo está em [lab-references.md](../lab-references.md).
 
 ## Limites
 
-Não há kubeadm, etcd, Helm, Kustomize, CRDs, Gateway API, AppArmor, Falco, varredura de imagens nem opções do API server. A apresentação da prova lista esses assuntos e leva às lições. A nota de corte da CKS não aparece porque ainda não foi confirmada numa página oficial.
+Não há CRDs, Gateway API, Falco nem varredura de imagens. A apresentação da prova lista o que falta e leva às lições. kubeadm, etcd, Helm, Kustomize e as opções do API server entraram na [ADR-044](ADR-044-node-side-of-the-lab.md).

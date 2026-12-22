@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 const LAB=window.K8SLAB,CERT=['cka','ckad','cks'],LIMIT=7200,SIZE=16;
-const PASS={cka:66,ckad:66};  // a nota de corte da CKS não está nos dados do site (data/certs.js)
+const PASS={cka:66,ckad:66,cks:67};  // FAQ da Linux Foundation, consultado em 22/12/2026 (docs/lab-references.md)
 const KEY='k8s-lab',RUN='k8s-lab-exam';
 const t=(pt,en)=>LANG==='pt'?pt:en,pick=p=>p[LANG==='pt'?0:1],task=id=>LAB.tasks.find(x=>x.id===id);
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
@@ -48,7 +48,7 @@ function suggest(s,text){
  const part=text.split(/\||;|&&/).pop().trimStart(),words=part.split(/\s+/),word=words.pop(),kube=['k','kubectl'].includes(words[0]);
  let list=[];const prev=words.at(-1),names=(k,ns)=>s.C.list(k,LAB.byKind[k].namespaced?ns:undefined).map(o=>o.metadata.name);
  const files=()=>{const cut=word.lastIndexOf('/')+1,dir=word.slice(0,cut)||'.',r=s.env.shell.execute('ls '+dir,'en');return r.err?[]:r.txt.split(/\s+/).filter(Boolean).map(f=>word.slice(0,cut)+f)};
- if(!words.length)list=['kubectl','k','vim','cat','ls','cd','cp','mv','rm','mkdir','echo','grep','export','ssh','systemctl','journalctl','exit','clear','help'];
+ if(!words.length)list=['kubectl','k','vim','cat','ls','cd','cp','mv','rm','mkdir','echo','grep','export','ssh','systemctl','journalctl','crictl','etcdctl','etcdutl','kubeadm','apt-get','apt-mark','helm','sed','sha256sum','exit','clear','help'];
  else if(['-f','--filename','>','>>','<'].includes(prev)||!kube&&words[0]!=='ssh'&&words[0]!=='systemctl')list=files();
  else if(words[0]==='ssh')list=names('Node');
  else if(words[0]==='systemctl')list=words.length===1?['status','start','restart','enable','stop']:['kubelet','containerd'];
@@ -166,7 +166,7 @@ function practice(c,x){
   if(a==='reset'){reset();out.innerHTML='';help=0;solved=false;term.focus()}
   if(a==='check'){
    const g=s.grade(),all=g.score===1;
-   if(all&&!solved){solved=true;const p=progress(),old=p.done[x.id];p.done[x.id]=[Date.now(),old?Math.min(old[1],help?1:0):help?1:0,Math.round((Date.now()-start)/1000)];write(KEY,p)}
+   if(all&&!solved){solved=true;const p=progress(),old=p.done[x.id];p.done[x.id]=[Date.now(),old?Math.min(old[1],help?1:0):help?1:0,Math.round((Date.now()-start)/1000)];write(KEY,p);window.K8SEvidence?.record([['task:'+x.id,help===2?'assistido':'independente']])}
    out.innerHTML=`<p class="lxVerdict ${all?'ok':'no'}"><b>${all?t('Tarefa resolvida','Task solved'):t(`${g.list.filter(i=>i.ok).length} de ${g.list.length} critérios`,`${g.list.filter(i=>i.ok).length} of ${g.list.length} criteria`)}</b></p>${results(x,g)}${all?`<a class="pop go" href="#sim/lab/${next.id}">${t('Próxima tarefa','Next task')}: ${esc(pick(next.title))}</a>`:''}`;
   }
  };
@@ -204,9 +204,9 @@ function revive(run,id){
 }
 const left=run=>Math.max(0,LIMIT-((run.end||Date.now())-run.start)/1000);
 const OUTSIDE={
- cka:[['kubeadm','instalar e atualizar com kubeadm, backup do etcd','installing and upgrading with kubeadm, etcd backup'],['helm','Helm e Kustomize','Helm and Kustomize'],['extend','CRDs, Operators, CNI e CSI','CRDs, Operators, CNI and CSI'],['network','CoreDNS e Gateway API','CoreDNS and Gateway API']],
- ckad:[['images','construir imagens','building images'],['helm','Helm e Kustomize','Helm and Kustomize'],['extend','CRDs e Operators','CRDs and Operators']],
- cks:[['hardening','CIS Benchmark e opções do API server','the CIS Benchmark and API server flags'],['sistema','AppArmor','AppArmor'],['isolamento','sandboxes e criptografia entre pods','sandboxes and Pod-to-Pod encryption'],['supply','SBOM, varredura e assinatura de imagens','SBOM, image scanning and signing'],['runtime','Falco e audit logs','Falco and audit logs']]};
+ cka:[['kubeadm','criar um cluster do zero e alta disponibilidade','building a cluster from scratch and high availability'],['extend','CRDs, Operators, CNI e CSI','CRDs, Operators, CNI and CSI'],['network','CoreDNS e Gateway API','CoreDNS and Gateway API']],
+ ckad:[['images','construir imagens','building images'],['extend','CRDs e Operators','CRDs and Operators']],
+ cks:[['isolamento','criptografia entre pods','Pod-to-Pod encryption'],['supply','SBOM, varredura e assinatura de imagens','SBOM, image scanning and signing'],['runtime','Falco','Falco']]};
 function intro(c,cert){
  const live=read(RUN),n=Math.min(SIZE,count(cert)),up=cert.toUpperCase(),other=live&&!live.end&&live.cert!==cert?live.cert:null;
  document.title=up+' · '+t('Prova prática','Practice exam')+' · Kubernetes Visual';
@@ -271,12 +271,14 @@ function finish(c,run){
  run.grade=run.grade||Object.fromEntries(run.ids.map(id=>{const x=task(id);if(!(run.log[id]||[]).length)return[id,none(x)];const g=revive(run,id).s.grade();return[id,{score:g.score,list:g.list.map(i=>({ok:i.ok}))}]}));
  write(RUN,run);
  const total=Math.round(run.ids.reduce((n,i)=>n+w[i]*run.grade[i].score,0)),p=progress(),cut=PASS[run.cert];
- if(!run.saved){run.saved=true;write(RUN,run);if(!p.best[run.cert]||total>p.best[run.cert][0]){p.best[run.cert]=[total,run.end];write(KEY,p)}}
+ if(!run.saved){run.saved=true;write(RUN,run);if(!p.best[run.cert]||total>p.best[run.cert][0]){p.best[run.cert]=[total,run.end];write(KEY,p)}
+  // O que foi tentado na prova entra na prontidão e no histórico: certo sem ajuda ou errado.
+  window.K8SEvidence?.record(run.ids.filter(id=>(run.log[id]||[]).length).map(id=>['task:'+id,run.grade[id].score===1?'independente':'erro']))}
  const doms=window.CERTS[run.cert].weights.map(([d,weight])=>{const ids=run.ids.filter(i=>domain(task(i),run.cert)===d),max=ids.reduce((n,i)=>n+w[i],0);return{d,weight,ids,pct:max?Math.round(100*ids.reduce((n,i)=>n+w[i]*run.grade[i].score,0)/max):null}}).filter(x=>x.ids.length);
  const weak=doms.slice().sort((a,b)=>(100-b.pct)*b.weight-(100-a.pct)*a.weight).filter(x=>x.pct<100).slice(0,2),up=run.cert.toUpperCase();
  document.title=`${up}: ${total}% · Kubernetes Visual`;
  c.innerHTML=`<section class="lx lxReport"><section class="card">${head(`${up}: ${t('resultado','result')}`,'',['#sim/lab',t('Provas práticas','Practice exams')])}
-  <p class="lxScore ${cut&&total>=cut?'ok':''}"><b>${total}%</b> <span>${cut?total>=cut?t(`Acima da nota de aprovação (${cut}%).`,`Above the passing score (${cut}%).`):t(`A aprovação pede ${cut}%.`,`The passing score is ${cut}%.`):t('Confira a nota de aprovação na página oficial da CKS.','Check the passing score on the official CKS page.')} ${t('Tempo usado','Time used')}: ${clock(LIMIT-left(run))}</span></p>
+  <p class="lxScore ${total>=cut?'ok':''}"><b>${total}%</b> <span>${total>=cut?t(`Acima da nota de aprovação (${cut}%).`,`Above the passing score (${cut}%).`):t(`A aprovação pede ${cut}%.`,`The passing score is ${cut}%.`)} ${t('Tempo usado','Time used')}: ${clock(LIMIT-left(run))}</span></p>
   <h2>${t('Por domínio','By domain')}</h2><ul class="lxDoms">${doms.map(x=>`<li><span>${esc(domName(run.cert,x.d))} <small>${x.weight}%</small></span><div class="pbar" aria-hidden="true"><i style="width:${x.pct}%"></i></div><b>${x.pct}%</b></li>`).join('')}</ul>
   ${weak.length?`<p>${t('Mais pontos a ganhar em','Most points to gain in')} ${weak.map(x=>`<a href="#${task(x.ids[0]).lesson}-1">${esc(domName(run.cert,x.d))}</a>`).join(t(' e ',' and '))}.</p>`:''}
   <div class="lxActs"><button type="button" class="pop go" data-a="again">${t('Nova prova','New exam')}</button><a class="pop" href="#sim/lab">${t('Treinar tarefas','Practice tasks')}</a></div></section>

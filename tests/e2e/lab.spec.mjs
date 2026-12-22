@@ -115,3 +115,59 @@ for (const [name, hash] of [['lista', 'sim/lab'], ['treino', 'sim/lab/quota'], [
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     }
   });
+
+test('node: etcd restaurado pelo terminal, com editor do manifesto e pergunta do kubeadm', async ({ page }) => {
+  const errors = await open(page, 'sim/lab/etcd-restore');
+  await ready(page);
+  await type(page, 'ssh controlplane');
+  await type(page, 'etcdutl snapshot restore /opt/backup/etcd.db --data-dir=/var/lib/etcd-restored');
+  await type(page, 'vim /etc/kubernetes/manifests/etcd.yaml');
+  const field = page.locator('dialog textarea');
+  await field.waitFor();
+  await field.fill((await field.inputValue()).replace(/path: \/var\/lib\/etcd$/m, 'path: /var/lib/etcd-restored'));
+  await page.keyboard.press('Control+s');
+  await expect(field).toBeHidden();
+  await type(page, 'kubectl get deploy -n bank');
+  await expect(page.locator('.lxLog pre').last()).toContainText('2/2');
+  await page.getByRole('button', { name: 'Conferir' }).click();
+  await expect(page.locator('.lxVerdict')).toContainText('Tarefa resolvida');
+  await page.goto('/#sim/lab/kubeadm-upgrade');
+  await ready(page);
+  await type(page, 'ssh controlplane');
+  await type(page, 'apt-mark unhold kubeadm && apt-get install -y kubeadm=1.37.4-1.1');
+  await type(page, 'kubeadm upgrade apply v1.37.4');
+  await expect(page.locator('.lxLog pre').last()).toContainText('[y/N]');
+  await type(page, 'y');
+  await expect(page.locator('.lxLog pre').last()).toContainText('SUCCESS!');
+  expect(errors).toEqual([]);
+});
+
+test('tarefa resolvida conta na prontidão, e a página da certificação leva às tarefas', async ({ page }) => {
+  const errors = await open(page, 'cks');
+  await page.locator('a.lktask[href="#sim/lab/metadata-block"]').click();
+  await ready(page);
+  await type(page, `cat <<'EOF' | kubectl apply -f -
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-metadata
+  namespace: cloud
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except: ["169.254.169.254/32"]
+EOF`);
+  await page.getByRole('button', { name: 'Conferir' }).click();
+  await expect(page.locator('.lxVerdict')).toContainText('Tarefa resolvida');
+  await page.goto('/#prontidao');
+  await page.locator('[data-exam-id=cks]').click();
+  await page.locator('.exam-domain summary').first().click();
+  await expect(page.locator('.exam-domain').first()).toContainText('Tarefa · Bloquear os metadados da nuvem');
+  await page.goto('/#cka');
+  await expect(page.locator('.labgo a[href="#sim/exam/cka"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});

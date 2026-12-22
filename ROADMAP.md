@@ -24,7 +24,7 @@ The glossary includes 183 terms in Portuguese and English. Search by term or def
 
 [Spaced review](docs/adr/ADR-008-retrieval-and-spaced-review.md) now filters due questions by KCNA and KCSA. The sidebar counts all pending questions.
 
-[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. The knowledge map and surprise incidents are available in Review. Review also includes study streaks, weekly and monthly comparisons, and readiness by certification domain. [ADR-043](docs/adr/ADR-043-practical-lab.md) adds 40 hands-on tasks and timed practice exams for CKA, CKAD and CKS. kubeadm, etcd, Helm, Kustomize, CRDs, Gateway API, Falco and image scanning are not simulated yet.
+[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. The knowledge map and surprise incidents are available in Review. Review also includes study streaks, weekly and monthly comparisons, and readiness by certification domain. [ADR-043](docs/adr/ADR-043-practical-lab.md) adds hands-on tasks and timed practice exams for CKA, CKAD and CKS. [ADR-044](docs/adr/ADR-044-node-side-of-the-lab.md) brings them to 57 tasks, with etcd, kubeadm, control plane manifests, Helm and Kustomize. CRDs, Gateway API, Falco and image scanning are not simulated yet.
 
 ## Progress by phase
 

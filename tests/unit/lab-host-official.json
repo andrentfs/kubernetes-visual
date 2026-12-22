@@ -1,0 +1,465 @@
+{
+ "recorded": "2026-12-22",
+ "helmVersion": "v4.3.3",
+ "kubectlVersion": "v1.37.4",
+ "helm": [
+  [
+   "helm repo list",
+   "no repositories to show",
+   0
+  ],
+  [
+   "helm search repo web",
+   "Error: no repositories configured",
+   1
+  ],
+  [
+   "helm repo add lab URL",
+   "\"lab\" has been added to your repositories",
+   0
+  ],
+  [
+   "helm repo add lab URL",
+   "\"lab\" already exists with the same configuration, skipping",
+   0
+  ],
+  [
+   "helm repo list",
+   "NAME URL\nlab https://charts.lab.example",
+   0
+  ],
+  [
+   "helm repo update",
+   "Hang tight while we grab the latest from your chart repositories...\n...Successfully got an update from the \"lab\" chart repository\nUpdate Complete. ⎈Happy Helming!⎈",
+   0
+  ],
+  [
+   "helm repo update nope",
+   "Error: no repositories found matching 'nope'. Nothing will be updated",
+   1
+  ],
+  [
+   "helm search repo",
+   "NAME CHART VERSION APP VERSION DESCRIPTION\nlab/cache 2.1.0 8.0.0 An in-memory cache for practice\nlab/web 1.2.0 1.29.0 A small web server for practice",
+   0
+  ],
+  [
+   "helm search repo lab/web --versions",
+   "NAME CHART VERSION APP VERSION DESCRIPTION\nlab/web 1.2.0 1.29.0 A small web server for practice\nlab/web 1.1.0 1.28.0 A small web server for practice\nlab/web 1.0.0 1.27.0 A small web server for practice",
+   0
+  ],
+  [
+   "helm search repo cache",
+   "NAME CHART VERSION APP VERSION DESCRIPTION\nlab/cache 2.1.0 8.0.0 An in-memory cache for practice",
+   0
+  ],
+  [
+   "helm search repo zzz",
+   "No results found",
+   0
+  ],
+  [
+   "helm show values lab/web",
+   "replicaCount: 1\nimage:\n repository: nginx\n tag: \"1.29\"\nservice:\n type: ClusterIP\n port: 80",
+   0
+  ],
+  [
+   "helm show chart lab/web --version 1.0.0",
+   "apiVersion: v2\nappVersion: 1.27.0\ndescription: A small web server for practice\nname: web\ntype: application\nversion: 1.0.0",
+   0
+  ],
+  [
+   "helm list",
+   "NAME NAMESPACE REVISION UPDATED STATUS CHART APP VERSION",
+   0
+  ],
+  [
+   "helm install shop lab/web --version 1.0.0 -n store",
+   "Error: INSTALLATION FAILED: create: failed to create: namespaces \"store\" not found",
+   1
+  ],
+  [
+   "helm install shop lab/web --version 1.0.0 --set replicaCount=2 -n store --create-namespace",
+   "NAME: shop\nLAST DEPLOYED: TIME\nNAMESPACE: store\nSTATUS: deployed\nREVISION: 1\nDESCRIPTION: Install complete\nTEST SUITE: None",
+   0
+  ],
+  [
+   "helm install shop lab/web -n store",
+   "level=ERROR msg=\"release name check failed\" error=\"cannot reuse a name that is still in use\"\nError: INSTALLATION FAILED: release name check failed: cannot reuse a name that is still in use",
+   1
+  ],
+  [
+   "helm list -n store",
+   "NAME NAMESPACE REVISION UPDATED STATUS CHART APP VERSION\nshop store 1 TIME deployed web-1.0.0 1.27.0",
+   0
+  ],
+  [
+   "helm list -A",
+   "NAME NAMESPACE REVISION UPDATED STATUS CHART APP VERSION\nshop store 1 TIME deployed web-1.0.0 1.27.0",
+   0
+  ],
+  [
+   "helm list -n store -q",
+   "shop",
+   0
+  ],
+  [
+   "helm get values shop -n store",
+   "USER-SUPPLIED VALUES:\nreplicaCount: 2",
+   0
+  ],
+  [
+   "helm get values shop -n store --all",
+   "COMPUTED VALUES:\nimage:\n repository: nginx\n tag: \"1.27\"\nreplicaCount: 2\nservice:\n port: 80\n type: ClusterIP",
+   0
+  ],
+  [
+   "helm get manifest shop -n store",
+   "---\n# Source: web/templates/service.yaml\napiVersion: v1\nkind: Service\nmetadata:\n name: shop-web\nspec:\n type: ClusterIP\n selector:\n app.kubernetes.io/instance: shop\n ports:\n - port: 80\n\n---\n# Source: web/templates/deployment.yaml\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n name: shop-web\n labels:\n app.kubernetes.io/instance: shop\nspec:\n replicas: 2\n selector:\n matchLabels:\n app.kubernetes.io/instance: shop\n template:\n metadata:\n labels:\n app.kubernetes.io/instance: shop\n spec:\n containers:\n - name: web\n image: \"nginx:1.27\"\n ports:\n - containerPort: 80",
+   0
+  ],
+  [
+   "helm upgrade shop lab/web --version 1.1.0 -n store",
+   "Release \"shop\" has been upgraded. Happy Helming!\nNAME: shop\nLAST DEPLOYED: TIME\nNAMESPACE: store\nSTATUS: deployed\nREVISION: 2\nDESCRIPTION: Upgrade complete\nTEST SUITE: None",
+   0
+  ],
+  [
+   "helm get values shop -n store",
+   "USER-SUPPLIED VALUES:\nreplicaCount: 2",
+   0
+  ],
+  [
+   "helm upgrade shop lab/web --version 1.2.0 --set image.tag=1.28 -n store",
+   "Release \"shop\" has been upgraded. Happy Helming!\nNAME: shop\nLAST DEPLOYED: TIME\nNAMESPACE: store\nSTATUS: deployed\nREVISION: 3\nDESCRIPTION: Upgrade complete\nTEST SUITE: None",
+   0
+  ],
+  [
+   "helm get values shop -n store",
+   "USER-SUPPLIED VALUES:\nimage:\n tag: \"1.28\"",
+   0
+  ],
+  [
+   "helm history shop -n store",
+   "REVISION UPDATED STATUS CHART APP VERSION DESCRIPTION\n1 TIME superseded web-1.0.0 1.27.0 Install complete\n2 TIME superseded web-1.1.0 1.28.0 Upgrade complete\n3 TIME deployed web-1.2.0 1.29.0 Upgrade complete",
+   0
+  ],
+  [
+   "helm rollback shop 1 -n store",
+   "Rollback was a success! Happy Helming!",
+   0
+  ],
+  [
+   "helm history shop -n store",
+   "REVISION UPDATED STATUS CHART APP VERSION DESCRIPTION\n1 TIME superseded web-1.0.0 1.27.0 Install complete\n2 TIME superseded web-1.1.0 1.28.0 Upgrade complete\n3 TIME superseded web-1.2.0 1.29.0 Upgrade complete\n4 TIME deployed web-1.0.0 1.27.0 Rollback to 1",
+   0
+  ],
+  [
+   "helm history shop -n store --max 2",
+   "REVISION UPDATED STATUS CHART APP VERSION DESCRIPTION\n3 TIME superseded web-1.2.0 1.29.0 Upgrade complete\n4 TIME deployed web-1.0.0 1.27.0 Rollback to 1",
+   0
+  ],
+  [
+   "helm rollback shop 9 -n store",
+   "Error: release has no 9 version",
+   1
+  ],
+  [
+   "helm rollback nope 1 -n store",
+   "Error: release: not found",
+   1
+  ],
+  [
+   "helm upgrade shop lab/web -n store --reuse-values --set service.type=NodePort",
+   "Release \"shop\" has been upgraded. Happy Helming!\nNAME: shop\nLAST DEPLOYED: TIME\nNAMESPACE: store\nSTATUS: deployed\nREVISION: 5\nDESCRIPTION: Upgrade complete\nTEST SUITE: None",
+   0
+  ],
+  [
+   "helm get values shop -n store",
+   "USER-SUPPLIED VALUES:\nreplicaCount: 2\nservice:\n type: NodePort",
+   0
+  ],
+  [
+   "helm upgrade shop lab/web -n store --reset-values",
+   "Release \"shop\" has been upgraded. Happy Helming!\nNAME: shop\nLAST DEPLOYED: TIME\nNAMESPACE: store\nSTATUS: deployed\nREVISION: 6\nDESCRIPTION: Upgrade complete\nTEST SUITE: None",
+   0
+  ],
+  [
+   "helm get values shop -n store",
+   "USER-SUPPLIED VALUES:\nnull",
+   0
+  ],
+  [
+   "helm upgrade nope lab/web -n store",
+   "Error: UPGRADE FAILED: \"nope\" has no deployed releases",
+   1
+  ],
+  [
+   "helm upgrade --install extra lab/cache -n store",
+   "Release \"extra\" does not exist. Installing it now.\nNAME: extra\nLAST DEPLOYED: TIME\nNAMESPACE: store\nSTATUS: deployed\nREVISION: 1\nDESCRIPTION: Install complete\nTEST SUITE: None",
+   0
+  ],
+  [
+   "helm list -n store",
+   "NAME NAMESPACE REVISION UPDATED STATUS CHART APP VERSION\nextra store 1 TIME deployed cache-2.1.0 8.0.0\nshop store 6 TIME deployed web-1.2.0 1.29.0",
+   0
+  ],
+  [
+   "helm uninstall extra -n store",
+   "release \"extra\" uninstalled",
+   0
+  ],
+  [
+   "helm uninstall extra -n store",
+   "Error: uninstall: Release not loaded: extra: release: not found",
+   1
+  ],
+  [
+   "helm install a lab/none -n store",
+   "Error: INSTALLATION FAILED: chart \"none\" matching not found in lab index. (try 'helm repo update'): no chart name found",
+   1
+  ],
+  [
+   "helm install a zz/web -n store",
+   "Error: INSTALLATION FAILED: repo zz not found",
+   1
+  ],
+  [
+   "helm install a lab/web --version 9.9.9 -n store",
+   "Error: INSTALLATION FAILED: chart \"web\" matching 9.9.9 not found in lab index. (try 'helm repo update'): no chart version found for web-9.9.9",
+   1
+  ],
+  [
+   "helm install a ./nope -n store",
+   "Error: INSTALLATION FAILED: path \"./nope\" not found",
+   1
+  ],
+  [
+   "helm install lab/web -n store",
+   "Error: INSTALLATION FAILED: must either provide a name or specify --generate-name",
+   1
+  ],
+  [
+   "helm install Bad_Name lab/web -n store",
+   "level=ERROR msg=\"release name check failed\" error=\"release name \\\"Bad_Name\\\": invalid release name, must match regex ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$ and the length must not be longer than 53\"\nError: INSTALLATION FAILED: release name check failed: release name \"Bad_Name\": invalid release name, must match regex ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$ and the length must not be longer than 53",
+   1
+  ],
+  [
+   "helm install a lab/web extra -n store",
+   "Error: INSTALLATION FAILED: expected at most two arguments, unexpected arguments: extra",
+   1
+  ],
+  [
+   "helm install a lab/web --set foo -n store",
+   "Error: INSTALLATION FAILED: failed parsing --set data: key \"foo\" has no value",
+   1
+  ],
+  [
+   "helm install a lab/web -f nope.yaml -n store",
+   "Error: INSTALLATION FAILED: open nope.yaml: no such file or directory",
+   1
+  ],
+  [
+   "helm install a lab/web --bogus",
+   "Error: unknown flag: --bogus",
+   1
+  ],
+  [
+   "helm install a lab/web -n store --dry-run=client",
+   "NAME: a\nLAST DEPLOYED: TIME\nNAMESPACE: store\nSTATUS: pending-install\nREVISION: 1\nDESCRIPTION: Dry run complete\nTEST SUITE: None\nHOOKS:\nMANIFEST:\n---\n# Source: web/templates/service.yaml\napiVersion: v1\nkind: Service\nmetadata:\n name: a-web\nspec:\n type: ClusterIP\n selector:\n app.kubernetes.io/instance: a\n ports:\n - port: 80\n\n---\n# Source: web/templates/deployment.yaml\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n name: a-web\n labels:\n app.kubernetes.io/instance: a\nspec:\n replicas: 1\n selector:\n matchLabels:\n app.kubernetes.io/instance: a\n template:\n metadata:\n labels:\n app.kubernetes.io/instance: a\n spec:\n containers:\n - name: web\n image: \"nginx:1.29\"\n ports:\n - containerPort: 80",
+   0
+  ],
+  [
+   "helm template a lab/web --set service.type=NodePort",
+   "---\n# Source: web/templates/service.yaml\napiVersion: v1\nkind: Service\nmetadata:\n name: a-web\nspec:\n type: NodePort\n selector:\n app.kubernetes.io/instance: a\n ports:\n - port: 80\n\n---\n# Source: web/templates/deployment.yaml\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n name: a-web\n labels:\n app.kubernetes.io/instance: a\nspec:\n replicas: 1\n selector:\n matchLabels:\n app.kubernetes.io/instance: a\n template:\n metadata:\n labels:\n app.kubernetes.io/instance: a\n spec:\n containers:\n - name: web\n image: \"nginx:1.29\"\n ports:\n - containerPort: 80",
+   0
+  ],
+  [
+   "helm template a lab/web -s templates/service.yaml",
+   "---\n# Source: web/templates/service.yaml\napiVersion: v1\nkind: Service\nmetadata:\n name: a-web\nspec:\n type: ClusterIP\n selector:\n app.kubernetes.io/instance: a\n ports:\n - port: 80",
+   0
+  ],
+  [
+   "helm list -n store --all",
+   "Error: unknown flag: --all",
+   1
+  ],
+  [
+   "helm list -n store -a",
+   "Error: unknown shorthand flag: 'a' in -a",
+   1
+  ],
+  [
+   "helm history nope -n store",
+   "Error: release: not found",
+   1
+  ],
+  [
+   "helm status nope",
+   "Error: release: not found",
+   1
+  ],
+  [
+   "helm get values nope -n store",
+   "Error: release: not found",
+   1
+  ],
+  [
+   "helm uninstall shop -n store --keep-history",
+   "release \"shop\" uninstalled",
+   0
+  ],
+  [
+   "helm history shop -n store",
+   "REVISION UPDATED STATUS CHART APP VERSION DESCRIPTION\n1 TIME superseded web-1.0.0 1.27.0 Install complete\n2 TIME superseded web-1.1.0 1.28.0 Upgrade complete\n3 TIME superseded web-1.2.0 1.29.0 Upgrade complete\n4 TIME superseded web-1.0.0 1.27.0 Rollback to 1\n5 TIME superseded web-1.2.0 1.29.0 Upgrade complete\n6 TIME uninstalled web-1.2.0 1.29.0 Uninstallation complete",
+   0
+  ],
+  [
+   "helm list -n store",
+   "NAME NAMESPACE REVISION UPDATED STATUS CHART APP VERSION\nshop store 6 TIME uninstalled web-1.2.0 1.29.0",
+   0
+  ],
+  [
+   "helm foo",
+   "Error: unknown command \"foo\" for \"helm\"\nRun 'helm --help' for usage.",
+   1
+  ],
+  [
+   "helm repo remove lab",
+   "\"lab\" has been removed from your repositories",
+   0
+  ],
+  [
+   "helm repo remove lab",
+   "Error: no repositories configured",
+   1
+  ]
+ ],
+ "kustomize": {
+  "files": {
+   "bad/kustomization.yaml": "foo: 1\n",
+   "ov/stage/kustomization.yaml": "namePrefix: s-\nresources:\n- ../../more\nnameSuffix: \"-9\"\nlabels:\n- pairs: {tier: st}\n  includeSelectors: true\n- pairs: {only: tpl}\n  includeTemplates: true\nreplicas:\n- name: w\n  count: 4\n",
+   "more/all.yaml": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: old\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: i\nspec:\n  rules:\n  - http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: s\n            port:\n              number: 80\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: w\n  labels:\n    app: w\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: w\n  template:\n    metadata:\n      labels:\n        app: w\n    spec:\n      serviceAccountName: bot\n      containers:\n      - name: n\n        image: nginx\n        env:\n        - name: Q\n          valueFrom:\n            secretKeyRef:\n              name: up\n              key: username\n---\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: bot\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: gone\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: s\nspec:\n  selector:\n    app: w\n  ports:\n  - port: 80\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  name: rb\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n  name: r\nsubjects:\n- kind: ServiceAccount\n  name: bot\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  name: r\nrules:\n- apiGroups: [\"\"]\n  resources: [pods]\n  verbs: [get]\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: np\nspec:\n  podSelector:\n    matchLabels:\n      app: w\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          app: z\n---\napiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: cj\nspec:\n  schedule: \"* * * * *\"\n  jobTemplate:\n    spec:\n      template:\n        spec:\n          restartPolicy: Never\n          containers:\n          - name: c\n            image: nginx:1\n            envFrom:\n            - configMapRef:\n                name: cfg\n",
+   "more/kustomization.yaml": "namespace: x\ncommonLabels:\n  a: b\nresources:\n- all.yaml\ngeneratorOptions:\n  disableNameSuffixHash: true\n  labels:\n    gen: \"1\"\nconfigMapGenerator:\n- name: cfg\n  files:\n  - app.conf\n  - other=app.conf\n  envs:\n  - app.env\nsecretGenerator:\n- name: up\n  type: kubernetes.io/basic-auth\n  literals:\n  - username=a\n  options:\n    disableNameSuffixHash: false\nimages:\n- name: nginx\n  newName: registry.example.com/nginx\n  digest: sha256:abc\npatches:\n- target:\n    kind: Deployment\n    labelSelector: app=w\n  patch: |-\n    - op: add\n      path: /spec/template/spec/containers/0/env\n      value: [{name: A, value: \"1\"}]\n    - op: remove\n      path: /spec/replicas\n- patch: |-\n    apiVersion: v1\n    kind: ConfigMap\n    metadata:\n      name: gone\n    $patch: delete\n- patch: |-\n    apiVersion: apps/v1\n    kind: Deployment\n    metadata:\n      name: w\n    spec:\n      template:\n        spec:\n          containers:\n          - name: side\n            image: busybox:1.36\n",
+   "more/app.conf": "a=1\nb=2\n",
+   "more/app.env": "# c\nX=1\nY=a=b\n",
+   "gen/kustomization.yaml": "namespace: x\ncommonLabels:\n  a: b\nresources:\n- ../base/svc.yaml\n- ../base/deploy.yaml\ngeneratorOptions:\n  disableNameSuffixHash: true\nconfigMapGenerator:\n- name: web-config\n  files:\n  - app.conf\nimages:\n- name: nginx\n  newName: registry.example.com/nginx\n  digest: sha256:abc\n",
+   "gen/app.conf": "a=1\nb=2\n",
+   "base/deploy.yaml": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  labels:\n    app: web\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: nginx:1.27\n        envFrom:\n        - configMapRef:\n            name: web-config\n      volumes:\n      - name: s\n        secret:\n          secretName: web-secret\n",
+   "base/svc.yaml": "apiVersion: v1\nkind: Service\nmetadata:\n  name: web\nspec:\n  selector:\n    app: web\n  ports:\n  - port: 80\n",
+   "base/kustomization.yaml": "resources:\n- deploy.yaml\n- svc.yaml\nconfigMapGenerator:\n- name: web-config\n  literals:\n  - MODE=dev\n  - LEVEL=info\nsecretGenerator:\n- name: web-secret\n  literals:\n  - password=abc\n",
+   "prod/patch.yaml": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  template:\n    spec:\n      containers:\n      - name: web\n        resources:\n          requests:\n            cpu: 100m\n",
+   "prod/kustomization.yaml": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nnamespace: prod\nnamePrefix: prod-\nnameSuffix: -v1\nresources:\n- ../base\nlabels:\n- pairs:\n    env: prod\ncommonAnnotations:\n  team: ops\nimages:\n- name: nginx\n  newTag: \"1.28\"\nreplicas:\n- name: web\n  count: 3\nconfigMapGenerator:\n- name: web-config\n  behavior: merge\n  literals:\n  - MODE=prod\npatches:\n- path: patch.yaml\n- target:\n    kind: Service\n    name: web\n  patch: |-\n    - op: replace\n      path: /spec/ports/0/port\n      value: 8080\n",
+   "list/d.yaml": "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: d}\nspec:\n  selector: {matchLabels: {app: d}}\n  template:\n    metadata: {labels: {app: d}}\n    spec:\n      containers:\n      - {name: a, image: a}\n      - {name: b, image: b, ports: [{containerPort: 7}, {containerPort: 8}], env: [{name: L, value: \"0\"}, {name: M, value: \"2\"}]}\n---\napiVersion: batch/v1\nkind: CronJob\nmetadata: {name: cj}\nspec:\n  schedule: \"* * * * *\"\n  jobTemplate:\n    spec:\n      template:\n        spec: {restartPolicy: Never, containers: [{name: c, image: x}]}\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata: {name: np}\nspec:\n  podSelector: {}\n  egress:\n  - to:\n    - podSelector: {matchLabels: {app: z}}\n    - podSelector: {}\n---\napiVersion: policy/v1\nkind: PodDisruptionBudget\nmetadata: {name: p}\nspec: {selector: {matchLabels: {app: d}}}\n",
+   "list/kustomization.yaml": "resources: [d.yaml]\nlabels:\n- pairs: {tpl: \"1\"}\n  includeTemplates: true\n- pairs: {sel: \"2\"}\n  includeSelectors: true\ncommonAnnotations: {an: x}\npatches:\n- patch: |-\n    apiVersion: apps/v1\n    kind: Deployment\n    metadata: {name: d}\n    spec:\n      template:\n        spec:\n          containers:\n          - {name: c, image: c}\n          - {name: b, image: b2, ports: [{containerPort: 9}, {containerPort: 8, name: z}], env: [{name: N, value: \"1\"}, {name: M, value: \"3\"}]}\n          - {name: d, image: d}\n"
+  },
+  "builds": [
+   [
+    "base",
+    "apiVersion: v1\ndata:\n  LEVEL: info\n  MODE: dev\nkind: ConfigMap\nmetadata:\n  name: web-config-mfdh65586k\n---\napiVersion: v1\ndata:\n  password: YWJj\nkind: Secret\nmetadata:\n  name: web-secret-m7m6g5hc9f\ntype: Opaque\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: web\nspec:\n  ports:\n  - port: 80\n  selector:\n    app: web\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: web\n  name: web\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - envFrom:\n        - configMapRef:\n            name: web-config-mfdh65586k\n        image: nginx:1.27\n        name: web\n      volumes:\n      - name: s\n        secret:\n          secretName: web-secret-m7m6g5hc9f",
+    0
+   ],
+   [
+    "prod",
+    "apiVersion: v1\ndata:\n  LEVEL: info\n  MODE: prod\nkind: ConfigMap\nmetadata:\n  annotations:\n    team: ops\n  labels:\n    env: prod\n  name: prod-web-config-v1-bb6cbkc725\n  namespace: prod\n---\napiVersion: v1\ndata:\n  password: YWJj\nkind: Secret\nmetadata:\n  annotations:\n    team: ops\n  labels:\n    env: prod\n  name: prod-web-secret-v1-m7m6g5hc9f\n  namespace: prod\ntype: Opaque\n---\napiVersion: v1\nkind: Service\nmetadata:\n  annotations:\n    team: ops\n  labels:\n    env: prod\n  name: prod-web-v1\n  namespace: prod\nspec:\n  ports:\n  - port: 8080\n  selector:\n    app: web\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  annotations:\n    team: ops\n  labels:\n    app: web\n    env: prod\n  name: prod-web-v1\n  namespace: prod\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      annotations:\n        team: ops\n      labels:\n        app: web\n    spec:\n      containers:\n      - envFrom:\n        - configMapRef:\n            name: prod-web-config-v1-bb6cbkc725\n        image: nginx:1.28\n        name: web\n        resources:\n          requests:\n            cpu: 100m\n      volumes:\n      - name: s\n        secret:\n          secretName: prod-web-secret-v1-m7m6g5hc9f",
+    0
+   ],
+   [
+    "more",
+    "# Warning: 'commonLabels' is deprecated. Please use 'labels' instead. Run 'kustomize edit fix' to update your Kustomization automatically.\napiVersion: v1\nkind: Namespace\nmetadata:\n  labels:\n    a: b\n  name: x\n---\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  labels:\n    a: b\n  name: bot\n  namespace: x\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  labels:\n    a: b\n  name: r\n  namespace: x\nrules:\n- apiGroups:\n  - \"\"\n  resources:\n  - pods\n  verbs:\n  - get\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  labels:\n    a: b\n  name: rb\n  namespace: x\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n  name: r\nsubjects:\n- kind: ServiceAccount\n  name: bot\n  namespace: x\n---\napiVersion: v1\ndata:\n  X: \"1\"\n  \"Y\": a=b\n  app.conf: |\n    a=1\n    b=2\n  other: |\n    a=1\n    b=2\nkind: ConfigMap\nmetadata:\n  labels:\n    a: b\n    gen: \"1\"\n  name: cfg\n  namespace: x\n---\napiVersion: v1\ndata:\n  username: YQ==\nkind: Secret\nmetadata:\n  labels:\n    a: b\n    gen: \"1\"\n  name: up\n  namespace: x\ntype: kubernetes.io/basic-auth\n---\napiVersion: v1\nkind: Service\nmetadata:\n  labels:\n    a: b\n  name: s\n  namespace: x\nspec:\n  ports:\n  - port: 80\n  selector:\n    a: b\n    app: w\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    a: b\n    app: w\n  name: w\n  namespace: x\nspec:\n  selector:\n    matchLabels:\n      a: b\n      app: w\n  template:\n    metadata:\n      labels:\n        a: b\n        app: w\n    spec:\n      containers:\n      - image: busybox:1.36\n        name: side\n      - env:\n        - name: A\n          value: \"1\"\n        image: registry.example.com/nginx@sha256:abc\n        name: \"n\"\n      serviceAccountName: bot\n---\napiVersion: batch/v1\nkind: CronJob\nmetadata:\n  labels:\n    a: b\n  name: cj\n  namespace: x\nspec:\n  jobTemplate:\n    metadata:\n      labels:\n        a: b\n    spec:\n      template:\n        metadata:\n          labels:\n            a: b\n        spec:\n          containers:\n          - envFrom:\n            - configMapRef:\n                name: cfg\n            image: registry.example.com/nginx@sha256:abc\n            name: c\n          restartPolicy: Never\n  schedule: '* * * * *'\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  labels:\n    a: b\n  name: i\n  namespace: x\nspec:\n  rules:\n  - http:\n      paths:\n      - backend:\n          service:\n            name: s\n            port:\n              number: 80\n        path: /\n        pathType: Prefix\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  labels:\n    a: b\n  name: np\n  namespace: x\nspec:\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          a: b\n          app: z\n  podSelector:\n    matchLabels:\n      a: b\n      app: w",
+    0
+   ],
+   [
+    "ov/stage",
+    "# Warning: 'commonLabels' is deprecated. Please use 'labels' instead. Run 'kustomize edit fix' to update your Kustomization automatically.\napiVersion: v1\nkind: Namespace\nmetadata:\n  labels:\n    a: b\n    only: tpl\n    tier: st\n  name: x\n---\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  labels:\n    a: b\n    only: tpl\n    tier: st\n  name: s-bot-9\n  namespace: x\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  labels:\n    a: b\n    only: tpl\n    tier: st\n  name: s-r-9\n  namespace: x\nrules:\n- apiGroups:\n  - \"\"\n  resources:\n  - pods\n  verbs:\n  - get\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  labels:\n    a: b\n    only: tpl\n    tier: st\n  name: s-rb-9\n  namespace: x\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n  name: s-r-9\nsubjects:\n- kind: ServiceAccount\n  name: s-bot-9\n  namespace: x\n---\napiVersion: v1\ndata:\n  X: \"1\"\n  \"Y\": a=b\n  app.conf: |\n    a=1\n    b=2\n  other: |\n    a=1\n    b=2\nkind: ConfigMap\nmetadata:\n  labels:\n    a: b\n    gen: \"1\"\n    only: tpl\n    tier: st\n  name: s-cfg-9\n  namespace: x\n---\napiVersion: v1\ndata:\n  username: YQ==\nkind: Secret\nmetadata:\n  labels:\n    a: b\n    gen: \"1\"\n    only: tpl\n    tier: st\n  name: s-up-9\n  namespace: x\ntype: kubernetes.io/basic-auth\n---\napiVersion: v1\nkind: Service\nmetadata:\n  labels:\n    a: b\n    only: tpl\n    tier: st\n  name: s-s-9\n  namespace: x\nspec:\n  ports:\n  - port: 80\n  selector:\n    a: b\n    app: w\n    tier: st\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    a: b\n    app: w\n    only: tpl\n    tier: st\n  name: s-w-9\n  namespace: x\nspec:\n  replicas: 4\n  selector:\n    matchLabels:\n      a: b\n      app: w\n      tier: st\n  template:\n    metadata:\n      labels:\n        a: b\n        app: w\n        only: tpl\n        tier: st\n    spec:\n      containers:\n      - image: busybox:1.36\n        name: side\n      - env:\n        - name: A\n          value: \"1\"\n        image: registry.example.com/nginx@sha256:abc\n        name: \"n\"\n      serviceAccountName: s-bot-9\n---\napiVersion: batch/v1\nkind: CronJob\nmetadata:\n  labels:\n    a: b\n    only: tpl\n    tier: st\n  name: s-cj-9\n  namespace: x\nspec:\n  jobTemplate:\n    metadata:\n      labels:\n        a: b\n        only: tpl\n        tier: st\n    spec:\n      template:\n        metadata:\n          labels:\n            a: b\n            only: tpl\n            tier: st\n        spec:\n          containers:\n          - envFrom:\n            - configMapRef:\n                name: s-cfg-9\n            image: registry.example.com/nginx@sha256:abc\n            name: c\n          restartPolicy: Never\n  schedule: '* * * * *'\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  labels:\n    a: b\n    only: tpl\n    tier: st\n  name: s-i-9\n  namespace: x\nspec:\n  rules:\n  - http:\n      paths:\n      - backend:\n          service:\n            name: s-s-9\n            port:\n              number: 80\n        path: /\n        pathType: Prefix\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  labels:\n    a: b\n    only: tpl\n    tier: st\n  name: s-np-9\n  namespace: x\nspec:\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          a: b\n          app: z\n          tier: st\n  podSelector:\n    matchLabels:\n      a: b\n      app: w\n      tier: st",
+    0
+   ],
+   [
+    "gen",
+    "# Warning: 'commonLabels' is deprecated. Please use 'labels' instead. Run 'kustomize edit fix' to update your Kustomization automatically.\nerror: accumulating resources: accumulation err='accumulating resources from '../base/svc.yaml': security; file '/root/kz/base/svc.yaml' is not in or below '/root/kz/gen'': must build at directory: '/root/kz/base/svc.yaml': file is not directory",
+    1
+   ],
+   [
+    "bad",
+    "error: invalid Kustomization: json: unknown field \"foo\"",
+    1
+   ],
+   [
+    "nope",
+    "error: must build at directory: not a valid directory: evalsymlink failure on 'nope' : lstat /root/kz/nope: no such file or directory",
+    1
+   ],
+   [
+    "list",
+    "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  annotations:\n    an: x\n  labels:\n    sel: \"2\"\n    tpl: \"1\"\n  name: d\nspec:\n  selector:\n    matchLabels:\n      app: d\n      sel: \"2\"\n  template:\n    metadata:\n      annotations:\n        an: x\n      labels:\n        app: d\n        sel: \"2\"\n        tpl: \"1\"\n    spec:\n      containers:\n      - image: c\n        name: c\n      - env:\n        - name: \"N\"\n          value: \"1\"\n        - name: M\n          value: \"3\"\n        - name: L\n          value: \"0\"\n        image: b2\n        name: b\n        ports:\n        - containerPort: 9\n        - containerPort: 8\n          name: z\n        - containerPort: 7\n      - image: d\n        name: d\n      - image: a\n        name: a\n---\napiVersion: batch/v1\nkind: CronJob\nmetadata:\n  annotations:\n    an: x\n  labels:\n    sel: \"2\"\n    tpl: \"1\"\n  name: cj\nspec:\n  jobTemplate:\n    metadata:\n      annotations:\n        an: x\n      labels:\n        sel: \"2\"\n        tpl: \"1\"\n    spec:\n      template:\n        metadata:\n          annotations:\n            an: x\n          labels:\n            sel: \"2\"\n            tpl: \"1\"\n        spec:\n          containers:\n          - image: x\n            name: c\n          restartPolicy: Never\n  schedule: '* * * * *'\n---\napiVersion: policy/v1\nkind: PodDisruptionBudget\nmetadata:\n  annotations:\n    an: x\n  labels:\n    sel: \"2\"\n    tpl: \"1\"\n  name: p\nspec:\n  selector:\n    matchLabels:\n      app: d\n      sel: \"2\"\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  annotations:\n    an: x\n  labels:\n    sel: \"2\"\n    tpl: \"1\"\n  name: np\nspec:\n  egress:\n  - to:\n    - podSelector:\n        matchLabels:\n          app: z\n          sel: \"2\"\n    - podSelector: {}\n  podSelector: {}",
+    0
+   ]
+  ]
+ },
+ "errors": [
+  [
+   "--audit-policy-file=/etc/kubernetes/pki/nope.yaml",
+   "",
+   "loading audit policy file: failed to read file path \"/etc/kubernetes/pki/nope.yaml\": open /etc/kubernetes/pki/nope.yaml: no such file or directory"
+  ],
+  [
+   "--audit-policy-file=/etc/kubernetes/pki/lab-test.yaml",
+   "apiVersion: audit.k8s.io/v1\nkind: Policy\nrules: []\n",
+   "loading audit policy file: loaded illegal policy with 0 rules: from file /etc/kubernetes/pki/lab-test.yaml"
+  ],
+  [
+   "--audit-policy-file=/etc/kubernetes/pki/lab-test.yaml",
+   "apiVersion: audit.k8s.io/v1\nkind: Policy\nrules:\n- level: Metadata\n- level: Everything\n",
+   "loading audit policy file: rules[1].level: Unsupported value: \"Everything\": supported values: \"None\", \"Metadata\", \"Request\", \"RequestResponse\": from file /etc/kubernetes/pki/lab-test.yaml"
+  ],
+  [
+   "--encryption-provider-config=/etc/kubernetes/pki/nope.yaml",
+   "",
+   "error while parsing file: error while loading file: error reading encryption provider configuration file \"/etc/kubernetes/pki/nope.yaml\": open /etc/kubernetes/pki/nope.yaml: no such file or directory"
+  ],
+  [
+   "--encryption-provider-config=/etc/kubernetes/pki/lab-test.yaml",
+   "apiVersion: apiserver.config.k8s.io/v1\nkind: EncryptionConfiguration\nresources:\n- resources: [secrets]\n",
+   "error while parsing file: resources[0].providers: Required value: at least one resources[0].providers is required"
+  ],
+  [
+   "--encryption-provider-config=/etc/kubernetes/pki/lab-test.yaml",
+   "apiVersion: apiserver.config.k8s.io/v1\nkind: EncryptionConfiguration\nresources:\n- resources: [secrets]\n  providers:\n  - aescbc:\n      keys:\n      - name: k\n        secret: abc\n",
+   "error while parsing file: resources[0].providers[0].aescbc.keys[0].secret: Invalid value: \"REDACTED\": secrets must be base64 encoded"
+  ],
+  [
+   "--encryption-provider-config=/etc/kubernetes/pki/lab-test.yaml",
+   "apiVersion: apiserver.config.k8s.io/v1\nkind: EncryptionConfiguration\nresources:\n- resources: [secrets]\n  providers:\n  - identity: {}\n  - aescbc:\n      keys:\n      - name: k\n        secret: YWJj\n",
+   "error while parsing file: resources[0].providers[1].aescbc.keys[0].secret: Invalid value: \"REDACTED\": secret is not of the expected length, got 3, expected one of [16 24 32]"
+  ],
+  [
+   "--etcd-cafile=/etc/kubernetes/pki/etcd/nope.crt",
+   "",
+   "error creating storage factory: open /etc/kubernetes/pki/etcd/nope.crt: no such file or directory"
+  ],
+  [
+   "--client-ca-file=/etc/kubernetes/pki/nope.crt",
+   "",
+   "open /etc/kubernetes/pki/nope.crt: no such file or directory"
+  ],
+  [
+   "--enable-admission-plugins=NodeRestriction,Nope",
+   "",
+   "enable-admission-plugins plugin \"Nope\" is unknown"
+  ],
+  [
+   "--authorization-mode=Node,Nope",
+   "",
+   "authorization-mode \"Nope\" is not a valid mode"
+  ],
+  [
+   "--audit-plicy-file=/x",
+   "",
+   "Error: unknown flag: --audit-plicy-file"
+  ],
+  [
+   "--admission-control-config-file=/etc/kubernetes/pki/nope.yaml",
+   "",
+   "failed to apply admission: failed to read plugin config: unable to read admission control configuration from \"/etc/kubernetes/pki/nope.yaml\" [open /etc/kubernetes/pki/nope.yaml: no such file or directory]"
+  ]
+ ]
+}

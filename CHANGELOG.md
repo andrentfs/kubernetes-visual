@@ -6,10 +6,16 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ### Practice exams
 - Take a 2-hour practice exam for CKA, CKAD or CKS in a terminal. Tasks are in English, weights follow the official curriculum and the report shows a score for each domain with links to the lessons.
-- Practice any of the 40 tasks on its own, with a hint, a solution, instant grading and a Portuguese translation. Grading looks at the cluster, so any correct path counts.
+- Practice any of the 57 tasks on its own, with a hint, a solution, instant grading and a Portuguese translation. Grading looks at the cluster, so any correct path counts.
 - The simulated cluster changes with each command: `create`, `apply`, `edit`, `patch`, `set`, `scale`, `rollout`, `label`, `taint`, `drain`, `auth can-i`, `exec` and more. Output matches kubectl v1.37 in 330 recorded commands.
 - Add `--help` to any command, or type `kubectl help`, to read the kubectl v1.37 help with its examples. Tab suggests the options of each command.
 - `kubectl explain` shows the description, type and accepted values of each field.
+- Back up and restore etcd, upgrade the cluster with `kubeadm`, and fix a control plane that doesn't start. Edit the files in `/etc/kubernetes/manifests`: a mistake takes the cluster down, and `crictl logs` shows why.
+- Install, upgrade and roll back charts with `helm`, and build overlays with `kubectl kustomize` and `apply -k`.
+- Harden the cluster in new CKS tasks: audit logs, encryption at rest, kubelet and API server settings, checksums, AppArmor, RuntimeClass and cloud metadata.
+- Practice exam results now count toward certification readiness. The CKA, CKAD and CKS pages link each competency to its tasks and show your best score.
+- The CKS page shows the passing score, 67%.
+- `create secret tls`, `create secret docker-registry`, `create token`, `auth can-i --list`, `logs --all-containers`, `run --overrides`, `-f` in `get`, `describe`, `label` and `patch`, `sed -i`, `sha256sum`, `$(command)` and `mkdir -p` with several levels now work.
 - `kubectl get endpoints`, `set subject` and headless Services work in practice exams. Pod addresses are always valid.
 - Edit files with common vim keys, paste heredocs, use pipes with `grep`, `awk`, `cut` and `sed`, and connect to a node with `ssh`.
 - A running exam continues after a reload. Lab progress is part of the backup, and older backups still work.

@@ -137,6 +137,10 @@ const go=(li,si)=>{PEND=[li,si];location.hash=window._lastLesson=`${L[li].id}-${
 const CT=()=>window.CERTTXT[LANG];let VIEW='learn';
 let CHK=new Set();try{CHK=new Set(JSON.parse(localStorage.getItem('k8s-chk')||'[]'))}catch(e){}
 const lidx=id=>L.findIndex(l=>l.id===id);
+/** Provas práticas na página da certificação (ADR-044): as tarefas de cada competência e a prova completa. */
+const labLinks=(k,at)=>Object.entries(window.K8SLABTASKS||{}).filter(([,x])=>x[3][k]===at).map(([id,x])=>`<a class="lktask" href="#sim/lab/${id}">${U_('labTask')}: ${esc(x[LANG==='pt'?0:1])}</a>`).join('');
+function labCard(k){let best=null;try{best=JSON.parse(localStorage.getItem('k8s-lab')||'null')?.best?.[k]}catch{}
+ return`<section class="card csec labgo"><h2>${U_('labTitle')}</h2><p>${U_('labText')}</p>${Array.isArray(best)?`<p><b>${U_('labBest')}: ${+best[0]}%</b></p>`:''}<div class="lxActs"><a class="pop go" href="#sim/exam/${k}">${U_('labStart')}</a><a class="pop" href="#sim/lab">${U_('labTrain')}</a></div></section>`}
 function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd4ad','#d1e9c2','#e2d6f4','#fde3a7','#f6c9cf'];
  const all=C.weights.flatMap(([d])=>C.comp[d].map(c=>k+':'+d+':'+c[0])),done=all.filter(x=>CHK.has(x)).length;
  const cov=C.weights.reduce((a,[d,w])=>{const cs=C.comp[d];return a+w*cs.reduce((s,c)=>s+(c[2]==='full'?1:c[2]==='partial' ? 0.5 : 0),0)/cs.length},0);
@@ -145,20 +149,21 @@ function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd
  return `<section class="card chero"><div><div class="crumb">${esc(T.tabs[k])}</div><h1>${esc(X.t)}</h1><p>${esc(X.lede)}</p></div>
  <div class="ring2">${R2(cov,'var(--green3)')}<div><b>${esc(T.ui.coverage)}</b><small>${done}/${all.length} ${esc(T.ui.studied)}</small><div class="pbar" style="margin:8px 0 0"><i style="width:${all.length?done/all.length*100:0}%;background:var(--k8s)"></i></div></div></div></section>
  <div class="cgrid"><section class="card csec"><h2>${esc(T.ui.domains)}</h2><div class="wbar">${C.weights.map(([d,w],i)=>`<div class="wrow"><span>${esc(X.dom[d])}</span><i><b style="width:${w/30*100}%;background:${cols[i]}"></b></i><em>${w}%</em></div>`).join('')}</div>
- ${C.weights.map(([d,w],i)=>`<div class="dom"><h3><i class="sw" style="background:${cols[i]}"></i>${esc(X.dom[d])}<span class="pct">${w}% ${esc(T.ui.weight)}</span></h3><ul class="comp">${C.comp[d].map(([c,ls,st,pl])=>{const id=k+':'+d+':'+c;return`<li><input type="checkbox" data-c="${id}" ${CHK.has(id)?'checked':''} aria-label="${esc(T.ui.mark)}"><div>${esc(X.c[c])}<div class="lk">${ls.map(l=>{const i=lidx(l);return i<0?'':`<button type="button" data-go="${i}">${esc(L[i].title)}</button>`}).join('')}${st!=='full'&&pl?`<span>+ ${esc(T.plan[pl])}</span>`:''}</div></div><span class="tag ${st}">${esc(T.st[st])}</span></li>`}).join('')}</ul></div>`).join('')}</section>
- <aside class="cside" style="display:grid;gap:18px"><section class="card csec"><h2>${esc(T.ui.facts)}</h2><dl class="facts">${X.facts.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
+ ${C.weights.map(([d,w],i)=>`<div class="dom"><h3><i class="sw" style="background:${cols[i]}"></i>${esc(X.dom[d])}<span class="pct">${w}% ${esc(T.ui.weight)}</span></h3><ul class="comp">${C.comp[d].map(([c,ls,st,pl])=>{const id=k+':'+d+':'+c;return`<li><input type="checkbox" data-c="${id}" ${CHK.has(id)?'checked':''} aria-label="${esc(T.ui.mark)}"><div>${esc(X.c[c])}<div class="lk">${ls.map(l=>{const i=lidx(l);return i<0?'':`<button type="button" data-go="${i}">${esc(L[i].title)}</button>`}).join('')}${st!=='full'&&pl?`<span>+ ${esc(T.plan[pl])}</span>`:''}${labLinks(k,d+'-'+c)}</div></div><span class="tag ${st}">${esc(T.st[st])}</span></li>`}).join('')}</ul></div>`).join('')}</section>
+ <aside class="cside" style="display:grid;gap:18px">${labCard(k)}<section class="card csec"><h2>${esc(T.ui.facts)}</h2><dl class="facts">${X.facts.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
  <section class="card csec"><h2>${esc(T.ui.tips)}</h2><div class="tips">${X.tips.map(([a,b])=>`<div class="tip"><b>${esc(a)}</b><p>${esc(b)}</p></div>`).join('')}</div></section>
  <section class="card csec"><h2>${esc(T.ui.roadmap)}</h2><ul class="rm">${plans.map((p,i)=>`<li><i>${i+1}</i>${esc(p)}</li>`).join('')}</ul></section></aside></div><p class="csrc">${esc(T.ui.src.replace('{f}',(window.CERTS_META||{}).files?.[k]||'').replace('{d}',new Date(((window.CERTS_META||{}).checked||'2026-11-27')+'T12:00:00').toLocaleDateString(window.K8SLocales.languages[LANG].date,{day:'numeric',month:'short',year:'numeric'})))} <a href="${(window.CERTS_META||{}).source}" target="_blank" rel="noopener">github.com/cncf/curriculum</a></p>`}
 // Laboratórios e simuladores fazem parte de “Praticar”; a revisão tem menu próprio.
 const TABOF={incident:'practice',scaling:'practice',yaml:'practice',lab:'practice'};
 function tabLabels(v){document.querySelectorAll('#tabs button').forEach(b=>{const k=b.dataset.v,n=b.querySelector('span'),short=CT().short?.[k];n.textContent=CT().tabs[k];b.setAttribute('aria-label',CT().tabs[k]);b.title=CT().tabs[k];short?n.dataset.s=short:delete n.dataset.s;b.setAttribute('aria-current',k===(TABOF[v]||v)?'page':'false')})}
-function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';tabLabels(v);if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'&&v!=='yaml'&&v!=='scaling'&&v!=='practice'&&v!=='lab'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
+function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';tabLabels(v);if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'&&v!=='yaml'&&v!=='scaling'&&v!=='practice'&&v!=='lab'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI();
+  if(!window.K8SLABTASKS)window.K8S_load(['data/lab/index.js'],()=>{if(VIEW===v){$('#cert').innerHTML=certView(v);applyUI()}})}}
 /** Simulados KCNA/KCSA: carregados sob demanda na primeira vez que a aba abre. */
 function openQuiz(sub){setView('quiz');window.K8S_load(['data/quiz/kcna.js','data/quiz/kcsa.js','js/quiz/ui.js'],()=>{if(VIEW==='quiz'&&window.QUIZ)QUIZ.open(sub)})}
 /** Página “Praticar”. Os laboratórios abertos a partir dela voltam para ela (labExit). */
-const PRACTICE_FILES=['js/sim/incidents.js','js/sim/catalog.js','data/lab/tasks.js','js/practice.js'];
+const PRACTICE_FILES=['js/sim/incidents.js','js/sim/catalog.js','data/lab/index.js','js/practice.js'];
 /** Provas práticas e treino por tarefa (ADR-043). */
-const LAB_FILES=['assets/vendor/js-yaml/js-yaml.umd.min.js','data/lab/schema.js','data/lab/explain.js','data/lab/help.js','data/lab/tasks.js','js/lab/cluster.js','js/lab/kubectl.js','js/lab/session.js','js/lab/vim.js','js/lab/ui.js'];
+const LAB_FILES=['assets/vendor/js-yaml/js-yaml.umd.min.js','data/lab/schema.js','data/lab/explain.js','data/lab/help.js','data/lab/host.js','data/lab/tasks.js','js/lab/cluster.js','js/lab/kubectl.js','js/lab/kustomize.js','js/lab/host.js','js/lab/helm.js','js/lab/session.js','js/lab/vim.js','js/lab/ui.js'];
 let LABBACK=false;
 window.labExit=(href,label)=>LABBACK?['#'+U_('practiceHash'),CT().tabs.practice]:[href,label];
 function openPractice(){

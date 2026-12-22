@@ -106,15 +106,16 @@ function operands(cmd,args){
  let i=0,script=cmd==='awk'||cmd==='sed'||cmd==='grep'&&!args.includes('-e')?1:0;
  for(;i<args.length;i++){
   const w=args[i];
+  if(w==='--'){i+=1+script;break}
   if(/^-./.test(w)){if(w.length===2&&(WITH_VALUE[cmd]||'').includes(w[1]))i++;continue}
   if(script-->0)continue;
   break;
  }
  return[args.slice(0,i),args.slice(i)];
 }
-function create({example,names,command,filter,readonly,editable=false,extra=[],full=false,home='',folders=[]}){
+function create({example,names,command,filter,readonly,editable=false,extra=[],own={},full=false,home='',folders=[]}){
  const maxChars=full?1048576:MAX_CHARS,maxFiles=full?200:MAX_FILES;
- const tools=[...filters,...extra],start=()=>{dirs.clear();for(const d of ['',...(home?[]:['examples']),...folders])dirs.add(d);cwd=home};
+ const tools=[...filters,...extra,...Object.keys(own)],start=()=>{dirs.clear();for(const d of ['',...(home?[]:['examples']),...folders])dirs.add(d);cwd=home};
  const files=new Map(),dirs=new Set();
  let cwd='';
  start();
@@ -135,12 +136,12 @@ function create({example,names,command,filter,readonly,editable=false,extra=[],f
   const before=new Map(files);
   const limit=()=>{throw new LimitError(explain('Limite da prática atingido. Arquivos preservados.','Practice limit reached. Files preserved.',lang));};
   const missing=key=>fail(key+': arquivo ou diretório inexistente',key+': No such file or directory');
-  const path=value=>{
+  const path=(value,loose)=>{
    if(!value||value.length>256||/[\x00-\x1f]/.test(value))
     fail('Caminho inválido.','Invalid path.');
    const parts=value.startsWith('/')||!cwd?[]:cwd.split('/');
    for(const part of value.split('/')){
-    if(!dirs.has(parts.join('/')))missing(parts.join('/'));
+    if(!loose&&!dirs.has(parts.join('/')))missing(parts.join('/'));
     if(!part||part==='.')continue;
     if(part==='..'){
      if(!parts.length)fail('Limite da prática.','Outside practice directory.');
@@ -235,6 +236,7 @@ function create({example,names,command,filter,readonly,editable=false,extra=[],f
      else if(cmd==='pwd')rows=['/'+cwd];
      else if(cmd==='cd'||cmd==='ls'){
       const args=cmd==='ls'?rest.filter(v=>v!=='-l'&&!(full&&/^-[lahrt1]+$/.test(v))):rest;
+      if(full&&cmd==='ls'&&args.length>1){for(const f of args)if(!files.has(path(f)))fail('Informe só um diretório.','Provide one directory.');rows=[args.join('  ')];continue}
       if(args.length>1)fail('Informe só um diretório.','Provide one directory.');
       const dir=path(args[0]||(cmd==='cd'?'/'+home:'.'));
       if(full&&cmd==='ls'&&files.has(dir)){rows=[args[0]];continue}
@@ -249,7 +251,7 @@ function create({example,names,command,filter,readonly,editable=false,extra=[],f
       if(!names.length)fail('Uso: '+cmd+' nome','Usage: '+cmd+' name');
       for(const name of names){
        if(cmd==='mkdir'){
-        const parts=path(name).split('/'),dir=parts.join('/');
+        const parts=path(name,opts.includes('p')).split('/'),dir=parts.join('/');
         if(dirs.has(dir)||files.has(dir)){if(opts.includes('p')&&dirs.has(dir))continue;fail('A pasta já existe: '+name,'File exists: '+name)}
         if(!opts.includes('p')&&!dirs.has(parts.slice(0,-1).join('/')))missing(dir);
         parts.forEach((_,i)=>dirs.add(parts.slice(0,i+1).join('/')));
@@ -258,6 +260,21 @@ function create({example,names,command,filter,readonly,editable=false,extra=[],f
         if(opts.includes('r')&&dirs.has(key)&&key){for(const f of [...files.keys()])if(f.startsWith(key+'/'))files.delete(f);for(const d of [...dirs])if(d===key||d.startsWith(key+'/'))dirs.delete(d)}
         else if(!files.delete(key)&&!opts.includes('f'))missing(key);
        }
+      }
+      rows=[];
+     }else if(full&&(cmd==='cp'||cmd==='mv')&&rest.some(v=>/^-/.test(v)||dirs.has(path(v)))){
+      // cp e mv com opções ou com pastas.
+      const opts=rest.filter(v=>/^-/.test(v)).join(''),list=rest.filter(v=>!/^-/.test(v)),dest=list.pop(),into=dest&&dirs.has(path(dest));
+      if(!list.length||list.length>1&&!into)fail('Uso: '+cmd+' origem destino','Usage: '+cmd+' source target');
+      for(const src of list){
+       const from=path(src),to=into?path(dest)+'/'+base(from):path(dest);
+       if(files.has(from)){save('/'+to,files.get(from),false,cmd==='mv'?from:null);continue}
+       if(!dirs.has(from))missing(from);
+       if(cmd==='cp'&&!/[raR]/.test(opts))fail('cp: use -r para copiar uma pasta: '+src,"cp: -r not specified; omitting directory '"+src+"'");
+       if((to+'/').startsWith(from+'/'))fail('Destino inválido.','Invalid destination.');
+       if(!dirs.has(parent(to)))missing(parent(to));
+       for(const d of [...dirs])if(d===from||d.startsWith(from+'/')){dirs.add(to+d.slice(from.length));if(cmd==='mv')dirs.delete(d)}
+       for(const [f,data] of [...files])if(f.startsWith(from+'/')){if(cmd==='mv')files.delete(f);else if(files.size>=maxFiles)limit();files.set(to+f.slice(from.length),data)}
       }
       rows=[];
      }else if(['mkdir','touch','cp','mv','rm'].includes(cmd)){
@@ -326,10 +343,18 @@ function create({example,names,command,filter,readonly,editable=false,extra=[],f
      }else if(cmd==='tee'){
       const targets=rest.filter(a=>a!=='-a');
       for(const file of targets)save(file,rows,rest.includes('-a'));
-     }else if(tools.includes(cmd)){
+     }else if(Object.hasOwn(own,cmd)){rows=own[cmd](rest,rows,read,m=>{throw new InputError(m)},(name,data)=>save(name,data,false));if(rows.code)result.code=rows.code;if(rows.said)errors.push(rows.said);}
+     else if(tools.includes(cmd)){
       let flags=rest.slice(),file;
       if(full&&(WITH_VALUE[cmd]||extra.includes(cmd))){
        let named;[flags,named]=operands(cmd,rest);
+       // grep em vários arquivos ou em pastas (-r): o nome vem antes de cada linha, menos com -h.
+       const deep=cmd==='grep'&&flags.some(f=>/^-[a-zA-Z]*[rR]/.test(f));
+       if(cmd==='grep'&&(named.length>1||deep)){
+        const list=(named.length?named:['.']).flatMap(f=>{const key=path(f);if(!dirs.has(key))return[f];if(!deep)fail('grep: '+f+' é uma pasta','grep: '+f+': Is a directory');return[...files.keys()].filter(k=>!key||k.startsWith(key+'/')).sort().map(k=>f.replace(/\/$/,'')+'/'+k.slice(key?key.length+1:0))});
+        const only=flags.some(f=>/^-[a-zA-Z]*l/.test(f)),bare=flags.some(f=>/^-[a-zA-Z]*h/.test(f)),opts=flags.map(f=>/^-[a-zA-Z]+$/.test(f)?f.replace(/[rRlhH]/g,''):f).filter(f=>f!=='-');
+        rows=list.flatMap(f=>{const data=read(f),hit=data.length?filter(data,['grep',...opts]):[];return only?hit.length?[f]:[]:hit.map(l=>bare?l:f+':'+text(l))});continue;
+       }
        if(named.length>1)fail('Informe um arquivo por vez.','One file at a time.');
        file=named[0];
       }else if(cmd==='grep'){
@@ -392,7 +417,11 @@ function create({example,names,command,filter,readonly,editable=false,extra=[],f
    return {err:1,txt:e.message};
   }
  }
- return {execute,reset(){files.clear();start();},file:name=>files.has(name)?join(files.get(name)):null,put:(name,text)=>{files.set(name,lines(text.replace(/\n$/,'')))},cwd:()=>'/'+cwd,names(fragment=''){
+ return {execute,reset(){files.clear();start();},file:name=>files.has(name)?join(files.get(name)):null,put:(name,text)=>{files.set(name,lines(text.replace(/\n$/,'')))},unlink:name=>files.delete(name),
+  /* pastas inteiras que entram e saem: as de cada node do laboratório (js/lab/host.js) */
+  lift(roots){const out={files:{},dirs:[]},inside=k=>roots.some(r=>k===r||k.startsWith(r+'/'));for(const [k,v] of [...files])if(inside(k)){out.files[k]=join(v);files.delete(k)}for(const d of [...dirs])if(inside(d)){out.dirs.push(d);dirs.delete(d)}if(!dirs.has(cwd))cwd=home;return out},
+  plant(tree){for(const d of tree.dirs)dirs.add(d);for(const [k,v] of Object.entries(tree.files))files.set(k,lines(v.replace(/\n$/,'')))},
+  kind:name=>files.has(name)?'file':dirs.has(name)?'dir':null,cwd:()=>'/'+cwd,names(fragment=''){
   const prefix=fragment.slice(0,fragment.lastIndexOf('/')+1);
   const parts=prefix.startsWith('/')||!cwd?[]:cwd.split('/');
   for(const part of prefix.split('/')){

@@ -29,7 +29,7 @@ const KINDS=[
  ['storageclasses','StorageClass','storage.k8s.io/v1',0,'sc storageclass'],
  ['endpoints','Endpoints','v1',1,'ep','endpoint'],
  ['endpointslices','EndpointSlice','discovery.k8s.io/v1',1,'endpointslice'],
- ['priorityclasses','PriorityClass','scheduling.k8s.io/v1',0,'pc priorityclass'],
+ ['priorityclasses','PriorityClass','scheduling.k8s.io/v1',0,'pc priorityclass'],['runtimeclasses','RuntimeClass','node.k8s.io/v1',0,'runtimeclass'],
 ].map(([plural,kind,apiVersion,namespaced,names])=>{
  const group=apiVersion.includes('/')?apiVersion.split('/')[0]:'';
  return{plural,kind,apiVersion,group,namespaced:!!namespaced,names:names.split(' '),full:group?plural+'.'+group:plural,one:kind.toLowerCase()+(group?'.'+group:'')};
@@ -274,6 +274,7 @@ function process(c,app){
  if(bad)return{run:false,exit:+bad[1],log};
  if(/(^|;\s*)false\s*$/.test(script))return{run:false,exit:1,log};
  const bin=argv[0].split('/').pop();
+ if(/^(etcd|kube-(apiserver|controller-manager|scheduler|proxy))$/.test(bin))return{run:true,log};
  if(!/^(sh|bash|ash|echo|date|sleep|true|ls|cat|env|printenv|wget|nc|hostname|id|uname|nginx|perl|python3?|httpd|redis-server|touch|expr|seq|tail|test)$/.test(bin))return{missing:argv[0]};
  return{run:/^(nginx|httpd|redis-server)$/.test(bin),exit:0,log};
 }
@@ -284,7 +285,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
  let rv=100,uid=0,svcIp=20,nodePort=30100,quiet=false;
  const ips={};
  const iso=t=>new Date(t).toISOString().replace(/\.\d+Z$/,'Z'),key=(kind,ns,name)=>kind+'/'+(byKind[kind].namespaced?ns:'')+'/'+name;
- const C={images:{},hosts:{},usage:{},log:{},warnings:[],warn:m=>{C.warnings.push(m)},KINDS,kindOf};
+ const C={images:{},hosts:{},usage:{},log:{},statics:{},sealed:new Map(),seal:null,off:{},down:false,warnings:[],warn:m=>{C.warnings.push(m)},KINDS,kindOf};
  const rand=n=>code(seed+':'+uid+':'+rv,n);
  const mint=()=>{const h=hash(seed+'uid'+uid++).toString(16).padStart(8,'0');return `${h}-${code2(uid,4)}-4${code2(uid+1,3)}-9${code2(uid+2,3)}-${code2(uid+3,12)}`};
  const code2=(n,len)=>{let s='';for(let i=0;s.length<len;i++)s+=hash(seed+n+'-'+i).toString(16);return s.slice(0,len)};
@@ -344,9 +345,11 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
    for(const c of [...(s.initContainers||[]),...s.containers])(c.volumeMounts=c.volumeMounts||[]).push({mountPath:'/var/run/secrets/kubernetes.io/serviceaccount',name:v,readOnly:true});
   }
   set(s,'enableServiceLinks',true);set(s,'preemptionPolicy','PreemptLowerPriority');
+  if(s.runtimeClassName&&!raw('RuntimeClass','',s.runtimeClassName))throw new ApiError('Forbidden',`pods "${o.metadata.name}" is forbidden: pod rejected: RuntimeClass "${s.runtimeClassName}" not found`);
   const pc=s.priorityClassName&&raw('PriorityClass','',s.priorityClassName);
-  if(s.priorityClassName&&!pc)throw new ApiError('Forbidden',`pods "${o.metadata.name}" is forbidden: no PriorityClass with name ${s.priorityClassName} was found`);
-  set(s,'priority',pc?pc.value:0);
+  const core={'system-node-critical':2000001000,'system-cluster-critical':2000000000}[s.priorityClassName];
+  if(s.priorityClassName&&!pc&&!core)throw new ApiError('Forbidden',`pods "${o.metadata.name}" is forbidden: no PriorityClass with name ${s.priorityClassName} was found`);
+  set(s,'priority',pc?pc.value:core||0);
   s.tolerations=[...(s.tolerations||[]),...['not-ready','unreachable'].map(t=>({effect:'NoExecute',key:'node.kubernetes.io/'+t,operator:'Exists',tolerationSeconds:300})).filter(t=>!(s.tolerations||[]).some(x=>x.key===t.key))];
  }
  const total=(p,list,r)=>p.spec.containers.reduce((n,c)=>n+qty(c.resources?.[list]?.[r]),0);
@@ -395,7 +398,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   set(m,'creationTimestamp',iso(now()));set(m,'uid',mint());m.resourceVersion=String(++rv);
   if(['Deployment','ReplicaSet','StatefulSet','DaemonSet','Ingress','NetworkPolicy','PodDisruptionBudget','Job','CronJob','Pod'].includes(k.kind))m.generation=1;
   if(dry){if(k.kind==='Pod')o.status={phase:'Pending',qosClass:qos(o.spec)};return o}
-  store.set(key(k.kind,ns,m.name),o);
+  store.set(key(k.kind,ns,m.name),o);seal(o);
   if(k.kind==='Namespace'){
    C.create({kind:'ServiceAccount',apiVersion:'v1',metadata:{name:'default',namespace:m.name}},{system:true});
    C.create({kind:'ConfigMap',apiVersion:'v1',metadata:{name:'kube-root-ca.crt',namespace:m.name,annotations:{'kubernetes.io/description':"Contains a CA bundle that can be used to verify the kube-apiserver when using internal endpoints such as the internal service IP or kubernetes.default.svc. No other usage is guaranteed across distributions of Kubernetes clusters."}},data:{'ca.crt':'-----BEGIN CERTIFICATE-----\n(simulated)\n-----END CERTIFICATE-----\n'}},{system:true});
@@ -420,6 +423,8 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   });
   if(s.type==='ClusterIP'){delete s.externalTrafficPolicy;delete s.allocateLoadBalancerNodePorts}
  }
+ // Secret gravado com a criptografia ligada fica cifrado no etcd; o que já estava lá só muda quando é gravado de novo.
+ const seal=o=>{if(o.kind==='Secret'){if(C.seal)C.sealed.set(o.metadata.uid,C.seal);else C.sealed.delete(o.metadata.uid)}};
  C.update=(input,{dry=false}={})=>{
   const o=clone(input),k=byKind[o.kind],m=o.metadata,old=raw(k.kind,m.namespace,m.name);
   if(!old)throw notFound(k,m.name);
@@ -435,9 +440,10 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   const strip=x=>{const c=clone(x);delete c.metadata.resourceVersion;delete c.metadata.generation;delete c.status;return c};
   const changed=!same(sortKeys(strip(old)),sortKeys(strip(o)));
   if(changed&&!same(sortKeys(old.spec),sortKeys(o.spec)))podWarning(o,k);
+  if(!dry&&!changed)seal(old);
   if(dry||!changed)return{object:changed?o:clone(old),changed};
   m.resourceVersion=String(++rv);if(old.metadata.generation)m.generation=old.metadata.generation+(same(sortKeys(old.spec),sortKeys(o.spec))?0:1);
-  store.set(key(k.kind,m.namespace,m.name),o);
+  store.set(key(k.kind,m.namespace,m.name),o);seal(o);
   if(k.kind==='Pod'){o.status={...old.status};delete o.status.started}
   C.settle();
   return{object:C.get(k.kind,m.namespace,m.name),changed};
@@ -478,6 +484,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   return null;
  }
  function schedule(p){
+  if(C.off.scheduler&&(p.spec.schedulerName||'default-scheduler')==='default-scheduler')return false;   // sem scheduler ninguém escolhe o node, e não há evento
   const nodes=all('Node');
   for(const v of p.spec.volumes||[])if(v.persistentVolumeClaim){
    const c=raw('PersistentVolumeClaim',p.metadata.namespace,v.persistentVolumeClaim.claimName);
@@ -577,6 +584,8 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   if(!nodeReady(n)){if(!p.status.started)p.status={phase:'Pending',qosClass:qos(p.spec),conditions:[{type:'PodScheduled',status:'True'}]};return}
   const st=p.status,was=JSON.stringify([st.containerStatuses,st.phase]);
   set(st,'startTime',t);st.hostIP=n.status.addresses.find(x=>x.type==='InternalIP').address;st.hostIPs=[{ip:st.hostIP}];
+  const down=p.metadata.namespace==='kube-system'&&C.statics[p.metadata.name]?.why;
+  if(down){st.phase=down==='ImagePullBackOff'?'Pending':'Running';st.podIP=st.hostIP;st.podIPs=[{ip:st.hostIP}];st.containerStatuses=p.spec.containers.map(c=>({image:c.image,imageID:'',lastState:down==='CrashLoopBackOff'?{terminated:{exitCode:1,reason:'Error',startedAt:t,finishedAt:t}}:{},name:c.name,ready:false,restartCount:down==='CrashLoopBackOff'?3:0,started:false,state:{waiting:{reason:down,message:down==='CrashLoopBackOff'?'back-off 40s restarting failed container':`Back-off pulling image "${c.image}"`}}}));st.conditions=['PodReadyToStartContainers','Initialized','Ready','ContainersReady','PodScheduled'].map(type=>({type,status:/Ready$/.test(type)?'False':'True'}));return}
   const problem=mountProblem(p),spec=p.spec;
   if(!problem&&!st.podIP)st.podIP=spec.hostNetwork?st.hostIP:C.podIP(p.spec.nodeName);
   if(st.podIP)st.podIPs=[{ip:st.podIP}];
@@ -852,7 +861,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   try{
    for(let i=0;i<12;i++){
     const before=JSON.stringify([...store.values()].filter(o=>o.kind!=='Event').map(o=>[o.metadata.uid,o.metadata.annotations,o.spec,o.status&&{...o.status,conditions:o.status.conditions?.map(c=>[c.type,c.status,c.reason])}]));
-    nodes();pump();
+    nodes();pump();if(C.off.manager)break;
     for(const o of all('Deployment'))deployment(o);
     for(const o of all('ReplicaSet'))replicaSet(o);
     for(const o of all('StatefulSet'))statefulSet(o);
@@ -876,6 +885,10 @@ if(before===after)break;
  };
 
  C.can=(...a)=>can(C,...a);
+ /* o que o etcd guarda: usado pelo backup e pela restauração (js/lab/host.js) */
+ C.dump=()=>({list:clone([...store.values()]),sealed:[...C.sealed]});
+ C.load=s=>{store.clear();C.sealed=new Map(s?.sealed);for(const o of clone(s?.list||[]))store.set(key(o.kind,o.metadata.namespace,o.metadata.name),o)};
+ C.erase=o=>{store.delete(key(o.kind,o.metadata.namespace,o.metadata.name))};
  C.now=now;C.raw=raw;
  C.batch=f=>{quiet=busy=true;try{return f()}finally{quiet=busy=false;C.settle()}};
  return C;
@@ -890,6 +903,25 @@ function can(api,{user,groups=[]},verb,k,ns,{name='',sub=''}={}){
  const res=k.plural+(sub?'/'+sub:'');
  const allow=rules=>(rules||[]).some(r=>(r.verbs||[]).some(v=>v===verb||v==='*')&&(r.apiGroups||[]).some(x=>x===k.group||x==='*')&&(r.resources||[]).some(x=>x===res||x==='*'||sub&&x==='*/'+sub)&&(!r.resourceNames?.length||r.resourceNames.includes(name)));
  return api.list('ClusterRoleBinding').some(b=>hit(b)&&allow(api.get('ClusterRole','',b.roleRef.name)?.rules))||!!ns&&api.list('RoleBinding',ns).some(b=>hit(b)&&allow(api.get(b.roleRef.kind,ns,b.roleRef.name)?.rules));
+}
+/** Tudo o que alguém pode fazer num namespace, na ordem do kubectl auth can-i --list. */
+const OPEN=['/api/*','/api','/apis/*','/apis','/healthz','/healthz','/livez','/livez','/openapi/*','/openapi','/readyz','/readyz','/version/','/version/','/version','/version'];
+function rules(api,{user,groups=[]},ns){
+ const sa=/^system:serviceaccount:([^:]+):([^:]+)$/.exec(user||''),g=[...groups,'system:authenticated',...(sa?['system:serviceaccounts','system:serviceaccounts:'+sa[1]]:[])],by=new Map(),urls=[];
+ const hit=b=>(b.subjects||[]).some(s=>s.kind==='User'?s.name===user:s.kind==='Group'?g.includes(s.name):s.kind==='ServiceAccount'&&sa&&s.name===sa[2]&&(s.namespace||b.metadata.namespace)===sa[1]);
+ const add=r=>{
+  for(const url of r.nonResourceURLs||[])urls.push({url,verbs:r.verbs});
+  for(const group of r.apiGroups||[])for(const resource of r.resources||[])for(const name of r.resourceNames?.length?r.resourceNames:['']){const key=[group,resource,name].join('|'),at=by.get(key)||{group,resource,name,verbs:[]};by.set(key,at);for(const v of r.verbs||[])if(!at.verbs.includes(v))at.verbs.push(v)}
+ };
+ if(groups.includes('system:masters')){add({apiGroups:['*'],resources:['*'],verbs:['*']});add({nonResourceURLs:['*'],verbs:['*']})}
+ add({apiGroups:['authentication.k8s.io'],resources:['selfsubjectreviews'],verbs:['create']});
+ add({apiGroups:['authorization.k8s.io'],resources:['selfsubjectaccessreviews','selfsubjectrulesreviews'],verbs:['create']});
+ add({nonResourceURLs:OPEN,verbs:['get']});
+ if(sa){add({apiGroups:['certificates.k8s.io'],resources:['clustertrustbundles'],verbs:['get','list','watch']});add({nonResourceURLs:['/.well-known/openid-configuration/','/.well-known/openid-configuration','/openid/v1/jwks/','/openid/v1/jwks'],verbs:['get']})}
+ for(const b of api.list('ClusterRoleBinding').filter(b=>hit(b)&&!(b.roleRef.name==='cluster-admin'&&groups.includes('system:masters'))))(api.get('ClusterRole','',b.roleRef.name)?.rules||[]).forEach(add);
+ if(ns)for(const b of api.list('RoleBinding',ns).filter(hit))(api.get(b.roleRef.kind,ns,b.roleRef.name)?.rules||[]).forEach(add);
+ const key=r=>`Verbs:[${r.verbs.join(' ')}],APIGroups:[${r.resource?r.group:''}],Resources:[${r.resource||''}],ResourceNames:[${r.name||''}],NonResourceURLs:[${r.url||''}],`;
+ return[...by.values(),...urls].map(r=>[key(r),r]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(x=>x[1]);
 }
 /** Uma NetworkPolicy só restringe a direção que ela declara. from e to são pods; null é alguém de fora do cluster. */
 function reach(api,from,to,port,protocol='TCP'){
@@ -934,6 +966,6 @@ function podSecurity(s,level){
  return out;
 }
 const bytes=s=>unescape(encodeURIComponent(s));
-Object.assign(LAB,{cluster,can,reach,KINDS,byKind,kindOf,ApiError,strict,qty,showQty,matches,has,clone,same,sortKeys,image,podSecurity,
+Object.assign(LAB,{cluster,can,reach,rules,hash,KINDS,byKind,kindOf,ApiError,strict,qty,showQty,matches,has,clone,same,sortKeys,image,podSecurity,
  b64:s=>btoa(bytes(s)),unb64:s=>{try{const b=atob(s);try{return decodeURIComponent(escape(b))}catch{return b}}catch{return s}}});
 })();

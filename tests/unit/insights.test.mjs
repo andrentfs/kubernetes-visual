@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {loadSite} from '../tools/load.mjs';
 const w=loadSite(['data/certs.js','data/recall/exams.js',...Array.from({length:7},(_,i)=>'data/recall/m0'+(i+1)+'.js'),
-  'data/quiz/kcna.js','data/quiz/kcsa.js','data/recall/readiness.js','js/sim/incidents.js','js/sim/catalog.js',
+  'data/quiz/kcna.js','data/quiz/kcsa.js','data/recall/readiness.js','data/lab/index.js','js/sim/incidents.js','js/sim/catalog.js',
   'js/recall/activity.js','js/recall/study.js','js/recall/insights.js']);
 const I=w.K8SInsights,A=w.K8SActivity;
 const now=new Date(2026,11,13,12).getTime(),day=86400000;
@@ -22,14 +22,14 @@ test('todas as questões de simulado mapeadas uma vez e no domínio correto',()=
     assert.equal(seen.size,200);
   }
 });
-test('provas práticas aceitam apenas correções de casos existentes e bloqueiam lacunas',()=>{
+test('provas práticas aceitam correções de casos e tarefas existentes e bloqueiam lacunas',()=>{
   for(const id of ['cka','ckad','cks']){
     const matrix=I.matrix(id);
     for(const d of matrix) for(const skill of d.skills){
       assert.ok(w.CERTTXT.pt[id].c[skill.key]&&w.CERTTXT.en[id].c[skill.key]);
       for(const key of skill.ids){
-        assert.match(key,/^lab:\d\d:correcao$/);
-        assert.ok(w.INCIDENTS.cases[key.split(':')[1]]);
+        assert.match(key,/^(lab:\d\d:correcao|task:[a-z][a-z-]+)$/);
+        assert.ok(key.startsWith('task:')?w.K8SLABTASKS[key.slice(5)]:w.INCIDENTS.cases[key.split(':')[1]]);
       }
     }
     assert.equal(I.assess(matrix,[],now).score,null);

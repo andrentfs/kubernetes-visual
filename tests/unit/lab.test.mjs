@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { loadSite, ROOT } from '../tools/load.mjs';
 import { CORPUS, MANIFESTS, normalize } from '../tools/lab-corpus.mjs';
 
-const FILES = ['js/term/jsonpath.js', 'js/term/query.js', 'js/term/shell.js', 'assets/vendor/js-yaml/js-yaml.umd.min.js', 'data/lab/schema.js', 'data/lab/explain.js', 'data/lab/help.js',
-  'data/lab/tasks.js', 'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/session.js', 'js/lab/vim.js', 'js/lab/ui.js'];
+const FILES = ['js/term/jsonpath.js', 'js/term/query.js', 'js/term/shell.js', 'assets/vendor/js-yaml/js-yaml.umd.min.js', 'data/lab/schema.js', 'data/lab/explain.js', 'data/lab/help.js','data/lab/host.js',
+  'data/lab/tasks.js', 'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/kustomize.js', 'js/lab/host.js', 'js/lab/helm.js', 'js/lab/session.js', 'js/lab/vim.js', 'js/lab/ui.js'];
 const w = loadSite(['i18n/labels.js', 'i18n/pt.js', 'i18n/en.js', 'data/certs.js', ...FILES]), LAB = w.K8SLAB;
 const official = JSON.parse(readFileSync(ROOT + '/tests/unit/lab-official.json', 'utf8'));
 const TASKS = [...LAB.tasks], plain = x => JSON.parse(JSON.stringify(x));
@@ -41,7 +41,7 @@ test('laboratório · textos nos dois idiomas e competências que existem no cur
     assert.deepEqual(marks(t.en), marks(t.pt), t.id + ': os valores do enunciado diferem entre os idiomas');
     for (const pair of [t.title, t.hint, ...t.checks]) assert.ok(pair[0] && pair[1] && pair[0] !== pair[1], t.id);
     assert.ok(lessons.has(t.lesson), t.id + ' → ' + t.lesson);
-    assert.match(t.docs, /^https:\/\/kubernetes\.io\/docs\//);
+    assert.match(t.docs, /^https:\/\/(kubernetes\.io|helm\.sh)\/docs\//);
     for (const [cert, at] of Object.entries(t.at)) {
       const [d, c] = at.split('-');
       assert.ok(w.CERTS[cert].comp[d]?.some(x => x[0] === c), `${t.id}: ${cert} ${at}`);
@@ -91,7 +91,7 @@ test('laboratório · NetworkPolicy e RBAC decidem o que passa', () => {
 
 test('laboratório · o que não é simulado avisa em vez de inventar', () => {
   const s = LAB.session({ lang: 'en' });
-  for (const c of ['kubectl port-forward pod/x 80', 'kubectl create token default', 'kubectl kustomize .']) assert.match(s.exec(c).txt, /not simulated/i, c);
+  for (const c of ['kubectl port-forward pod/x 80', 'kubectl debug node/node-1 -it', 'helm lint .', 'helm push x y']) assert.match(s.exec(c).txt, /not simulated/i, c);
 });
 
 test('laboratório · patch JSON não alcança o protótipo dos objetos', () => {

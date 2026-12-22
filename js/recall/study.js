@@ -25,6 +25,12 @@
           detail:lessons.find(l=>l.id===les).title,link:'sim/incident/'+number,lesson:spec.lesson});
       }
     }
+    // Tarefas do laboratório prático (ADR-044): o índice é opcional, porque nem toda página o carrega.
+    for (const [task,[pt,en,les]] of Object.entries(root.K8SLABTASKS||{})) {
+      const id='task:'+task;
+      topics.set(id,{id,les,dimension:'correcao',kind:'lab',title:(lang==='pt'?'Tarefa · ':'Task · ')+(lang==='pt'?pt:en),
+        detail:lessons.find(l=>l.id===les).title,link:'sim/lab/'+task,lesson:les+'-1'});
+    }
     return topics;
   }
 
