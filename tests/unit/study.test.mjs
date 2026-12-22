@@ -156,7 +156,7 @@ test('treino respeita orçamento, prazos, prioridades e variações',()=>{
 
 test('backup atual valida notas, confiança e plano e lê a versão anterior',()=>{
   const d=empty(),store=mem();
-  const old=JSON.parse(M.backup(d));old.versao=1;delete old.data.training;delete old.data.activity;
+  const old=JSON.parse(M.backup(d));old.versao=1;delete old.data.training;delete old.data.activity;delete old.data.lab;
   d.events.push({...row('erro'),confidence:'sure'});
   d.training={notes:{'service-p1':'minha nota'},plan:M.trainingPlan(topics,d,15,2)};
   M.restore(M.backup(d),store,topics,checks);
@@ -185,9 +185,21 @@ test('backup v3 restaura atividade, valida metas e migra v2',()=>{
   M.restore(M.backup(d),store,topics,checks);
   assert.equal(M.backup(M.read(store)),M.backup(d));
   const old=JSON.parse(M.backup(d));
-  delete old.data.activity;old.versao=2;
+  delete old.data.activity;delete old.data.lab;old.versao=2;
   d.activity.weekly=8;
   assert.throws(()=>M.restore(M.backup(d),store,topics,checks));
   M.restore(JSON.stringify(old),store,topics,checks);
   assert.equal(JSON.stringify(M.read(store).activity),'{}');
+});
+
+test('backup v4 leva o progresso das provas práticas e lê a v3',()=>{
+  const d=empty(),store=mem();
+  d.lab={done:{'pv-pvc':[1.7e12,0,240]},best:{cka:[72,1.7e12]}};
+  M.restore(M.backup(d),store,topics,checks);
+  assert.equal(M.backup(M.read(store)),M.backup(d));
+  const old=JSON.parse(M.backup(d));delete old.data.lab;old.versao=3;
+  for(const bad of [{best:{cka:[101,1]}},{best:{kcna:[1,1]}},{done:{'<b>':[1,0,1]}},{done:{'pv-pvc':[1,2,1]}},{extra:1}])
+    assert.throws(()=>M.restore(M.backup({...d,lab:bad}),store,topics,checks));
+  M.restore(JSON.stringify(old),store,topics,checks);
+  assert.equal(JSON.stringify(M.read(store).lab),'{}');
 });

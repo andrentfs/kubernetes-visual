@@ -150,13 +150,15 @@ function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd
  <section class="card csec"><h2>${esc(T.ui.tips)}</h2><div class="tips">${X.tips.map(([a,b])=>`<div class="tip"><b>${esc(a)}</b><p>${esc(b)}</p></div>`).join('')}</div></section>
  <section class="card csec"><h2>${esc(T.ui.roadmap)}</h2><ul class="rm">${plans.map((p,i)=>`<li><i>${i+1}</i>${esc(p)}</li>`).join('')}</ul></section></aside></div><p class="csrc">${esc(T.ui.src.replace('{f}',(window.CERTS_META||{}).files?.[k]||'').replace('{d}',new Date(((window.CERTS_META||{}).checked||'2026-11-27')+'T12:00:00').toLocaleDateString(window.K8SLocales.languages[LANG].date,{day:'numeric',month:'short',year:'numeric'})))} <a href="${(window.CERTS_META||{}).source}" target="_blank" rel="noopener">github.com/cncf/curriculum</a></p>`}
 // Laboratórios e simuladores fazem parte de “Praticar”; a revisão tem menu próprio.
-const TABOF={incident:'practice',scaling:'practice',yaml:'practice'};
+const TABOF={incident:'practice',scaling:'practice',yaml:'practice',lab:'practice'};
 function tabLabels(v){document.querySelectorAll('#tabs button').forEach(b=>{const k=b.dataset.v,n=b.querySelector('span'),short=CT().short?.[k];n.textContent=CT().tabs[k];b.setAttribute('aria-label',CT().tabs[k]);b.title=CT().tabs[k];short?n.dataset.s=short:delete n.dataset.s;b.setAttribute('aria-current',k===(TABOF[v]||v)?'page':'false')})}
-function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';tabLabels(v);if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'&&v!=='yaml'&&v!=='scaling'&&v!=='practice'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
+function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';tabLabels(v);if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'&&v!=='yaml'&&v!=='scaling'&&v!=='practice'&&v!=='lab'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI()}}
 /** Simulados KCNA/KCSA: carregados sob demanda na primeira vez que a aba abre. */
 function openQuiz(sub){setView('quiz');window.K8S_load(['data/quiz/kcna.js','data/quiz/kcsa.js','js/quiz/ui.js'],()=>{if(VIEW==='quiz'&&window.QUIZ)QUIZ.open(sub)})}
 /** Página “Praticar”. Os laboratórios abertos a partir dela voltam para ela (labExit). */
-const PRACTICE_FILES=['js/sim/incidents.js','js/sim/catalog.js','js/practice.js'];
+const PRACTICE_FILES=['js/sim/incidents.js','js/sim/catalog.js','data/lab/tasks.js','js/practice.js'];
+/** Provas práticas e treino por tarefa (ADR-043). */
+const LAB_FILES=['assets/vendor/js-yaml/js-yaml.umd.min.js','data/lab/schema.js','data/lab/tasks.js','js/lab/cluster.js','js/lab/kubectl.js','js/lab/session.js','js/lab/vim.js','js/lab/ui.js'];
 let LABBACK=false;
 window.labExit=(href,label)=>LABBACK?['#'+U_('practiceHash'),CT().tabs.practice]:[href,label];
 function openPractice(){
@@ -187,7 +189,7 @@ function stepExtras(les,li,si,st){
  if(window.RECALLUI){RECALLUI.afterRender(les,li,si);RECALLUI.mount()}
  if(window.K8STERM){const o=LANG;LANG='en';let se;try{se=st.s()}finally{LANG=o}K8STERM.step({lesson:les.id,step:si,title:st.h,cmd:st.cmd,sc:se,lang:LANG,hostOf})}
 }
-function show(){PEND=null;const hv=location.hash.slice(1);if(!EXTRAS&&!NOWAIT.test(hv)){holdView();return}if(window.RECALLUI)RECALLUI.close();
+function show(){PEND=null;const hv=location.hash.slice(1);if(!EXTRAS&&!NOWAIT.test(hv)){holdView();return}if(window.RECALLUI)RECALLUI.close();window.LABUI?.close();
  LABBACK=/^sim\//.test(hv)&&(VIEW==='practice'||LABBACK&&VIEW!=='learn');
  if(hv==='praticar'||hv==='practice'){openPractice();return}
  const drill=/^sim\/oncall(?:\/(0[1-9]|1[01]|12(?:\/[1-9])?))?$/.exec(hv);
@@ -215,6 +217,15 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(!EXTRAS&&!NOWAIT.te
   return;
  }
  window.INCIDENTUI?.close();
+ const exam=/^sim\/(lab(?:\/[a-z-]+)?|exam\/(?:cka|ckad|cks))$/.exec(hv);
+ if(exam){
+  if(window.SIMUI?.active)SIMUI.close();
+  window.K8STERM.cancelOutput();
+  cur=null;setView('lab');applyUI();
+  window.K8S_load(LAB_FILES,()=>{if(location.hash==='#'+hv)window.LABUI?.open(exam[1])});
+  scrollTo(0,0);
+  return;
+ }
  const yaml=/^sim\/yaml(?:\/(image|service|port|ingress|probe|cpu))?$/.exec(hv);
  if(yaml){
   if(window.SIMUI?.active)SIMUI.close();

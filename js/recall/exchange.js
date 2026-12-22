@@ -5,7 +5,7 @@
   const modes=['revisao','troubleshooting','entrevista','certificacao','yaml','tutor','diagnostica','reforco','validar','inteligente','desafio'];
   const times=[5,10,15,20,30], results=['independente','assistido','erro'];
   const aiKey='k8s-ai-sessions', keys={done:'k8s-done',checks:'k8s-chk',cards:'k8s-srs',
-    best:'k8s-quiz-best',events:root.K8SEvidence.key,external:aiKey,training:'k8s-training',activity:'k8s-activity'};
+    best:'k8s-quiz-best',events:root.K8SEvidence.key,external:aiKey,training:'k8s-training',activity:'k8s-activity',lab:'k8s-lab'};
   const arrays=new Set(['done','checks','events','external']);
   function check(ok,code='invalid') { if(!ok) throw new Error(code); }
   const obj=x=>x!==null && typeof x==='object' && !Array.isArray(x);
@@ -137,20 +137,30 @@
     validateTraining(state,topics);
     storage.setItem(keys.training,JSON.stringify(state));
   }
-  function backup(data) { return JSON.stringify({schema:'kubernetes-visual/progresso',versao:3,data},null,2); }
+  function backup(data) { return JSON.stringify({schema:'kubernetes-visual/progresso',versao:4,data},null,2); }
   function validateBackup(raw,topics,checks) {
     const b=parse(raw,4000000);
-    check(exact(b,['schema','versao','data']) && b.schema==='kubernetes-visual/progresso' && [1,2,3].includes(b.versao),'schema');
+    check(exact(b,['schema','versao','data']) && b.schema==='kubernetes-visual/progresso' && [1,2,3,4].includes(b.versao),'schema');
     const d=b.data;
     if (b.versao===1) {
-      check(exact(d,Object.keys(keys).filter(k=>k!=='training' && k!=='activity')));
+      check(exact(d,Object.keys(keys).filter(k=>!['training','activity','lab'].includes(k))));
       d.training={};
     }
     if (b.versao<3) {
-      check(exact(d,Object.keys(keys).filter(k=>k!=='activity')));
+      check(exact(d,Object.keys(keys).filter(k=>!['activity','lab'].includes(k))));
       d.activity={};
     }
+    if (b.versao<4) {
+      check(exact(d,Object.keys(keys).filter(k=>k!=='lab')));
+      d.lab={};
+    }
     check(exact(d,Object.keys(keys)));
+    // Provas práticas (ADR-043): tarefa → [quando, com ajuda, segundos]; exame → [nota, quando].
+    const p=d.lab,when=n=>int(n) && n<=8640000000000000;
+    check(obj(p) && Object.keys(p).every(k=>['done','best'].includes(k)));
+    check(obj(p.done||{}) && Object.keys(p.done||{}).length<=200 && Object.entries(p.done||{}).every(([k,v])=>/^[a-z][a-z-]{1,40}$/.test(k) &&
+      list(v,3) && v.length===3 && when(v[0]) && [0,1].includes(v[1]) && int(v[2])));
+    check(obj(p.best||{}) && Object.entries(p.best||{}).every(([k,v])=>['cka','ckad','cks'].includes(k) && list(v,2) && v.length===2 && int(v[0]) && v[0]<=100 && when(v[1])));
     const a=d.activity;
     check(obj(a) && Object.keys(a).every(k=>['since','days','weekly','daily','trimmed'].includes(k)));
     for (const k of ['since','trimmed']) if (Object.hasOwn(a,k)) check(int(a[k]) && a[k]<=8640000000000000);

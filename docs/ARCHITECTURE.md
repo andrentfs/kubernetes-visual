@@ -28,6 +28,15 @@ index.html ─┬─ css/app.css
 
 Practice (`#praticar` or `#practice`): `js/practice.js` lists incidents, shifts, simulators and YAML exercises, and feeds the search. It loads on demand with the incident catalog and keeps no state of its own.
 
+Practice exams (`#sim/lab`, `#sim/lab/<task>`, `#sim/exam/<cka|ckad|cks>`, [ADR-043](adr/ADR-043-practical-lab.md)), loaded on demand:
+
+- `js/lab/cluster.js` (`K8SLAB.cluster`): in-memory API objects, admission, scheduler, kubelet and controllers. No DOM.
+- `js/lab/kubectl.js`: commands, tables, generators and errors over that cluster.
+- `js/lab/session.js`: initial cluster, command line, filters, `ssh` to nodes and grading (`K8SLAB.query`, `K8SLAB.grade`).
+- `js/lab/ui.js` and `vim.js`: screens, terminal, exam clock and editor keys.
+- `data/lab/tasks.js`: tasks with setup, solution and checks. `data/lab/schema.js`: field names and types from the v1.37 OpenAPI.
+- `k8s-lab` keeps progress and is part of the backup. `k8s-lab-exam` keeps the running exam as the list of typed commands, replayed after a reload.
+
 Mock exams (`#quiz`): `data/quiz/kcna.js` and `data/quiz/kcsa.js` (`window.K8SQUIZ`, both languages) and `js/quiz/ui.js` (`window.QUIZ`), loaded on demand when the tab opens and drawn inside `#cert`. Review loads these banks when local evidence refers to exam questions or when validating a backup. `scripts/gen-quiz-refs.mjs` writes `docs/quiz-references.md` so the CI link check covers every question link.
 
 Simulators ([ADR-004](adr/ADR-004-simulation-engine.md)) live in `js/sim/` and are loaded on demand (`window.K8S_load`) when the route `#sim/<id>` opens:

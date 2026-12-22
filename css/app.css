@@ -1406,3 +1406,62 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 .cmd.long #copy{margin-left:auto}
 /* Uma pergunta sobre o assunto da lição, com a consulta que responde (ADR-042). */
 .term .tchips .task-q{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 0;color:#f2cf8d}
+
+/* ---------- provas práticas (ADR-043) ---------- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.lx{color:var(--ink)}
+.lx h1{font-size:clamp(20px,2vw,27px);line-height:1.2;margin:4px 0 8px;letter-spacing:-.01em}
+.lx .card h2{font-size:17px;margin:20px 0 10px}.lx .card h2:first-child{margin-top:0}.lx h3{font-size:14px;margin:14px 0 6px}
+.lxBack{font-size:13px;margin-bottom:8px}.lxBack a,.lxRefs a,.lxRules a,.lxReport p a,.lxHint a{color:inherit;text-underline-offset:3px}
+.lxWork{display:grid;grid-template-columns:minmax(320px,5fr) minmax(0,7fr);gap:14px;align-items:stretch;height:calc(100dvh - 92px);min-height:520px}
+.lxRun{grid-template-rows:auto minmax(0,1fr)}
+.lxTask{padding:18px 20px;overflow:auto;min-height:0}
+.lxText{font-size:15px;line-height:1.6}
+.lxText p{margin:0 0 12px}.lxText ul,.lxText ol{margin:0 0 12px;padding-left:22px}.lxText li{margin:4px 0}
+.lxText code,.lxHint code{font:600 .9em "JetBrains Mono",monospace;background:var(--paper2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+.lxGoal{font-size:13px;color:var(--muted);margin:0 0 14px;display:flex;gap:12px;flex-wrap:wrap}
+.lxLink{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;color:var(--ink);font-weight:600}
+.lxLink:focus-visible{outline:3px solid var(--k8s);outline-offset:2px;border-radius:4px}
+.lxActs{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0 12px}
+.lxActs .pop{min-height:42px;font-size:13.5px;text-decoration:none;color:var(--ink)}
+.lxOut .pop{display:inline-flex;text-decoration:none;color:var(--ink);font-size:13.5px;min-height:42px}
+.lxRes{list-style:none;margin:8px 0 14px;padding:0;display:grid;gap:7px;font-size:14px;line-height:1.5}
+.lxRes li{display:flex;gap:9px}.lxRes b{flex:none;width:21px;height:21px;border-radius:6px;display:grid;place-items:center;font-size:12px;margin-top:1px;border:1.5px solid var(--ink)}
+.lxRes .ok b{background:var(--green)}.lxRes .no b{background:var(--red)}
+.lxVerdict{font-size:16px;margin:4px 0 8px}
+.lxHint{border:1.5px solid var(--line2);background:var(--yel);color:var(--ink);border-radius:10px;padding:11px 14px;font-size:14px;line-height:1.55;margin:0 0 12px}
+.lxSol{font:12.5px/1.6 "JetBrains Mono",monospace;background:#1d2026;color:#f5efe6;border-radius:10px;padding:13px 15px;overflow:auto;margin:8px 0 14px;max-height:420px}
+.lxRefs{display:flex;gap:8px 18px;flex-wrap:wrap;font-size:13px;margin:12px 0 0}
+.lx .lxTerm{background:#1d2026;color:#f5efe6;padding:0;display:flex;flex-direction:column;overflow:hidden;min-height:0;min-width:0;font:13px/1.55 "JetBrains Mono",monospace}
+.lxBar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid #3a4049;font-size:12px;color:#c4cbd6}
+.lxBar span{display:flex;gap:7px}
+.lxBar button{font:inherit;color:#f5efe6;background:#303745;border:1px solid #646e7e;border-radius:6px;padding:5px 10px;cursor:pointer}
+.lxScroll{flex:1;overflow:auto;padding:12px 14px;min-height:0;cursor:text}
+.lxLog{outline-offset:4px}.lxLog:focus-visible,.lxBar button:focus-visible,.lxSol:focus-visible{outline:2px solid #a6d0ff}
+.lxLog pre{margin:0 0 8px;font:inherit;white-space:pre;tab-size:8}.lxLog pre.err{color:#ffb8aa;white-space:pre-wrap;overflow-wrap:anywhere}
+.lxCmd{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:600}.lxCmd b,.lxPs{color:#a9dd93;font-weight:700}
+.lxScroll form{display:flex;gap:8px;align-items:flex-start}
+.lxScroll textarea{flex:1;min-width:0;resize:none;border:0;padding:0;margin:0;background:transparent;color:inherit;font:inherit;outline:0;overflow:hidden;caret-color:#a9dd93}
+.lxTop{grid-column:1/-1;display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 16px}
+.lxTop nav{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.lxTop nav button{all:unset;cursor:pointer;box-sizing:border-box;min-width:32px;height:32px;display:grid;place-items:center;font-size:13px;font-weight:700;border:1.5px solid var(--line2);border-radius:8px;background:var(--card);position:relative}
+.lxTop nav .on{background:var(--green)}.lxTop nav [aria-current]{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.lxTop nav .flag::after{content:"⚑";position:absolute;top:-13px;right:-7px;font-size:14px;line-height:1.2}
+.lxTop nav button:focus-visible{outline:3px solid var(--k8s);outline-offset:2px}
+.lxTop .pop{min-height:38px;font-size:13px}
+.lxClock{font:700 17px "JetBrains Mono",monospace;font-variant-numeric:tabular-nums;border-radius:7px;padding:3px 8px}.lxClock.low{background:var(--red)}
+.lxIntro .card,.lxReport .card{padding:22px 24px;max-width:860px;margin:0 auto 16px}
+.lxLede,.lxIntro p{line-height:1.6;margin:0 0 12px}.lxLede{color:var(--muted)}
+.lxRules{margin:0 0 16px;padding-left:20px;line-height:1.6}.lxRules li{margin:5px 0}
+.lxScore{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:6px 0}.lxScore b{font-size:44px;letter-spacing:-.02em;line-height:1}.lxScore.ok b{color:var(--ink);background:var(--green);border-radius:12px;padding:6px 12px}
+.lxDoms{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:10px;font-size:14px}
+.lxDoms li{display:grid;grid-template-columns:minmax(0,1fr) 160px 48px;gap:12px;align-items:center}.lxDoms small{color:var(--muted);margin-left:5px}.lxDoms .pbar{margin:0}.lxDoms b{text-align:right}
+.lxItem{border-top:1px solid var(--line);padding:10px 0}.lxItem summary{cursor:pointer;display:flex;gap:12px;align-items:center;font-size:14.5px;padding:4px 0}.lxItem summary span{flex:1}.lxItem summary small{color:var(--muted)}
+.lxItem summary b{min-width:52px;text-align:center;border-radius:7px;padding:3px 6px;font-size:13px;background:var(--red)}.lxItem summary .ok{background:var(--green)}.lxItem summary .part{background:var(--yel)}
+.lxItem summary:focus-visible{outline:3px solid var(--k8s);outline-offset:2px;border-radius:6px}.lxItem .lxText{margin-top:10px;font-size:14px}
+@media(max-width:900px){
+ .lxWork{grid-template-columns:minmax(0,1fr);height:auto;min-height:0;grid-template-rows:none}
+ .lxTop nav{order:3;flex:1 1 100%}.lxTop .pop{margin-left:auto}
+ .lxTask{overflow:visible}.lx .lxTerm{height:min(70dvh,560px)}.lxScroll textarea{font-size:16px}
+ .lxDoms li{grid-template-columns:minmax(0,1fr) 48px}.lxDoms .pbar{display:none}
+}

@@ -4,6 +4,13 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Practice exams
+- Take a 2-hour practice exam for CKA, CKAD or CKS in a terminal. Tasks are in English, weights follow the official curriculum and the report shows a score for each domain with links to the lessons.
+- Practice any of the 40 tasks on its own, with a hint, a solution, instant grading and a Portuguese translation. Grading looks at the cluster, so any correct path counts.
+- The simulated cluster changes with each command: `create`, `apply`, `edit`, `patch`, `set`, `scale`, `rollout`, `label`, `taint`, `drain`, `auth can-i`, `exec` and more. Output matches kubectl v1.37 in 330 recorded commands.
+- Edit files with common vim keys, paste heredocs, use pipes with `grep`, `awk`, `cut` and `sed`, and connect to a node with `ssh`.
+- A running exam continues after a reload. Lab progress is part of the backup, and older backups still work.
+
 ### JSONPath
 - Learn JSONPath in its own lesson, **JSONPath in practice**, in module 03. Build each command piece by piece, see the output so far, then solve a task. The terminal checks your output, so any correct command counts.
 - Query nodes, Services, RBAC, volumes, Secrets and more with `-o json`, `jsonpath`, `custom-columns` and `--sort-by` in every lesson. Results and error messages match kubectl.

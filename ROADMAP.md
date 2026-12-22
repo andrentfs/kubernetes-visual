@@ -18,13 +18,13 @@ Open **07. Extras → Autoscaling Playground → SRE on call** for the simulated
 
 Open the course sidebar for seven paths with recommended prerequisites, goals and completion counts. Choose a lesson to see links to adjacent lessons in that path below the bookmarks. The selected path lasts until reload. Completed lessons still count across paths.
 
-The glossary includes 15 terms in Portuguese and English. Search by term or definition in the sidebar glossary, or type a term in the header search. Each entry links to a lesson and official documentation. Scaling entries also link to the playground.
+The glossary includes 183 terms in Portuguese and English. Search by term or definition in the sidebar glossary, or type a term in the header search. Each entry links to a lesson and official documentation. Scaling entries also link to the playground.
 
 ## Personalized learning
 
 [Spaced review](docs/adr/ADR-008-retrieval-and-spaced-review.md) now filters due questions by KCNA and KCSA. The sidebar counts all pending questions.
 
-[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. The knowledge map and surprise incidents are available in Review. Review also includes study streaks, weekly and monthly comparisons, and readiness by certification domain. More practical labs are needed for full coverage of CKA, CKAD and CKS.
+[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. The knowledge map and surprise incidents are available in Review. Review also includes study streaks, weekly and monthly comparisons, and readiness by certification domain. [ADR-043](docs/adr/ADR-043-practical-lab.md) adds 40 hands-on tasks and timed practice exams for CKA, CKAD and CKS. kubeadm, etcd, Helm, Kustomize, CRDs, Gateway API, Falco and image scanning are not simulated yet.
 
 ## Progress by phase
 

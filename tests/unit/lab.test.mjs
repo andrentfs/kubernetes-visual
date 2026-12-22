@@ -1,0 +1,95 @@
+// Laboratório prático (ADR-043): o simulador responde como o kubectl real, e toda tarefa tem solução e correção que funcionam.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { loadSite, ROOT } from '../tools/load.mjs';
+import { CORPUS, MANIFESTS, normalize } from '../tools/lab-corpus.mjs';
+
+const FILES = ['js/term/jsonpath.js', 'js/term/query.js', 'js/term/shell.js', 'assets/vendor/js-yaml/js-yaml.umd.min.js', 'data/lab/schema.js',
+  'data/lab/tasks.js', 'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/session.js', 'js/lab/vim.js', 'js/lab/ui.js'];
+const w = loadSite(['i18n/labels.js', 'i18n/pt.js', 'i18n/en.js', 'data/certs.js', ...FILES]), LAB = w.K8SLAB;
+const official = JSON.parse(readFileSync(ROOT + '/tests/unit/lab-official.json', 'utf8'));
+const TASKS = [...LAB.tasks], plain = x => JSON.parse(JSON.stringify(x));
+
+for (const [name, list, source] of [['comandos', official.commands, CORPUS], ['manifestos', official.manifests, MANIFESTS]])
+  test(`laboratório · ${name}: mesma resposta do kubectl ${official.version}`, () => {
+    assert.deepEqual(list.map(x => x[0]), [...source], 'grave de novo: docs/lab-references.md');
+    const s = LAB.session(), wrong = [];
+    for (const [cmd, out, code] of list) {
+      const r = s.exec(cmd);
+      if (normalize(r.txt, cmd) !== out || !!r.err !== !!code) wrong.push({ cmd, real: out, lab: normalize(r.txt, cmd) });
+    }
+    assert.deepEqual(wrong, []);
+  });
+
+test('laboratório · toda tarefa começa sem pontos e a solução cumpre todos os critérios', () => {
+  assert.ok(TASKS.length >= 40);
+  for (const t of TASKS) {
+    const s = LAB.session({ task: t });
+    assert.deepEqual(plain(s.setup.filter(x => x.err)), [], t.id + ' preparação');
+    assert.equal(s.grade().score, 0, t.id + ' dá pontos sem resposta');
+    for (const line of t.solve) { const r = s.exec(line); assert.ok(!r.err, `${t.id}: ${line}\n${r.txt}`); }
+    assert.deepEqual(plain(s.grade().list.map(x => x.ok)), [...t.checks].map(() => true), t.id);
+  }
+});
+
+test('laboratório · textos nos dois idiomas e competências que existem no currículo', () => {
+  assert.equal(new Set(TASKS.map(t => t.id)).size, TASKS.length);
+  const lessons = new Set(Object.keys(w.TXT.pt.les)), marks = s => (s.match(/`[^`]+`/g) || []).sort();
+  for (const t of TASKS) {
+    assert.match(t.id, /^[a-z][a-z-]+$/);
+    assert.deepEqual(marks(t.en), marks(t.pt), t.id + ': os valores do enunciado diferem entre os idiomas');
+    for (const pair of [t.title, t.hint, ...t.checks]) assert.ok(pair[0] && pair[1] && pair[0] !== pair[1], t.id);
+    assert.ok(lessons.has(t.lesson), t.id + ' → ' + t.lesson);
+    assert.match(t.docs, /^https:\/\/kubernetes\.io\/docs\//);
+    for (const [cert, at] of Object.entries(t.at)) {
+      const [d, c] = at.split('-');
+      assert.ok(w.CERTS[cert].comp[d]?.some(x => x[0] === c), `${t.id}: ${cert} ${at}`);
+    }
+  }
+});
+
+test('laboratório · a prova cobre todos os domínios, com os pesos do currículo', () => {
+  for (const cert of ['cka', 'ckad', 'cks']) for (let i = 0; i < 20; i++) {
+    const ids = [...w.LABUI.draw(cert)], sum = {};
+    assert.equal(new Set(ids).size, ids.length);
+    assert.ok(ids.length >= 14 && ids.length <= 16, cert + ' ' + ids.length);
+    for (const [id, n] of Object.entries(w.LABUI.weights(cert, ids))) { const d = TASKS.find(t => t.id === id).at[cert].split('-')[0]; sum[d] = (sum[d] || 0) + n; }
+    for (const [d, n] of w.CERTS[cert].weights) assert.ok(Math.abs(sum[d] - n) < 1e-6, `${cert} ${d}: ${sum[d]}`);
+  }
+});
+
+test('laboratório · refazer os mesmos comandos dá o mesmo cluster', () => {
+  const run = () => { const s = LAB.session({ seed: 'x', now: () => 1.8e12 }); s.exec('kubectl create deployment a --image=nginx --replicas=3'); s.exec('kubectl set image deploy/a nginx=nginx:1.28'); return s.exec('kubectl get pods -A -o yaml').txt; };
+  assert.equal(run(), run());
+});
+
+test('laboratório · linha de comando: variáveis, &&, pipes, heredoc e filtros', () => {
+  const s = LAB.session(), out = c => s.exec(c).txt;
+  out('export do="--dry-run=client -o yaml"');
+  assert.match(out('k run p --image=nginx $do'), /^apiVersion: v1\nkind: Pod/);
+  assert.equal(out("k get nodes --no-headers | awk '{print $1}' | grep -v control | sort -r | head -1"), 'node-2');
+  assert.equal(out('echo -n admin | base64'), 'YWRtaW4=');
+  assert.equal(out('echo YWRtaW4= | base64 -d'), 'admin');
+  assert.equal(out('k get ns nope && echo sim'), s.exec('k get ns nope').txt);
+  assert.equal(out('k get ns nope || echo não').split('\n').at(-1), 'não');
+  assert.match(out('cat <<EOF | k apply -f -\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: h\ndata:\n  mode: 0400\nEOF'), /cannot unmarshal|unmarshal/);
+  assert.equal(w.LABUI.unfinished('cat <<EOF\na'), true);
+  assert.equal(w.LABUI.unfinished('cat <<EOF\na\nEOF'), false);
+  assert.equal(w.LABUI.unfinished("echo 'a"), true);
+  assert.deepEqual(plain(w.LABUI.suggest(s, 'k get po')), ['poddisruptionbudgets', 'pods']);
+  assert.deepEqual(plain(w.LABUI.suggest(s, 'k drain node-')), ['node-1', 'node-2']);
+});
+
+test('laboratório · NetworkPolicy e RBAC decidem o que passa', () => {
+  const t = TASKS.find(x => x.id === 'netpol-db'), s = LAB.session({ task: t });
+  // Um só item em from com os dois seletores exige as duas coisas: é o erro mais comum da tarefa.
+  s.exec(t.solve[0].replace('    - namespaceSelector', '      namespaceSelector'));
+  assert.ok(s.grade().score < 1);
+  assert.equal(s.exec('k auth can-i get pods --as=ana').txt, 'no');
+});
+
+test('laboratório · o que não é simulado avisa em vez de inventar', () => {
+  const s = LAB.session({ lang: 'en' });
+  for (const c of ['kubectl port-forward pod/x 80', 'kubectl create token default', 'kubectl kustomize .']) assert.match(s.exec(c).txt, /not simulated/i, c);
+});

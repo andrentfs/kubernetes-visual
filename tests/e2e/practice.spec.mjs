@@ -27,7 +27,7 @@ test('filtra por tipo e marca o que já foi resolvido, com e sem ajuda', async (
   await page.addInitScript(() => localStorage.setItem('k8s-evidence', JSON.stringify([
     { id: 'lab:03:correcao', result: 'independente' }, { id: 'lab:06:correcao', result: 'assistido' }, { id: 'lab:07:correcao', result: 'erro' }])));
   await open(page, 'praticar');
-  await expect(page.locator('.psec').first()).toContainText('2 / 16 resolvidos');
+  await expect(page.locator('.psec', { hasText: 'Incidentes' })).toContainText('2 / 16 resolvidos');
   await expect(page.locator('.pcase', { hasText: 'Caso 03' })).toContainText('✓ Resolvido');
   await expect(page.locator('.pcase', { hasText: 'Caso 06' })).toContainText('Resolvido com ajuda');
   await expect(page.locator('.pcase', { hasText: 'Caso 07' })).not.toContainText('Resolvido');
