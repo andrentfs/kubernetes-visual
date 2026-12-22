@@ -1,6 +1,6 @@
 # ADR-042 — Lição de JSONPath e objetos reais no terminal
 
-**Proposta em 21/12/2026**
+**Aceita em 21/12/2026**
 
 ## Contexto
 
