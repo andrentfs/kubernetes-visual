@@ -330,7 +330,7 @@ function chooseResult(b){
   else if(b.dataset.href)location.hash=b.dataset.href.slice(1);
  else go(+b.dataset.li,+b.dataset.si);
 }
-q.addEventListener('input',search);q.addEventListener('focus',()=>{search();if(!window.PRACTICE)window.K8S_load(PRACTICE_FILES,()=>{if(document.activeElement===q)search()})});
+q.addEventListener('input',search);q.addEventListener('focus',()=>{search();if(!window.PRACTICE||!window.K8S_GLOSSARY)window.K8S_load([courseGuide.FILE,...PRACTICE_FILES],()=>{if(document.activeElement===q)search()})});
 sres.addEventListener('mousedown',e=>e.preventDefault());
 sres.addEventListener('click',e=>{
  const b=e.target.closest('button');

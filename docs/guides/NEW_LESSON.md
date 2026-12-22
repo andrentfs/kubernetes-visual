@@ -1,6 +1,6 @@
 # Guide — adding a lesson
 
-A lesson is **five pieces**, all keyed by the same id (e.g. `quotas`):
+A lesson is **six pieces**, all keyed by the same id (e.g. `quotas`):
 
 | Piece | File | What it holds |
 |---|---|---|
@@ -9,6 +9,7 @@ A lesson is **five pieces**, all keyed by the same id (e.g. `quotas`):
 | Texts | `i18n/pt.js` and `i18n/en.js` → `les.quotas` and `cap.quotas` | Title, steps, captions, exam box |
 | Diagram labels (if new) | `i18n/labels.js` → `TXT.pt.lbl` and `TXT.en.lbl` | Short words used inside diagrams via `tl('key')`; always loaded ([ADR-003](../adr/ADR-003-lazy-language.md)) |
 | Prerequisites | `js/recall/map.js` → `prerequisites` | Lessons to study first. The knowledge map stops working without this entry |
+| Glossary | `data/glossary.js` | The terms the lesson introduces: name, synonyms, step, official source and a short definition in both languages. `make test` fails if a lesson has none |
 | Certification mapping (optional) | `data/certs.js` | Which CKA/CKAD/CKS competencies the lesson covers |
 
 ## 1. Scenes (`data/scenes.js`)

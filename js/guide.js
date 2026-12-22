@@ -10,23 +10,6 @@ const courseGuide=(()=>{
   ['Operações avançadas','Advanced operations',1,'Planeje capacidade e automatize entregas no cluster.','Plan capacity and automate cluster delivery.','escala extend helm gitops entrega devsecops'],
   ['CKS','CKS',1,'Revise permissões e proteja a aplicação da imagem à execução.','Review permissions and protect applications from image to runtime.','ameacas rbac hardening sistema isolamento supply runtime']
  ];
- const terms=[
-  ['Node','cluster','architecture/nodes','Máquina física ou virtual que executa Pods.','Physical or virtual machine that runs Pods.'],
-  ['Pod','pods','workloads/pods','Unidade de execução que reúne um ou mais contêineres com rede compartilhada.','Unit of execution grouping one or more containers that share networking.'],
-  ['Deployment','pods','workloads/controllers/deployment','Gerencia réplicas de Pods e atualizações graduais por meio de ReplicaSets.','Manages Pod replicas and rolling updates through ReplicaSets.'],
-  ['Service','service','services-networking/service','Oferece um ponto de acesso estável para um conjunto de destinos.','Provides a stable access point for a set of endpoints.'],
-  ['Ingress','service','services-networking/ingress','Define regras para encaminhar tráfego HTTP e HTTPS externo a Services.','Defines rules for routing external HTTP and HTTPS traffic to Services.'],
-  ['NetworkPolicy','netpol','services-networking/network-policies','Define o tráfego permitido de entrada ou saída dos Pods selecionados.','Defines allowed ingress or egress traffic for selected Pods.'],
-  ['ConfigMap','config','configuration/configmap','Armazena dados de configuração não confidenciais em pares de chave e valor.','Stores non-confidential configuration as key-value pairs.'],
-  ['Secret','config','configuration/secret','Objeto para dados sensíveis, como senhas e tokens.','Object for sensitive data such as passwords and tokens.'],
-  ['PersistentVolumeClaim','storage','storage/persistent-volumes','Pedido de armazenamento (PVC) que pode ser vinculado a um volume persistente.','Storage request (PVC) that can bind to a persistent volume.'],
-  ['Scheduler','sched','scheduling-eviction/kube-scheduler','Seleciona um nó para cada Pod ainda sem destino.','Selects a node for each unassigned Pod.'],
-  ['RBAC','rbac','security/rbac-good-practices','Controle de acesso baseado em papéis que associam permissões a identidades.','Role-based access control associates permissions with identities through roles.'],
-  ['HPA','escala','workloads/autoscaling/horizontal-pod-autoscale','Ajusta o número de réplicas conforme métricas como uso de CPU.','Adjusts replica count based on metrics such as CPU usage.'],
-  ['VPA','escala','workloads/autoscaling/vertical-pod-autoscale','Recomenda ou ajusta os recursos solicitados pelos contêineres.','Recommends or adjusts container resource requests.'],
-  ['Karpenter','escala','https://karpenter.sh/docs/concepts/','Provisiona nós conforme os requisitos de Pods que aguardam capacidade.','Provisions nodes based on the requirements of Pods waiting for capacity.'],
-  ['KEDA','escala','https://keda.sh/docs/latest/scalers/rabbitmq-queue/','Escala aplicações com base em eventos, como mensagens em uma fila.','Scales applications in response to events such as queued messages.']
- ].sort(([a],[b])=>a.localeCompare(b));
  const dialog=document.createElement('dialog');
  dialog.id='course-guide';
  dialog.setAttribute('aria-labelledby','guide-title');
@@ -39,8 +22,14 @@ const courseGuide=(()=>{
  const lessons=p=>p[5].split(' ').map(id=>L.find(l=>l.id===id));
  const label=()=>tr('Trilhas','Learning paths');
  const glossary=()=>tr('Glossário','Glossary');
+ // Termos em data/glossary.js, baixados quando a busca ou o glossário abrem.
+ const FILE='data/glossary.js';
+ const term=([name,also,at,url,pt,en])=>{const names=name.split('|');return{name:tr(names[0],names[1]||names[0]),names,also,at,url,text:tr(pt,en)}};
+ const terms=()=>(window.K8S_GLOSSARY||[]).map(term).sort((a,b)=>normalize(a.name).localeCompare(normalize(b.name)));
  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- const match=value=>terms.filter(([name,,,pt,en])=>normalize(name+' '+tr(pt,en)).includes(normalize(value)));
+ // Primeiro quem começa pelo que foi digitado; depois quem só cita na definição.
+ const rank=(x,v)=>{const words=[...x.names,...x.also.split(', ')].map(normalize);return words.some(w=>w===v)?0:words.some(w=>w.startsWith(v))?1:words.some(w=>w.includes(v))?2:normalize(x.text).includes(v)?3:9};
+ const match=value=>{const v=normalize(value);return v?terms().map(x=>[rank(x,v),x]).filter(([r])=>r<9).sort(([a],[b])=>a-b).map(([,x])=>x):terms()};
  let active=null;
  function open(mode,value=''){
   const words=mode==='words';
@@ -48,18 +37,26 @@ const courseGuide=(()=>{
   dialog.querySelector('button').onclick=()=>dialog.close();
   const body=dialog.querySelector('section');
   if(words){
-   const hint=tr('Buscar termo ou definição','Search terms or definitions');
-   body.innerHTML=`<input type="search" aria-label="${hint}" placeholder="${hint}" autofocus><div></div>`;
-   const input=body.querySelector('input');
+   const hint=tr('Buscar termo, sigla ou definição','Search terms, acronyms or definitions');
+   body.className='words';
+   body.innerHTML=`<label><input type="search" aria-label="${hint}" placeholder="${hint}" autofocus></label><p class="count" role="status"></p><div></div>`;
+   const input=body.querySelector('input'),here=cur&&L[cur[0]];
+   const card=x=>{
+    const [id,step]=x.at.split('-'),lesson=L.find(l=>l.id===id);
+    const source=x.url.startsWith('https:')?x.url:'https://kubernetes.io/docs/'+x.url;
+    return `<article><b>${esc(x.name)}</b><p>${esc(x.text)}</p>${lesson?`<a href="#${x.at}">${esc(lesson.title)} · ${tr('Passo','Step')} ${step}</a>`:''} ${!lesson||id==='escala'?`<a href="#sim/scaling">Playground</a>`:''} <a href="${esc(source)}" target="_blank" rel="noopener">${tr('Fonte oficial','Official source')} ↗</a></article>`;
+   };
    input.value=value;
    input.oninput=()=>{
-    body.querySelector('div').innerHTML=match(input.value).map(([name,id,url,pt,en])=>{
-     const lesson=L.find(l=>l.id===id);
-     const source=url.startsWith('https:')?url:'https://kubernetes.io/docs/concepts/'+url+'/';
-     return `<article><b>${name}</b><p>${tr(pt,en)}</p><a href="#${id}-1">${esc(lesson.title)}</a> ${id==='escala'?'<a href="#sim/scaling">Playground</a>':''} <a href="${source}" target="_blank" rel="noopener">${tr('Fonte oficial','Official source')} ↗</a></article>`;
-    }).join('')||`<p>${U_('noResults')}</p>`;
+    const all=terms(),found=match(input.value),typed=normalize(input.value);
+    body.querySelector('.count').textContent=!all.length?tr('Carregando…','Loading…'):typed?tr(`${found.length} de ${all.length} termos`,`${found.length} of ${all.length} terms`):tr(`${all.length} termos`,`${all.length} terms`);
+    const near=typed||!here?[]:all.filter(x=>x.at.startsWith(here.id+'-')).sort((a,b)=>a.at.split('-')[1]-b.at.split('-')[1]);
+    let letter='';
+    body.querySelector('div').innerHTML=(near.length?`<h3>${tr('Nesta lição','In this lesson')}</h3>`+near.map(card).join(''):'')+
+     found.map(x=>{const first=normalize(x.name)[0].toUpperCase(),head=!typed&&first!==letter?`<h3>${letter=first}</h3>`:'';return head+card(x)}).join('')||(all.length?`<p>${U_('noResults')}</p>`:'');
    };
    input.oninput();
+   if(!window.K8S_GLOSSARY)window.K8S_load([FILE],()=>input.oninput());
   }else{
    body.innerHTML=paths.map((p,i)=>{
     const list=lessons(p),pre=p[2],done=list.filter(l=>DONE.has(l.id)).length;
@@ -97,8 +94,9 @@ const courseGuide=(()=>{
   return `<div class="guide-menu"><button type="button" data-guide="paths">${label()}</button><button type="button" data-guide="words">${glossary()}</button></div>`;
  }
  function result(t){
-  const term=match(t).find(([name])=>normalize(name).startsWith(normalize(t)));
-  return term?`<button type="button" data-word="${term[0]}">${glossary()} · ${term[0]}<small>${tr(term[3],term[4])}</small></button>`:'';
+  const v=normalize(t);
+  return v?match(t).filter(x=>rank(x,v)<2).slice(0,3).map(x=>`<button type="button" data-word="${esc(x.name)}">${glossary()} · ${esc(x.name)}<small>${esc(x.text)}</small></button>`).join(''):'';
  }
- return {menu,open,navigation,result};
+
+ return {menu,open,navigation,result,FILE};
 })();

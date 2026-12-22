@@ -17,7 +17,7 @@ index.html ─┬─ css/app.css
                  ├─ i18n/pt.js or en.js   UI texts, lessons, captions (only the active language)
                  ├─ js/content.js         active language, builds the lesson list L
                  ├─ js/renderer.js        paint(): diff-based SVG rendering, links, packets, camera, anti-overlap
-                 ├─ js/guide.js           learning paths, glossary and module navigation
+                 ├─ js/guide.js           learning paths, glossary (data/glossary.js, on demand) and module navigation
                  ├─ js/ui.js              routing (#lesson-step, #praticar, #cka, #ckad, #cks), panels, “On the exam” box (CKA/CKAD/CKS tabs), search, progress, theme, terminal wiring
                  2. questions and terminal, then window.K8S_extras() attaches them to the open step
                  ├─ data/recall/          exam mappings and bilingual question banks for modules 01–07

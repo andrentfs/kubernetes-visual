@@ -30,7 +30,8 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ### Lesson navigation
 - The site always opens in the light theme. Use the theme button to switch to dark; your choice is kept on this browser.
-- Choose from seven learning paths in the sidebar and look up 15 glossary terms with lesson links and official references in Portuguese and English.
+- Choose from seven learning paths in the sidebar.
+- Look up 183 terms in the glossary, covering every lesson, in Portuguese and English. Search by name, acronym or synonym. Each term opens the step that explains it and links to an official source, and the terms of the open lesson come first.
 - Resume the last step on the home page, bookmark steps and restart lesson progress from Backup. Bookmarks and reading position stay on this browser.
 
 ### Spaced review
