@@ -5,6 +5,9 @@
 'use strict';
 const LAB=window.K8SLAB,{clone,qty,showQty,kindOf,byKind,KINDS,ApiError,matches,sortKeys}=LAB;
 class Usage extends Error{}
+// Tipos que o API server v1.37 conhece e o laboratório não simula. Valem em regras de RBAC e em api-resources.
+const OTHERS='bindings||v1|1|Binding;componentstatuses|cs|v1|0|ComponentStatus;podtemplates||v1|1|PodTemplate;replicationcontrollers|rc|v1|1|ReplicationController;mutatingadmissionpolicies||admissionregistration.k8s.io/v1|0|MutatingAdmissionPolicy;mutatingadmissionpolicybindings||admissionregistration.k8s.io/v1|0|MutatingAdmissionPolicyBinding;mutatingwebhookconfigurations||admissionregistration.k8s.io/v1|0|MutatingWebhookConfiguration;validatingadmissionpolicies||admissionregistration.k8s.io/v1|0|ValidatingAdmissionPolicy;validatingadmissionpolicybindings||admissionregistration.k8s.io/v1|0|ValidatingAdmissionPolicyBinding;validatingwebhookconfigurations||admissionregistration.k8s.io/v1|0|ValidatingWebhookConfiguration;customresourcedefinitions|crd,crds|apiextensions.k8s.io/v1|0|CustomResourceDefinition;apiservices||apiregistration.k8s.io/v1|0|APIService;controllerrevisions||apps/v1|1|ControllerRevision;selfsubjectreviews||authentication.k8s.io/v1|0|SelfSubjectReview;tokenreviews||authentication.k8s.io/v1|0|TokenReview;localsubjectaccessreviews||authorization.k8s.io/v1|1|LocalSubjectAccessReview;selfsubjectaccessreviews||authorization.k8s.io/v1|0|SelfSubjectAccessReview;selfsubjectrulesreviews||authorization.k8s.io/v1|0|SelfSubjectRulesReview;subjectaccessreviews||authorization.k8s.io/v1|0|SubjectAccessReview;certificatesigningrequests|csr|certificates.k8s.io/v1|0|CertificateSigningRequest;clustertrustbundles||certificates.k8s.io/v1|0|ClusterTrustBundle;podcertificaterequests||certificates.k8s.io/v1|1|PodCertificateRequest;leases||coordination.k8s.io/v1|1|Lease;flowschemas||flowcontrol.apiserver.k8s.io/v1|0|FlowSchema;prioritylevelconfigurations||flowcontrol.apiserver.k8s.io/v1|0|PriorityLevelConfiguration;ipaddresses|ip|networking.k8s.io/v1|0|IPAddress;servicecidrs||networking.k8s.io/v1|0|ServiceCIDR;runtimeclasses||node.k8s.io/v1|0|RuntimeClass;deviceclasses||resource.k8s.io/v1|0|DeviceClass;devicetaintrules||resource.k8s.io/v1|0|DeviceTaintRule;resourceclaims||resource.k8s.io/v1|1|ResourceClaim;resourceclaimtemplates||resource.k8s.io/v1|1|ResourceClaimTemplate;resourceslices||resource.k8s.io/v1|0|ResourceSlice;csidrivers||storage.k8s.io/v1|0|CSIDriver;csinodes||storage.k8s.io/v1|0|CSINode;csistoragecapacities||storage.k8s.io/v1|1|CSIStorageCapacity;volumeattachments||storage.k8s.io/v1|0|VolumeAttachment;volumeattributesclasses|vac|storage.k8s.io/v1|0|VolumeAttributesClass;storageversionmigrations||storagemigration.k8s.io/v1|0|StorageVersionMigration'.split(';').map(l=>{const [plural,short,apiVersion,ns,kind]=l.split('|');return{plural,short,apiVersion,group:apiVersion.includes('/')?apiVersion.split('/')[0]:'',namespaced:ns==='1',kind,names:[plural,kind.toLowerCase(),...short.split(',').filter(Boolean)]}});
+const other=w=>{const [n,...g]=String(w).toLowerCase().split('.');return OTHERS.find(k=>k.names.includes(n)&&(!g.length||k.group===g.join('.')))};
 const fail=m=>{throw new Usage(m)};
 const Y=()=>globalThis.jsyaml;
 /* Leitura com as regras do go-yaml (YAML 1.1): yes, no, on, off, y e n sem aspas são booleanos e 0400 é octal. */
@@ -40,7 +43,7 @@ LAB.options=key=>(LAB.help?.commands[key]||[]).flatMap(i=>optionsIn(LAB.help.par
 LAB.option=name=>!!LAB.help?.parts.some(p=>optionsIn(p).includes(name));
 
 /* ---------- argumentos ---------- */
-const VALUE='namespace output selector filename image replicas port target-port name type labels env from-literal from-file from-env-file verb resource resource-name role clusterrole serviceaccount user group rule class schedule restart dry-run cascade grace-period timeout for tail container patch as as-group min max cpu cpu-percent requests limits containers from external-name tcp node-port clusterip cluster-ip protocol sort-by field-selector to-revision revision subresource context current-replicas default-backend annotation hard server-side field-manager min-available max-unavailable value description since show-kind-x type-x overrides template key cert docker-username docker-password docker-server load-balancer-ip kubeconfig keys pod-selector'.split(' ');
+const VALUE='kustomize namespace output selector filename image replicas port target-port name type labels env from-literal from-file from-env-file verb resource resource-name role clusterrole serviceaccount user group rule class schedule restart dry-run cascade grace-period timeout for tail container patch as as-group min max cpu cpu-percent requests limits containers from external-name tcp node-port clusterip cluster-ip protocol sort-by field-selector to-revision revision subresource context current-replicas default-backend annotation hard server-side field-manager min-available max-unavailable value description since show-kind-x type-x overrides template key cert docker-username docker-password docker-server load-balancer-ip kubeconfig keys pod-selector'.split(' ');
 const BOOL='all-namespaces no-headers show-labels watch force overwrite all ignore-not-found ignore-daemonsets delete-emptydir-data local command stdin tty rm quiet previous follow help expose record list save-config append-hash wait recursive show-kind containers-x client short windows-line-endings current minify raw flatten disable-eviction save server-print attach now timestamps edit'.split(' ');
 const SHORT={n:'namespace',o:'output',l:'selector',f:'filename',c:'container',A:'all-namespaces',w:'watch',i:'stdin',t:'tty',p:'previous',e:'env',h:'help',R:'recursive',q:'quiet',k:'kustomize'};
 function parse(words){
@@ -152,6 +155,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
   RoleBinding:['NAME ROLE AGE',b=>[b.metadata.name,refText(b.roleRef),A(b)],'USERS|GROUPS|SERVICEACCOUNTS',b=>['User','Group','ServiceAccount'].map(k=>subjects(b,k))],
   ClusterRoleBinding:['NAME ROLE AGE',b=>[b.metadata.name,refText(b.roleRef),A(b)],'USERS|GROUPS|SERVICEACCOUNTS',b=>['User','Group','ServiceAccount'].map(k=>subjects(b,k))],
   StorageClass:['NAME PROVISIONER RECLAIMPOLICY VOLUMEBINDINGMODE ALLOWVOLUMEEXPANSION AGE',c=>[c.metadata.name+(c.metadata.annotations?.['storageclass.kubernetes.io/is-default-class']==='true'?' (default)':''),c.provisioner,c.reclaimPolicy,c.volumeBindingMode,!!c.allowVolumeExpansion,A(c)]],
+  Endpoints:['NAME ENDPOINTS AGE',e=>{const l=(e.subsets||[]).flatMap(s=>s.ports.flatMap(p=>(s.addresses||[]).map(x=>x.ip+':'+p.port)));return[e.metadata.name,l.slice(0,3).join(',')+(l.length>3?` + ${l.length-3} more...`:'')||'<none>',A(e)]}],
   EndpointSlice:['NAME ADDRESSTYPE PORTS ENDPOINTS AGE',e=>[e.metadata.name,e.addressType,(e.ports||[]).map(p=>p.port).join(',')||'<unset>',e.endpoints.flatMap(x=>x.addresses).slice(0,3).join(',')+(e.endpoints.length>3?` + ${e.endpoints.length-3} more...`:'')||'<unset>',A(e)]],
   PriorityClass:['NAME|VALUE|GLOBAL-DEFAULT|AGE|PREEMPTIONPOLICY',c=>[c.metadata.name,c.value,!!c.globalDefault,A(c),c.preemptionPolicy||'PreemptLowerPriority']],
  };
@@ -163,7 +167,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
  }
 
  /* ---------- objetos: leitura e escrita ---------- */
- const need=w=>kindOf(w)||fail(`error: the server doesn't have a resource type "${w}"`);
+ const need=w=>kindOf(w)||(other(w)?note(other(w).plural):0)||fail(`error: the server doesn't have a resource type "${w}"`);
  const nsOf=(a,k)=>k&&!k.namespaced?'':a.one('namespace',ctx.namespace);
  const outside=(k,o)=>k.one+'/'+o.metadata.name;
  /** Aceita: tipo nome…, tipo/nome…, tipo,tipo e devolve [[tipo, nome|null]]. */
@@ -175,6 +179,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
  }
  // As mensagens do go-yaml para os erros mais comuns de digitação.
  const goError=m=>/tab characters/.test(m)?'found character that cannot start any token':/bad indentation of a mapping|mapping values/.test(m)?'mapping values are not allowed in this context':/colon is missed|implicit mapping|end of the stream/.test(m)?"could not find expected ':'":/bad indentation of a sequence|block sequence/.test(m)?'block sequence entries are not allowed in this context':m;
+ const old=l=>{if(l.some(x=>x[0].kind==='Endpoints'))C.warn('v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice');return l};
  function docs(text,file){
   let list;try{list=Y().loadAll(text,{schema:schema(),json:true}).filter(Boolean)}catch(e){const line=(e.mark?.line??0)+1;fail(`error: error parsing ${file}: error converting YAML to JSON: yaml: line ${line}: ${goError(String(e.reason||e.message).split('\n')[0])}`)}
   return list.flatMap(o=>o.kind==='List'?o.items||[]:[o]).map(o=>{
@@ -224,7 +229,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
   const args=a.pos.slice(1);
   if(a.F.filename)note('get -f');
   if(!args.length)fail('error: You must specify the type of resource to get. Use "kubectl api-resources" for a complete list of supported resources.');
-  const all=a.on('all-namespaces'),list=targets(args),f=a.one('output'),sel=a.one('selector')&&selector(a.one('selector')),errors=[];
+  const all=a.on('all-namespaces'),list=old(targets(args)),f=a.one('output'),sel=a.one('selector')&&selector(a.one('selector')),errors=[];
   const fields=a.one('field-selector')?.split(',').map(x=>/^([\w.]+)(!?=)=?(.*)$/.exec(x));
   const pick=o=>(!sel||matches(sel,o.metadata.labels))&&(!fields||fields.every(([,p,op,v])=>(String(p.split('.').reduce((x,q)=>x?.[q],o)??'')===v)===(op==='=')));
   const groups=[];
@@ -374,6 +379,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
    r.push(['Session Affinity:',x.sessionAffinity]);if(x.externalTrafficPolicy)r.push(['External Traffic Policy:',x.externalTrafficPolicy]);if(x.internalTrafficPolicy)r.push(['Internal Traffic Policy:',x.internalTrafficPolicy]);
    return[...lines(r),...events(s)];
   },
+  Endpoints(e){const ips=l=>(l||[]).map(x=>x.ip).join(',')||'<none>';return[...lines([...meta(e),...both(e)]),'Subsets:',...(e.subsets||[]).flatMap(s=>['  Addresses:\t'+ips(s.addresses),'  NotReadyAddresses:\t'+ips(s.notReadyAddresses),'  Ports:',...tabs([['    Name','Port','Protocol'],['    ----','----','--------'],...s.ports.map(p=>['    '+(p.name||'<unset>'),p.port,p.protocol])]),'']),...events(e)]},
   EndpointSlice(e){return[...lines([...meta(e),...both(e),['AddressType:',e.addressType]]),...(e.ports?.length?['Ports:',...tabs([['  Name','Port','Protocol'],['  ----','----','--------'],...e.ports.map(p=>['  '+(p.name||'<unset>'),p.port,p.protocol])])]:['Ports:\t<unset>']),...(e.endpoints.length?['Endpoints:',...e.endpoints.flatMap(x=>['  - Addresses:\t'+x.addresses.join(','),'    Conditions:','      Ready:\t'+x.conditions.ready,'    Hostname:\t<unset>',...(x.targetRef?[`    TargetRef:\t${x.targetRef.kind}/${x.targetRef.name}`]:[]),'    NodeName:\t'+(x.nodeName||'<unset>'),'    Zone:\t<unset>'])]:['Endpoints: <none>']),...events(e)]},
   Node(n){
    const pods=C.list('Pod').filter(p=>p.spec.nodeName===n.metadata.name&&!['Succeeded','Failed'].includes(p.status.phase)),sum=(l,r)=>pods.reduce((t,p)=>t+p.spec.containers.reduce((x,c)=>x+qty(c.resources?.[l]?.[r]),0),0),pc=(v,r)=>`${showQty(v,r==='cpu')} (${Math.floor(100*v/qty(n.status.allocatable[r]))}%)`,i=n.status.nodeInfo,beat=stamp(C.now()-20000);
@@ -414,7 +420,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
  function describe(a){
   const args=a.pos.slice(1);if(!args.length)fail('error: You must specify the type of resource to describe. Use "kubectl api-resources" for a complete list of supported resources.');
   const out=[],errors=[],sel=a.one('selector')&&selector(a.one('selector'));
-  for(const [k,name] of targets(args)){
+  for(const [k,name] of old(targets(args))){
    if(!DESCRIBE[k.kind])note('describe '+k.plural+(pt()?'. Use -o yaml.':'. Use -o yaml instead.'));
    const ns=a.on('all-namespaces')?null:nsOf(a,k);
    let found=name?[C.get(k.kind,ns,name)].filter(Boolean):C.list(k.kind,ns).filter(o=>!sel||matches(sel,o.metadata.labels));
@@ -448,7 +454,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
  const fromFiles=(a,io)=>Object.fromEntries([...(a.F['from-file']||[]).map(v=>{const m=/^([^=]+)=(.+)$/.exec(v),f=m?m[2]:v;return[m?m[1]:f.split('/').pop(),io.read(f)+'\n']}),...(a.F['from-env-file']||[]).flatMap(f=>io.read(f).split('\n').filter(x=>x.trim()&&!x.startsWith('#')).map(x=>[x.slice(0,x.indexOf('=')),x.slice(x.indexOf('=')+1)]))]);
  const wantName=(a,i,use)=>a.pos[i]||fail(`error: exactly one NAME is required, got 0\nSee 'kubectl ${use} --help' for usage.`);
  const must=(a,flag)=>a.one(flag)??fail(`error: required flag(s) "${flag}" not set`);
- const res=(a)=>{const r=a.many('resource').map(x=>{const [n,sub]=x.split('/'),k=kindOf(n);if(!k)fail(`the server doesn't have a resource type "${n}"`);return[k,sub]});return r};
+ const res=(a)=>{const r=a.many('resource').map(x=>{const [n,sub]=x.split('/'),k=kindOf(n)||other(n);if(!k)fail(`the server doesn't have a resource type "${n}"`);return[k,sub]});return r};
  function rulesFrom(a){
   const verbs=a.many('verb');if(!verbs.length)fail('error: at least one verb must be specified');
   for(const v of verbs)if(!['get','list','watch','create','update','patch','delete','deletecollection','use','bind','escalate','impersonate','*','approve','sign','proxy'].includes(v))C.warn(`'${v}' is not a standard resource verb`);
@@ -644,7 +650,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
   const args=a.pos.slice(1),i=args.findIndex((x,j)=>j>0&&(/=/.test(x)||/-$/.test(x))),spec=i<0?[]:args.slice(i),verb=field==='labels'?'label':'annotation';
   if(a.on('list')){const list=picked(a,args);return{txt:list.flatMap(([,o])=>Object.keys(o.metadata[field]||{}).sort().map(k=>k+'='+o.metadata[field][k])).join('\n')}}
   if(!spec.length)fail(`error: at least one ${verb} update is required`);
-  const list=picked(a,args.slice(0,i));if(!list.length)fail(`error: resource(s) were provided, but no name was specified`);
+  const list=picked(a,args.slice(0,i));if(!list.length){if(a.on('all')||a.F.selector)return{txt:''};fail(`error: resource(s) were provided, but no name was specified`)}
   return each(list.map(x=>[x]),([[k,o]])=>{
    const m={...o.metadata[field]},was=JSON.stringify(m);let gone=false;const notes=[];
    for(const s of spec){
@@ -720,10 +726,21 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
   return done([...warn,...out].join('\n'),errors);
  }
  const tpl=o=>o.kind==='Pod'?o:o.kind==='CronJob'?o.spec.jobTemplate.spec.template:o.spec?.template;
+ /** set subject acrescenta contas a um vínculo que já existe. */
+ function subject(a){
+  const add=subjectsFrom(a);if(!add.length)fail('error: you must specify at least one value of user, group or serviceaccount');
+  return each(picked(a,a.pos.slice(2)).map(x=>[x]),([[k,o]])=>{
+   if(!/Binding$/.test(k.kind))fail('error: setting subjects is not supported for '+k.plural);
+   const list=o.subjects||[],id=s=>[s.kind,s.namespace||'',s.name].join('/'),fresh=add.filter(s=>!list.some(x=>id(x)===id(s)));if(!fresh.length)return'';
+   o.subjects=[...list,...fresh];return change(a,k,o,'subjects updated');
+  });
+ }
  function set(a){
   const what=a.pos[1],args=a.pos.slice(2),i=args.findIndex(x=>/^[^/]+=|-$/.test(x)||/=/.test(x)),spec=i<0?[]:args.slice(i);
+  if(what==='subject')return subject(a);
   if(!['image','resources','env','serviceaccount','sa','selector'].includes(what))fail(`error: unknown command "${a.pos.slice(1).join(' ')}"\nSee 'kubectl set -h' for help and examples`);
   const names=what==='serviceaccount'||what==='sa'?args.slice(0,-1):i<0?args:args.slice(0,i),list=picked(a,names);
+  if(!list.length&&(a.on('all')||a.F.selector))return{txt:''};
   if(!list.length)fail('error: one or more resources must be specified as <resource> <name> or <resource>/<name>');
   return each(list.map(x=>[x]),([[k,o]])=>{
    const t=tpl(o),all=t?[...t.spec.containers,...(t.spec.initContainers||[])]:[];
@@ -887,7 +904,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
   const who=a.one('as')?{user:a.one('as'),groups:a.many('as-group')}:{user:'kubernetes-admin',groups:['system:masters']},ns=a.on('all-namespaces')?'':a.one('namespace',ctx.namespace);
   if(a.on('list'))note('auth can-i --list');
   const verb=a.pos[2],what=a.pos[3];if(!verb||!what)fail('error: you must specify two arguments: verb resource or verb resource/resourceName.\nSee \'kubectl auth can-i -h\' for help and examples.');
-  const [r,name=a.pos[4]||'']=what.split('/'),k=kindOf(r)||(verb==='*'&&what==='*'?{plural:'*',group:'*',namespaced:true}:null);
+  const [r,name=a.pos[4]||'']=what.split('/'),k=kindOf(r)||other(r)||(verb==='*'&&what==='*'?{plural:'*',group:'*',namespaced:true}:null);
   const out=[];if(!k)out.push(`Warning: the server doesn't have a resource type '${r}'`,'');else if(!k.namespaced&&ns&&k.plural!=='*')out.push(`Warning: resource '${k.plural}' is not namespace scoped${k.group?` in group '${k.group}'`:''}`,'');
   const ok=k?C.can(who,verb,k,k.namespaced?ns:'',{name,sub:a.one('subresource')||''}):who.groups.includes('system:masters');out.push(ok?'yes':'no');return{txt:out.join('\n'),err:ok?0:1};
  }
@@ -937,7 +954,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
    return`${outside(k,o)} condition met`;
   });
  }
- const resources=a=>({txt:table(['NAME','SHORTNAMES','APIVERSION','NAMESPACED','KIND'],KINDS.filter(k=>a.one('namespaced')===undefined).slice().sort((x,y)=>x.group===y.group?(x.plural<y.plural?-1:1):x.group<y.group?-1:1).map(k=>[k.plural,k.names.filter(n=>n!==k.kind.toLowerCase()).join(','),k.apiVersion,k.namespaced,k.kind]),a.on('no-headers'))});
+ const resources=a=>({txt:table(['NAME','SHORTNAMES','APIVERSION','NAMESPACED','KIND'],[...KINDS.map(k=>({...k,short:k.names.filter(n=>n!==k.kind.toLowerCase()&&n!==k.plural&&n.length<=6).join(',')})),...OTHERS].sort((x,y)=>x.group===y.group?(x.plural<y.plural?-1:1):x.group<y.group?-1:1).map(k=>[k.plural,k.short,k.apiVersion,k.namespaced,k.kind]),a.on('no-headers'))});
 
  const VERBS={get,describe,create,run,expose,apply,replace,edit,patch,scale,set,autoscale,rollout,delete:remove,logs,exec,top,auth,config,explain,wait,label:a=>marks(a,'labels'),annotate:a=>marks(a,'annotations'),taint,cordon:a=>cordon(a,true),uncordon:a=>cordon(a,false),drain,
   'api-resources':resources,'cluster-info':()=>({txt:'Kubernetes control plane is running at https://192.168.1.10:6443\nCoreDNS is running at https://192.168.1.10:6443/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy\n\nTo further debug and diagnose cluster problems, use \'kubectl cluster-info dump\'.'}),
@@ -957,9 +974,12 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
  function run_(words,io={}){
   try{
    LAB.pt=pt();const asked=help(words);if(asked)return asked;
+   if(words[0]==='top')words=words.map(w=>w==='--containers'?'--containers=true':w);
    const a=parse(words),verb=a.pos[0];
+   if(a.F.kustomize)note('-k (Kustomize)');
+   if(a.F.filename&&['describe','edit','expose','patch','scale','label','annotate','set','rollout','autoscale'].includes(verb))note(verb+' -f');
    if(!verb)return{txt:pt()?'kubectl controla o cluster. Ex.: kubectl get pods -A':'kubectl controls the cluster. Example: kubectl get pods -A'};
-   if(!VERBS[verb])return{txt:['attach','cp','port-forward','proxy','debug','diff','kustomize','plugin','certificate','completion','alpha','options'].includes(verb)?(pt()?'Este laboratório não simula: kubectl ':'Not simulated in this lab: kubectl ')+verb:`error: unknown command "${verb}" for "kubectl"`,err:1};
+   if(!VERBS[verb])return{txt:['attach','cp','port-forward','proxy','debug','diff','kustomize','plugin','certificate','completion','alpha','options','kuberc','api-versions'].includes(verb)?(pt()?'Este laboratório não simula: kubectl ':'Not simulated in this lab: kubectl ')+verb:`error: unknown command "${verb}" for "kubectl"`,err:1};
    C.warnings.length=0;
    const r=VERBS[verb](a,{read:n=>fail(`error: the path "${n}" does not exist`),...io});
    return C.warnings.length?{...r,txt:[...new Set(C.warnings)].map(w=>'Warning: '+w).concat(r.txt||[]).join('\n')}:r;

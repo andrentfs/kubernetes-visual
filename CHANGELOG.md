@@ -10,6 +10,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 - The simulated cluster changes with each command: `create`, `apply`, `edit`, `patch`, `set`, `scale`, `rollout`, `label`, `taint`, `drain`, `auth can-i`, `exec` and more. Output matches kubectl v1.37 in 330 recorded commands.
 - Add `--help` to any command, or type `kubectl help`, to read the kubectl v1.37 help with its examples. Tab suggests the options of each command.
 - `kubectl explain` shows the description, type and accepted values of each field.
+- `kubectl get endpoints`, `set subject` and headless Services work in practice exams. Pod addresses are always valid.
 - Edit files with common vim keys, paste heredocs, use pipes with `grep`, `awk`, `cut` and `sed`, and connect to a node with `ssh`.
 - A running exam continues after a reload. Lab progress is part of the backup, and older backups still work.
 

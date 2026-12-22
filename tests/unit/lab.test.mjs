@@ -125,3 +125,34 @@ test(`laboratório · explain: mesma página do kubectl ${official.version}`, ()
   const s = LAB.session();
   for (const [path, text] of official.explain) assert.equal(s.exec('kubectl explain ' + path).txt.trimEnd(), text, path);
 });
+
+test('laboratório · endpoints, set subject e tipos conhecidos respondem como o kubectl real', () => {
+  const s = LAB.session(), out = c => s.exec(c).txt;
+  for (const c of ['create ns e', 'create deploy web --image=nginx --replicas=2 -n e', 'expose deploy web --port=80 -n e', 'create svc clusterip lost --tcp=80 -n e', 'create svc clusterip head --clusterip=None -n e']) assert.ok(!s.exec('kubectl ' + c).err, c);
+  const ips = [...s.C.list('Pod', 'e')].map(p => p.status.podIP);
+  assert.equal(out('k get ep -n e').replace(/ +/g, ' ').replace(/ \d+s/g, ' AGE'), `Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice\nNAME ENDPOINTS AGE\nhead <none> AGE\nlost <none> AGE\nweb ${ips.map(i => i + ':80').join(',')} AGE`);
+  assert.match(out('k describe ep web -n e'), /Subsets:\n  Addresses: +[\d.,]+\n  NotReadyAddresses:  <none>\n  Ports:\n    Name     Port  Protocol\n    ----     ----  --------\n    <unset>  80    TCP\n\nEvents:  <none>/);
+  out('k delete svc web -n e');
+  assert.doesNotMatch(out('k get ep -n e'), /web/);
+  out('k create rolebinding b --clusterrole=view --user=u');
+  assert.equal(out('k set subject rolebinding b --serviceaccount=e:s --group=g'), 'rolebinding.rbac.authorization.k8s.io/b subjects updated');
+  assert.equal(out('k auth can-i list pods --as=system:serviceaccount:e:s'), 'yes');
+  assert.match(out('k create clusterrole r --verb=get --resource=csr --dry-run=client -o yaml'), /certificates\.k8s\.io\n  resources:\n  - certificatesigningrequests/);
+  assert.match(out('k get rc'), /não simula|not simulated/i);
+});
+
+test('laboratório · IPs de pod válidos e sem repetição, mesmo depois de muitos', () => {
+  const s = LAB.session(), ips = () => [...s.C.list('Pod')].filter(p => !p.spec.hostNetwork && p.status.podIP).map(p => p.status.podIP);
+  s.exec('kubectl create deployment a --image=nginx --replicas=20');
+  for (let i = 0; i < 16; i++) s.exec('kubectl rollout restart deployment a');
+  assert.ok(ips().length >= 20);
+  assert.equal(new Set(ips()).size, ips().length);
+  for (const ip of ips()) { assert.match(ip, /^10\.244\.[12]\.\d+$/); assert.ok(+ip.split('.')[3] <= 254, ip); }
+});
+
+test('laboratório · nenhum exemplo da ajuda oficial derruba o terminal', () => {
+  const s = LAB.session(), { commands, parts } = LAB.help;
+  let n = 0;
+  for (const ids of Object.values(commands)) for (const line of ids.map(i => parts[i]).join('\n').split('\n').map(l => l.trim()).filter(l => /^kubectl /.test(l))) { n++; assert.doesNotThrow(() => s.exec(line), line); }
+  assert.ok(n > 300);
+});

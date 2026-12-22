@@ -27,6 +27,7 @@ const KINDS=[
  ['clusterroles','ClusterRole','rbac.authorization.k8s.io/v1',0,'clusterrole'],
  ['clusterrolebindings','ClusterRoleBinding','rbac.authorization.k8s.io/v1',0,'clusterrolebinding'],
  ['storageclasses','StorageClass','storage.k8s.io/v1',0,'sc storageclass'],
+ ['endpoints','Endpoints','v1',1,'ep','endpoint'],
  ['endpointslices','EndpointSlice','discovery.k8s.io/v1',1,'endpointslice'],
  ['priorityclasses','PriorityClass','scheduling.k8s.io/v1',0,'pc priorityclass'],
 ].map(([plural,kind,apiVersion,namespaced,names])=>{
@@ -60,7 +61,9 @@ function expr({key,operator,values=[]},labels){
 const has=(labels,sel)=>!!sel&&Object.keys(sel).length>0&&Object.entries(sel).every(([k,v])=>labels?.[k]===String(v));
 // Alfabeto que o Kubernetes usa em nomes gerados: sem vogais nem caracteres parecidos.
 const ALPHA='bcdfghjklmnpqrstvwxz2456789';
-function hash(text){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h}
+// Os controllers pedem os mesmos nomes a cada volta: guardar o resultado deixa a montagem do cluster bem mais rápida.
+const HASHES=new Map();
+function hash(text){let h=HASHES.get(text);if(h!==undefined)return h;h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)>>>0}if(HASHES.size>20000)HASHES.clear();HASHES.set(text,h);return h}
 function code(seed,n){let h=hash(seed),out='';while(out.length<n){out+=ALPHA[h%ALPHA.length];h=Math.imul(h^(h>>>13),0x5bd1e995)>>>0;h^=out.length*2654435761>>>0;h>>>=0}return out}
 
 /* ---------- validação ---------- */
@@ -142,7 +145,7 @@ function validate(k,o,old){
   checkPodSpec(s.jobTemplate?.spec?.template?.spec,'spec.jobTemplate.spec.template.spec',out);
  }
  if(k.kind==='Service'){
-  if(!s.ports?.length&&s.type!=='ExternalName')out.push('spec.ports: Required value');
+  if(!s.ports?.length&&s.type!=='ExternalName'&&s.clusterIP!=='None')out.push('spec.ports: Required value');
   (s.ports||[]).forEach((p,i)=>{
    if(!(p.port>0&&p.port<65536))out.push(`spec.ports[${i}].port: Invalid value: ${p.port??0}: must be between 1 and 65535, inclusive`);
    if(s.ports.length>1&&!p.name)out.push(`spec.ports[${i}].name: Required value`);
@@ -278,7 +281,8 @@ function process(c,app){
 /* ---------- cluster ---------- */
 function cluster({now=()=>Date.now(),seed='lab'}={}){
  const store=new Map(),order=new Map();
- let rv=100,uid=0,ips=1,svcIp=20,nodePort=30100,quiet=false;
+ let rv=100,uid=0,svcIp=20,nodePort=30100,quiet=false;
+ const ips={};
  const iso=t=>new Date(t).toISOString().replace(/\.\d+Z$/,'Z'),key=(kind,ns,name)=>kind+'/'+(byKind[kind].namespaced?ns:'')+'/'+name;
  const C={images:{},hosts:{},usage:{},log:{},warnings:[],warn:m=>{C.warnings.push(m)},KINDS,kindOf};
  const rand=n=>code(seed+':'+uid+':'+rv,n);
@@ -566,7 +570,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   if(pr.httpGet&&(a.paths||(a.port&&['nginx','httpd'].includes(a.log)?['/','/index.html']:null))&&!(a.paths||['/','/index.html']).includes(act.path))return'HTTP probe failed with statuscode: 404';
   return null;
  }
- C.podIP=(node)=>{const i=all('Node').findIndex(n=>n.metadata.name===node);return`10.244.${i}.${++ips+1}`};
+ C.podIP=(node)=>{const i=all('Node').findIndex(n=>n.metadata.name===node);let n=ips[i]||1;const used=new Set(all('Pod').map(p=>p.status?.podIP));do n=n>=254?2:n+1;while(used.has(`10.244.${i}.${n}`));ips[i]=n;return`10.244.${i}.${n}`};
  function run(p){
   const n=raw('Node','',p.spec.nodeName),t=iso(now());
   if(!n)return;
@@ -574,7 +578,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   const st=p.status,was=JSON.stringify([st.containerStatuses,st.phase]);
   set(st,'startTime',t);st.hostIP=n.status.addresses.find(x=>x.type==='InternalIP').address;st.hostIPs=[{ip:st.hostIP}];
   const problem=mountProblem(p),spec=p.spec;
-  if(!problem)set(st,'podIP',spec.hostNetwork?st.hostIP:C.podIP(p.spec.nodeName));
+  if(!problem&&!st.podIP)st.podIP=spec.hostNetwork?st.hostIP:C.podIP(p.spec.nodeName);
   if(st.podIP)st.podIPs=[{ip:st.podIP}];
   const prev=Object.fromEntries([...(st.containerStatuses||[]),...(st.initContainerStatuses||[])].map(x=>[x.name,x]));
   const make=(c,s)=>{
@@ -795,6 +799,16 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
     metadata:{creationTimestamp:k?.metadata.creationTimestamp||s.metadata.creationTimestamp,generateName:s.metadata.name+'-',labels:{...s.metadata.labels,'endpointslice.kubernetes.io/managed-by':'endpointslice-controller.k8s.io','kubernetes.io/service-name':s.metadata.name},name,namespace:s.metadata.namespace,ownerReferences:[owner(s,'Service')],resourceVersion:k?.metadata.resourceVersion||String(++rv),uid:k?.metadata.uid||mint()},ports:pods.length?ports:null};
    store.set(key('EndpointSlice',s.metadata.namespace,name),e);keep.add(name);
   }
+  // v1 Endpoints: o mesmo conteúdo, no formato antigo que o kubectl get endpoints ainda lê.
+  const live=new Set();
+  for(const s of all('Service')){
+   const own=all('EndpointSlice',s.metadata.namespace).filter(e=>e.metadata.labels['kubernetes.io/service-name']===s.metadata.name),core=s.metadata.name==='kubernetes'&&s.metadata.namespace==='default';
+   if(!own.length)continue;
+   const at=key('Endpoints',s.metadata.namespace,s.metadata.name),item=x=>({ip:x.addresses[0],...(x.nodeName?{nodeName:x.nodeName}:{}),...(x.targetRef?{targetRef:x.targetRef}:{})}),list=ready=>own[0].endpoints.filter(x=>x.conditions.ready===ready).map(item),yes=list(true),no=list(false);
+   live.add(at);store.set(at,{apiVersion:'v1',kind:'Endpoints',metadata:{...(core?{}:{annotations:{'endpoints.kubernetes.io/last-change-trigger-time':s.metadata.creationTimestamp}}),creationTimestamp:s.metadata.creationTimestamp,labels:core?{'endpointslice.kubernetes.io/skip-mirror':'true'}:{...s.metadata.labels,'endpoints.kubernetes.io/managed-by':'endpoint-controller'},name:s.metadata.name,namespace:s.metadata.namespace,resourceVersion:s.metadata.resourceVersion,uid:s.metadata.uid.replace(/^./,'d')},
+    ...((yes.length||no.length)&&(own[0].ports||[]).length?{subsets:[{...(yes.length?{addresses:yes}:{}),...(no.length?{notReadyAddresses:no}:{}),ports:own[0].ports.map(p=>({...(p.name?{name:p.name}:{}),port:p.port,protocol:p.protocol}))}]}:{})});
+  }
+  for(const at of [...store.keys()])if(store.get(at).kind==='Endpoints'&&!live.has(at))store.delete(at);
  }
  C.endpoints=s=>all('EndpointSlice',s.metadata.namespace).filter(e=>e.metadata.labels['kubernetes.io/service-name']===s.metadata.name).flatMap(e=>e.endpoints.filter(x=>x.conditions.ready).flatMap(x=>(e.ports||[]).map(p=>x.addresses[0]+':'+p.port)));
  const target=h=>raw(h.spec.scaleTargetRef.kind,h.metadata.namespace,h.spec.scaleTargetRef.name);
@@ -856,7 +870,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
     for(const o of all('PodDisruptionBudget'))pdb(o);
     for(const q of all('ResourceQuota')){const live=all('Pod',q.metadata.namespace).filter(active);q.status={hard:clone(q.spec.hard),used:Object.fromEntries(Object.keys(q.spec.hard||{}).map(r=>[r,showQty(use(r,live,q.metadata.namespace),/cpu$/.test(r))]))}}
     const after=JSON.stringify([...store.values()].filter(o=>o.kind!=='Event').map(o=>[o.metadata.uid,o.metadata.annotations,o.spec,o.status&&{...o.status,conditions:o.status.conditions?.map(c=>[c.type,c.status,c.reason])}]));
-    if(before===after)break;
+if(before===after)break;
    }
   }finally{busy=false}
  };
