@@ -549,7 +549,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
   const image=a.one('image')||fail('error: required flag(s) "image" not set'),name=a.pos[1]||fail('error: NAME is required for run'),extra=a.tail||a.pos.slice(2);
   const labels=a.one('labels')?labelMap(a.one('labels')):{run:name},port=a.one('port');
   const o={apiVersion:'v1',kind:'Pod',metadata:{labels,name},spec:{containers:[{...(extra.length?{[a.on('command')?'command':'args']:extra}:{}),...(a.F.env?{env:envList(a.F.env)}:{}),image,name,...(port?{ports:[{containerPort:+port}]}:{}),resources:{},...(a.on('stdin')?{stdin:true,stdinOnce:true}:{}),...(a.on('tty')?{tty:true}:{})}],dnsPolicy:'ClusterFirst',restartPolicy:a.one('restart','Always')},status:{}};
-  if(a.F.overrides){let over;try{over=JSON.parse(a.one('overrides'))}catch{fail(`error: Invalid JSON Patch`)}if(a.one('override-type','merge')!=='merge')note('--override-type='+a.one('override-type'));Object.assign(o,plainMerge(o,over));for(const c of o.spec.containers||[])c.resources=c.resources||{}}
+  if(a.F.overrides){let over;try{over=JSON.parse(a.one('overrides'))}catch{fail(`error: Invalid JSON Patch`)}if(a.one('override-type','merge')!=='merge')note('--override-type='+a.one('override-type'));const merged=plainMerge(o,over);o.metadata=merged.metadata;o.spec=merged.spec;for(const c of o.spec.containers||[])c.resources=c.resources||{}}
   if(!['Always','OnFailure','Never'].includes(o.spec.restartPolicy))fail(`error: invalid restart policy: ${o.spec.restartPolicy}, valid values are: Always, OnFailure, Never`);
   if(a.on('expose')&&!port)fail('error: --port must be set when exposing a service');
   if(a.on('rm')||a.on('stdin')&&extra.length){

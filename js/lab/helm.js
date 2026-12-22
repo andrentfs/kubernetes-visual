@@ -215,7 +215,9 @@ LAB.helm=function({C,K,fs,shell,say,help,ns:current,refused}){
   show(a,ns,[what,ref]){if(!['values','chart'].includes(what))note('helm show '+(what||''));if(!ref)fail(`Error: "helm show ${what}" requires 1 argument\n\nUsage:  helm show ${what} [CHART] [flags]`);const c=find(ref,a);return what==='values'?c.values:LAB.dump(c.meta)+'\n'},
   list(a,ns){
    const by=new Map();for(const r of all(a.f['all-namespaces']?null:ns))by.set(r.namespace+'/'+r.name,r);
-   const re=a.one('filter')&&new RegExp(a.one('filter')),rows=[...by.values()].filter(r=>(!re||re.test(r.name))).sort((x,y)=>x.name<y.name?-1:1);
+   // --filter é uma expressão regular; aqui valem texto, ^, $ e .*
+   const want=a.one('filter')||'';if(!/^\^?(?:[\w-]|\.\*)*\$?$/.test(want))note('--filter '+want);
+   const seek=(want[0]==='^'?'':'*')+want.replace(/^\^|\$$/g,'').replace(/\.\*/g,'*')+(want.endsWith('$')?'':'*'),rows=[...by.values()].filter(r=>LAB.wild(seek,r.name)).sort((x,y)=>x.name<y.name?-1:1);
    if(a.f.short)return rows.map(r=>r.name).join('\n');
    const data=rows.map(r=>({app_version:r.chart.appVersion,chart:title(r),name:r.name,namespace:r.namespace,revision:String(r.revision),status:r.status,updated:full(r.at)}));
    return out(data,a)??pad([['NAME','NAMESPACE','REVISION','UPDATED','STATUS','CHART','APP VERSION'],...data.map(r=>[r.name,r.namespace,r.revision,r.updated,r.status,r.chart,r.app_version])]);
@@ -286,7 +288,7 @@ LAB.helm=function({C,K,fs,shell,say,help,ns:current,refused}){
    const words=args.filter(a=>!a.startsWith('-')&&a!=='help');
    if(!args.length||args.some(a=>a==='--help'||a==='-h')||args[0]==='help'||['repo','search','show','get'].includes(args[0])&&args.length===1)return help(['helm',...words.map((w,i)=>i?w:ALIAS[w]||w)]);
    const cmd=ALIAS[words[0]]||words[0];
-   if(!Object.hasOwn(DO,cmd||''))return new RegExp('^\\s+'+(words[0]||'')+'\\s','m').test(help(['helm']).txt)?note('helm '+words[0]):fail(`Error: unknown command ${JSON.stringify(words[0]||'')} for "helm"\nRun 'helm --help' for usage.`);
+   if(!Object.hasOwn(DO,cmd||''))return LAB.listed(help(['helm']).txt,words[0])?note('helm '+words[0]):fail(`Error: unknown command ${JSON.stringify(words[0]||'')} for "helm"\nRun 'helm --help' for usage.`);
    const a=parse([cmd,...args.slice(args.indexOf(words[0])+1),...args.slice(0,args.indexOf(words[0]))]),off=refused();
    if(off&&!['repo','search','show','pull','template','version'].includes(cmd))fail('Error: kubernetes cluster unreachable: Get "https://192.168.1.10:6443/version": dial tcp 192.168.1.10:6443: connect: connection refused');
    C.warnings.length=0;return{txt:DO[cmd](a,a.one('namespace')||current(),a.pos.slice(1))};

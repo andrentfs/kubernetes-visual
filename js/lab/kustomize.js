@@ -101,7 +101,9 @@ LAB.kustomize=function(fs,root,t){
    add({o:{apiVersion:'v1',...(Object.keys(data).length?{data}:{}),kind,metadata:meta,...(kind==='Secret'?{type:g.type||'Opaque'}:{})},names:[g.name],hash:!(k.generatorOptions?.disableNameSuffixHash||g.options?.disableNameSuffixHash)});
   }
   // patches
-  const by=(target,x)=>(!target.kind||target.kind===x.o.kind)&&(!target.name||x.names.some(n=>new RegExp('^(?:'+target.name+')$').test(n)))&&(!target.namespace||target.namespace===x.o.metadata.namespace)&&(!target.labelSelector||target.labelSelector.split(',').every(l=>{const [a,b]=l.split('=');return x.o.metadata.labels?.[a]===b}));
+  // O nome do alvo é uma expressão regular; aqui valem texto e .*
+  const named=(want,n)=>{if(!/^(?:[\w-]|\.\*|\.(?=\w))*$/.test(want))t.note('patches.target.name: '+want);return LAB.wild(want.replace(/\.\*/g,'*'),n)};
+  const by=(target,x)=>(!target.kind||target.kind===x.o.kind)&&(!target.name||x.names.some(n=>named(target.name,n)))&&(!target.namespace||target.namespace===x.o.metadata.namespace)&&(!target.labelSelector||target.labelSelector.split(',').every(l=>{const [a,b]=l.split('=');return x.o.metadata.labels?.[a]===b}));
   const strategic=(p,target)=>{
    const hit=target?list.filter(x=>by(target,x)):list.filter(x=>x.o.kind===p.kind&&x.names.includes(p.metadata?.name));
    if(!hit.length&&!target)t.fail(`error: no resource matches strategic merge patch "${p.kind}.${String(p.apiVersion).split('/').reverse().join('.')}/${p.metadata?.name}.${p.metadata?.namespace||'[noNs]'}": no matches for Id ${p.kind}.${String(p.apiVersion).split('/').reverse().join('.')}/${p.metadata?.name}.${p.metadata?.namespace||'[noNs]'}; failed to find unique target for patch ${p.kind}.${String(p.apiVersion).split('/').reverse().join('.')}/${p.metadata?.name}.${p.metadata?.namespace||'[noNs]'}`);
