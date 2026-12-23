@@ -14,7 +14,7 @@
     const podNames=s.pods.filter(p=>!p.gone).map(p=>p.name);
     if(!lab||s.id!=='10'||s.revision){
       list.push('get pods','get pods -o wide','get pods --show-labels','get pods -A',
-        'get nodes','get events','get services','get services -o wide','get endpointslices','get all');
+        'get nodes','get events','get services','get services -o wide','get endpointslices','get all','top pods','top nodes');
       for(const p of podNames){
         list.push('get pods '+p,'describe pods '+p,'logs '+p,'logs '+p+' --previous');
         if(lab)list.push('get pods '+p+' -o yaml','exec '+p+' -- curl http://web');
@@ -31,7 +31,7 @@
       for(const kind of ['deployments','replicasets','pvc','configmaps','secrets','networkpolicies','namespaces','ingress','jobs','daemonsets'])list.push('get '+kind);
       for(const d of Object.keys(s.deps))list.push('describe deployments '+d,'rollout status deployment/'+d);
       for(const n of s.nodes)list.push('describe nodes '+n.name);
-      list.push('version','top pods','top nodes','auth can-i list pods','get pods -n kube-system');
+      list.push('version','auth can-i list pods','get pods -n kube-system');
     }
     const vocabulary=list.map(prefix);
     if(!lab)vocabulary.push('vim','vi','jq','help jq','help jsonpath','kubectl explain pod.status.phase','kubectl explain pod.spec.containers','kubectl explain deployment.spec.replicas');

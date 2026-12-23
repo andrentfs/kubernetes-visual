@@ -4,6 +4,9 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Incident lab
+- `kubectl top pods` and `kubectl top nodes` work in the incidents, with `--sort-by` and `-l`. Pods that are not running have no metrics, as in a cluster. In the Pending case, compare usage with requests: the nodes are almost idle and the pod still doesn't fit.
+
 ### Sharing
 - Share the step you are on with the new button next to the diagram controls. The link opens the lesson at that step, and WhatsApp and LinkedIn can show the lesson title and its diagram instead of the generic image.
 

@@ -40,7 +40,7 @@
  [[pod,events],'Last State: Terminated  Reason: OOMKilled  Exit Code: 137','State: Running  Restarts: 0'],
  [[pod,'describe deployments web'],'Limits: memory 128Mi','Limits: memory 256Mi'],
  test(logs,'Batch interrupted at 180Mi','Batch completed • peak 180Mi'),
- status('web-1   0/1   CrashLoopBackOff   4')],{status:'CrashLoopBackOff',control:2});
+ status('web-1   0/1   CrashLoopBackOff   4')],{status:'CrashLoopBackOff',control:2,use:{'web-1':[140,180]}});
  add('06','sched-1',
  'O pod aguarda um node|The pod is waiting for a node',
  'O perfil validado precisa de 500m. Cada node tem 1 CPU livre.|The validated profile needs 500m. Each node has 1 free CPU.',
@@ -50,7 +50,7 @@
  event('Warning  FailedScheduling  pod/web-1  0/2 nodes are available: 2 Insufficient cpu','Normal  Scheduled  pod/web-1  Assigned to node-1'),
  [[pod,'describe deployments web'],'Requests: cpu 4','Requests: cpu 500m'],
  status('web-1   0/1   Pending   0   <none>',run+'   node-1'),
- [['describe nodes node-1'],'Allocatable: 2 CPU • requested: 1 CPU','Allocatable: 2 CPU • requested: 1500m']],{status:'Pending'});
+ [['describe nodes node-1'],'Allocatable: 2 CPU • requested: 1 CPU','Allocatable: 2 CPU • requested: 1500m']],{status:'Pending',use:{'web-1':[310,64]}});
  add('07','storage-1',
  'O contêiner fica em criação|The container is stuck creating',
  'O arquivo esperado é /etc/web/app.ini.|The app expects /etc/web/app.ini.',

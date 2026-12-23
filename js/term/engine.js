@@ -794,6 +794,36 @@ function manifests(s,resource,target,f){
  }
  return {txt:lines.join('\n'),observations};
 }
+/* Uso atual nos incidentes (ADR-011). Mensagens e colunas do kubectl v1.37. Só pod em execução tem métrica, e
+   o consumo não é o pedido: no caso 06 os nodes têm CPU ociosa e mesmo assim o pod não cabe. */
+const LAB_USE={'web-1':[12,38],'web-2':[11,37],'web-3':[14,36],db:[18,96],teste:[1,2]};
+function incidentTop(s,f,resource,target){
+ const by=f.kv['sort-by'];
+ if(by!==undefined&&!['cpu','memory'].includes(by))return {txt:'error: --sort-by accepts only cpu or memory',err:1};
+ if(s.id==='16'&&!s.revision)return {txt:'error: Metrics API not available',err:1};
+ const up=p=>p.status==='Running';
+ const use=p=>s.scenario.use?.[p.name]||LAB_USE[p.name]||[10,32];
+ const sorted=(rows,memory)=>by?rows.sort((a,b)=>parseInt(b[by==='cpu'?1:memory])-parseInt(a[by==='cpu'?1:memory])):rows;
+ if(resource==='nodes'){
+  const names=['node-1','node-2'].filter(n=>!target||n===target);
+  if(!names.length)return {txt:`Error from server (NotFound): nodemetrics.metrics.k8s.io "${target}" not found`,err:1};
+  const down=n=>s.id==='09'&&!s.revision&&n==='node-1';
+  if(target&&down(target))return {txt:`Error from server (NotFound): nodemetrics.metrics.k8s.io "${target}" not found`,err:1};
+  const rows=names.filter(n=>!down(n)).map(n=>{
+   const own=s.pods.filter(p=>up(p)&&p.node===n).map(use);
+   const cpu=own.reduce((sum,x)=>sum+x[0],n==='node-1'?104:96),mem=own.reduce((sum,x)=>sum+x[1],n==='node-1'?1080:1012);
+   return [n,cpu+'m',Math.floor(cpu/20)+'%',mem+'Mi',Math.floor(mem*100/3900)+'%'];
+  });
+  // Como no kubectl, o node sem métrica vai para o fim.
+  return {txt:table([...sorted(rows,3),...names.filter(down).map(n=>[n,...Array(4).fill('<unknown>')])],['NAME','CPU(cores)','CPU(%)','MEMORY(bytes)','MEMORY(%)'])};
+ }
+ const pods=s.pods.filter(p=>(!target||p.name===target)&&(!f.l||matchSel(p.labels,f.l)));
+ const running=pods.filter(up);
+ if(target&&!running.length)return {txt:`Error from server (NotFound): podmetrics.metrics.k8s.io "default/${target}" not found`,err:1};
+ if(!pods.length)return {txt:'No resources found in default namespace.'};
+ if(!running.length)return {txt:`error: Metrics not available for pod default/${pods[0].name}, age: 2m13.417263s`,err:1};
+ return {txt:table(sorted(running.map(p=>{const [cpu,mem]=use(p);return [p.name,cpu+'m',mem+'Mi']}),2),['NAME','CPU(cores)','MEMORY(bytes)'])};
+}
 function incidentQuery(s,verb,f,argv){
  const [kind,name]= (f.rest[1]||'').split('/');
  const resource=RT[kind], target=name||f.rest[2];
@@ -806,7 +836,7 @@ function incidentQuery(s,verb,f,argv){
   else return unsupported();
   f.l=null;
  }
- if(f.l && !(verb==='get'&&(resource==='pods'||resource==='endpointslices'&&/^kubernetes\.io\/service-name=.+$/.test(f.l))))return unsupported();
+ if(f.l && !(verb==='top'&&resource==='pods'||verb==='get'&&(resource==='pods'||resource==='endpointslices'&&/^kubernetes\.io\/service-name=.+$/.test(f.l))))return unsupported();
  let details;
  if(!f.l&&!f.all&&!f.labels&&(!f.o||f.o==='wide')){
    const response=caseQuery(s,verb,f,argv);
@@ -816,6 +846,7 @@ function incidentQuery(s,verb,f,argv){
  if(s.id==='10'&&!s.revision)return {txt:'The connection to the server :6443 was refused',err:1};
  if(verb==='auth')return canI(s,f);
  if(f.kv.as)return {txt:'Forbidden',err:1};
+ if(verb==='top'&&['pods','nodes'].includes(resource)&&!f.o&&!f.all&&(!f.ns||f.ns==='default'))return incidentTop(s,f,resource,target);
  if(f.ns&&f.ns!=='default')return err404(resource,target||'');
  if(verb==='exec'&&s.id==='12'&&!s.revision&&argv.at(-1)==='http://web')return {txt:'curl: (6) Could not resolve host: web',err:1};
  if(verb==='exec' && argv.slice(-3).join(' ')==='-- curl http://web')return execCmd(s,f,argv);
