@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT, loadSite } from '../tools/load.mjs';
-import { build, BASE } from '../../scripts/gen-lesson-pages.mjs';
+import { build, data, BASE } from '../../scripts/gen-lesson-pages.mjs';
+import { OG_MANIFEST, OG_SIZE, OG_STEP, ogKey, ogPath } from '../../scripts/og-cards.mjs';
 
 const files = build();
 const { LESSON_ORDER } = loadSite(['data/scenes.js']);
@@ -153,3 +154,40 @@ test('ADR-010 · prévia pública contém 35 aulas e mantém as nove perguntas d
   assert.ok(Object.keys(draft).every(k=>['q','why','opts'].includes(k)));
  }
 });
+
+test('ADR-046 · cada lição tem a sua imagem de compartilhamento, em dia e no tamanho declarado', () => {
+  const d = data(), manifest = JSON.parse(readFileSync(resolve(ROOT, OG_MANIFEST), 'utf8')), stale = [];
+  assert.deepEqual(Object.keys(OG_STEP).sort(), [...LESSON_ORDER].sort());
+  for (const id of LESSON_ORDER) {
+    assert.ok(OG_STEP[id] >= 1 && OG_STEP[id] <= d.S[id].steps.length, `${id}: passo ${OG_STEP[id]}`);
+    for (const [lang, page] of [['pt', `licao/${id}/`], ['en', `en/lesson/${id}/`]]) {
+      const path = ogPath(lang, id), html = files[page + 'index.html'], image = readFileSync(resolve(ROOT, path));
+      if (manifest[path] !== ogKey(lang, id, d)) stale.push(path);
+      for (const tag of ['property="og:image"', 'name="twitter:image"']) assert.ok(html.includes(`<meta ${tag} content="${BASE}${path}">`), `${page} ${tag}`);
+      assert.match(html, /<meta property="og:image:alt" content="Kubernetes Visual · [^"]+">/);
+      assert.deepEqual(jpegSize(image), OG_SIZE, path);
+      assert.ok(image.length < 300 * 1024, `${path}: ${image.length} bytes`); // limite prudente: aplicativos de mensagem costumam ignorar imagens pesadas
+    }
+  }
+  assert.deepEqual(stale, [], 'Imagens desatualizadas. Rode: make og');
+  assert.equal(Object.keys(manifest).length, LESSON_ORDER.length * 2);
+});
+
+test('ADR-046 · só as páginas de lição executam script, e apenas o do próprio site', () => {
+  for (const [path, html] of Object.entries(files)) {
+    if (!path.endsWith('.html')) continue;
+    const lesson = /^(licao|en\/lesson)\//.test(path), sources = [...html.matchAll(/<script(?![^>]*ld\+json)([^>]*)>/g)].map(m => m[1].trim());
+    assert.ok(html.includes(`script-src ${lesson ? "'self'" : "'none'"};`), path);
+    assert.deepEqual(sources, lesson ? [`src="${path.startsWith('en/') ? '../../../' : '../../'}js/open-step.js"`] : [], path);
+  }
+});
+
+/** Largura e altura no cabeçalho do JPEG (marcador SOF). */
+function jpegSize(b) {
+  for (let i = 2; i < b.length;) {
+    const marker = b[i + 1];
+    if (marker >= 0xc0 && marker <= 0xc3) return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  throw Error('JPEG sem tamanho');
+}

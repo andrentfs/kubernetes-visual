@@ -50,7 +50,7 @@ docker compose --profile dev run --rm dev npm test        # testes
 docker compose --profile preview up --build preview       # http://localhost:8081
 ```
 
-Também dá para rodar só uma parte: `make test-unit`, `make test-i18n`, `make test-e2e`. `make pages` regera as páginas estáticas por lição e o sitemap. `make manifests` valida os YAMLs das lições com o kubeconform (também roda no CI).
+Também dá para rodar só uma parte: `make test-unit`, `make test-i18n`, `make test-e2e`. `make pages` regera as páginas estáticas por lição e o sitemap. `make og` refaz as imagens de compartilhamento que mudaram. `make manifests` valida os YAMLs das lições com o kubeconform (também roda no CI).
 O container usa as dependências da imagem atual. A [ADR-040](docs/adr/ADR-040-selective-tests.md) explica a seleção local e nos PRs. Com os hooks ativos, o push executa segurança e os E2E impactados. Também há `make test-layout`, `make test-scaling`, `make test-sre`, `make test-review`, `make test-simulations`, `make test-quiz` e `make test-lessons`.
 
 | Container | Imagem | Uso |

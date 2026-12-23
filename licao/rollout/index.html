@@ -2,8 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../../js/open-step.js"></script>
 <title>Atualizar sem derrubar — Kubernetes Visual</title>
 <meta name="description" content="Publicar uma versão nova com a loja cheia, sem um segundo fora do ar, e voltar atrás se der errado. Lição do curso visual e interativo de Kubernetes.">
 <meta name="author" content="André Luiz">
@@ -17,15 +18,16 @@
 <meta property="og:title" content="Atualizar sem derrubar">
 <meta property="og:description" content="Publicar uma versão nova com a loja cheia, sem um segundo fora do ar, e voltar atrás se der errado.">
 <meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/licao/rollout/">
-<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/rollout.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kubernetes Visual · Atualizar sem derrubar: diagrama da lição">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Atualizar sem derrubar">
 <meta name="twitter:description" content="Publicar uma versão nova com a loja cheia, sem um segundo fora do ar, e voltar atrás se der errado.">
-<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/rollout.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Atualizar sem derrubar","description":"Publicar uma versão nova com a loja cheia, sem um segundo fora do ar, e voltar atrás se der errado.","url":"https://andrentfs.github.io/kubernetes-visual/licao/rollout/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT14M","educationalLevel":"Intermediário","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
 <style>
 body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
@@ -53,65 +55,65 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <h2>Você vai aprender</h2>
 <ul><li>Entender por que parar tudo para atualizar é ruim</li><li>Saber como funciona um rolling update</li><li>Desfazer uma versão ruim com rollback</li><li>Ver onde um rollout travado para com maxSurge e maxUnavailable</li><li>Diferenciar readiness e liveness probes</li></ul>
 <h2>Passo a passo</h2>
-<section class="st"><h3><span>Passo 1 · Contexto</span>A versão 2.0 está pronta</h3>
+<section class="st" id="1"><h3><span>Passo 1 · Contexto</span>A versão 2.0 está pronta</h3>
 <p>A loja roda com 3 pods da versão 1.0 da API. A equipe terminou a 2.0, com um carrinho novo, e quer publicar hoje à tarde, com a loja cheia.</p>
 <p>Publicar uma versão nova é o momento mais arriscado da vida de um sistema. Vamos ver por quê, e como o Kubernetes deixa isso tranquilo.</p>
 </section>
-<section class="st"><h3><span>Passo 2 · Problema</span>O jeito antigo: fechar a loja</h3>
+<section class="st" id="2"><h3><span>Passo 2 · Problema</span>O jeito antigo: fechar a loja</h3>
 <p>O jeito mais simples é desligar todos os pods da 1.0 e depois ligar os da 2.0. No meio do caminho, não há ninguém para atender.</p>
 <p>Por alguns minutos, todo cliente vê uma página de erro. Por isso, antigamente, atualizações eram feitas de madrugada, com aviso de “em manutenção”.</p>
 <p class="nt warn"><b>Atenção:</b> Parar tudo para atualizar significa sair do ar a cada versão nova. Com várias versões por semana, isso vira um problema sério.</p></section>
-<section class="st"><h3><span>Passo 3 · Solução</span>Rolling update: um de cada vez</h3>
+<section class="st" id="3"><h3><span>Passo 3 · Solução</span>Rolling update: um de cada vez</h3>
 <p>O Deployment faz melhor, por padrão. Quando você troca a imagem, ele cria um pod da 2.0 antes de desligar qualquer pod da 1.0.</p>
 <p>Os três pods antigos continuam atendendo enquanto o novo liga. Essa troca gradual se chama rolling update.</p>
 
 <pre><code>kubectl set image deployment/api api=loja/api:2.0</code></pre></section>
-<section class="st"><h3><span>Passo 4 · Conceito</span>Readiness probe: “já posso atender?”</h3>
+<section class="st" id="4"><h3><span>Passo 4 · Conceito</span>Readiness probe: “já posso atender?”</h3>
 <p>Ligar não é estar pronto. A versão 2.0 leva alguns segundos para carregar configurações e conectar ao banco.</p>
 <p>O kubelet pergunta repetidamente ao pod novo, num endereço como /health, se ele já está pronto. Só quando a resposta é sim o pod entra no Service e começa a receber clientes.</p>
 <p class="nt warn"><b>Atenção:</b> Sem readiness probe, o Kubernetes mandaria clientes para um pod que ainda está carregando, e eles veriam erro.</p></section>
-<section class="st"><h3><span>Passo 5 · Solução</span>Pronto? Então um antigo sai</h3>
+<section class="st" id="5"><h3><span>Passo 5 · Solução</span>Pronto? Então um antigo sai</h3>
 <p>O pod da 2.0 respondeu 200 OK, o código de sucesso, e entrou no Service. Só agora um pod da 1.0 é desligado.</p>
 <p>Em nenhum momento a loja teve menos de 3 pods prontos.</p>
 </section>
-<section class="st"><h3><span>Passo 6 · Trade-off</span>Trade-off: duas versões ao mesmo tempo</h3>
+<section class="st" id="6"><h3><span>Passo 6 · Trade-off</span>Trade-off: duas versões ao mesmo tempo</h3>
 <p>O ciclo se repete: liga um 2.0, espera ficar pronto, desliga um 1.0. Durante alguns minutos, clientes são atendidos ora pela versão nova, ora pela antiga.</p>
 <p>Se a 2.0 mudou o formato de algum dado, a 1.0 precisa continuar entendendo esse dado, e vice-versa.</p>
 <p class="nt warn"><b>Atenção:</b> Mudanças de banco de dados e de API precisam ser compatíveis com a versão anterior, porque as duas rodam juntas por um tempo.</p></section>
-<section class="st"><h3><span>Passo 7 · Solução</span>Versão 2.0 em produção</h3>
+<section class="st" id="7"><h3><span>Passo 7 · Solução</span>Versão 2.0 em produção</h3>
 <p>Os três pods estão na 2.0 e nenhum cliente percebeu a troca: zero segundo fora do ar.</p>
 <p>Dois ajustes controlam o ritmo: maxSurge (quantos pods extras podem existir durante a troca) e maxUnavailable (quantos podem faltar).</p>
 
 <pre><code>kubectl rollout status deployment/api</code></pre></section>
-<section class="st"><h3><span>Passo 8 · Problema</span>Ops: a 2.0 tem um bug</h3>
+<section class="st" id="8"><h3><span>Passo 8 · Problema</span>Ops: a 2.0 tem um bug</h3>
 <p>Meia hora depois, o suporte avisa: alguns clientes não conseguem pagar. A 2.0 tem um bug que só aparece com certos cartões, e parte das requisições volta com erro 500, “erro no servidor”.</p>
 <p>A readiness probe não pegou o problema, porque o /health respondia normalmente. Probes checam se o pod está vivo, não se o código está certo.</p>
 <p class="nt warn"><b>Atenção:</b> Testes automáticos e monitoramento de erros continuam essenciais. O Kubernetes garante a troca suave, não a qualidade do código.</p></section>
-<section class="st"><h3><span>Passo 9 · Solução</span>Rollback: voltar com um comando</h3>
+<section class="st" id="9"><h3><span>Passo 9 · Solução</span>Rollback: voltar com um comando</h3>
 <p>O Deployment guarda as versões anteriores. Um único comando faz o caminho de volta: rollout undo.</p>
 <p>O processo é o mesmo rolling update, só que ao contrário: liga pods 1.0, espera ficarem prontos, desliga os 2.0. Em um ou dois minutos a loja está como antes, sem sair do ar.</p>
 <p class="nt key"><b>Ideia-chave:</b> Como voltar atrás é fácil e seguro, publicar versões novas deixa de dar medo. Times que publicam com frequência dependem disso.</p>
 <pre><code>kubectl rollout undo deployment/api</code></pre></section>
-<section class="st"><h3><span>Passo 10 · Problema</span>E se o pod novo nunca fica pronto?</h3>
+<section class="st" id="10"><h3><span>Passo 10 · Problema</span>E se o pod novo nunca fica pronto?</h3>
 <p>Na semana seguinte sai a 2.1. Dessa vez o bug quebra a conexão com o banco, e o /health responde erro: o pod novo liga, mas a readiness probe nunca diz sim.</p>
 <p>O rollout para ali. Com 3 réplicas e os valores padrão, o Deployment criou só 1 pod novo e manteve os 3 antigos atendendo. O cliente não percebe nada; só quem acompanha o rollout vê que ele não anda.</p>
 <p class="nt key"><b>Ideia-chave:</b> Um rollout parado não derruba a loja: os pods antigos só saem depois que os novos ficam prontos.</p>
 <pre><code>kubectl set image deployment/api api=loja/api:2.1</code></pre></section>
-<section class="st"><h3><span>Passo 11 · Conceito</span>maxSurge e maxUnavailable decidem onde ele para</h3>
+<section class="st" id="11"><h3><span>Passo 11 · Conceito</span>maxSurge e maxUnavailable decidem onde ele para</h3>
 <p>maxSurge é quantos pods podem existir além das réplicas; maxUnavailable é quantos podem faltar. O padrão é 25% para os dois, com o maxSurge arredondando para cima e o maxUnavailable para baixo. Com 3 réplicas, isso dá 1 a mais e 0 a menos: por isso os 3 antigos ficaram no passo anterior.</p>
 <p>Com maxSurge: 0 e maxUnavailable: 1, a ordem se inverte: um pod antigo sai primeiro para abrir espaço. Se o novo nunca fica pronto, a loja passa o rollout travado com 2 de 3 pods, como no diagrama.</p>
 <p class="nt warn"><b>Atenção:</b> Os dois não podem ser 0 ao mesmo tempo: o rollout não teria como andar.</p>
 <table><thead><tr><th>Ajuste</th><th>Rollout travado, 3 réplicas</th></tr></thead><tbody><tr><td>maxSurge 1, maxUnavailable 0 (padrão com 3 réplicas)</td><td>4 pods: 3 antigos atendem + 1 novo que não fica pronto</td></tr><tr><td>maxSurge 0, maxUnavailable 1</td><td>3 pods: 2 antigos atendem + 1 novo que não fica pronto</td></tr></tbody></table></section>
-<section class="st"><h3><span>Passo 12 · Solução</span>O rollout tem prazo</h3>
+<section class="st" id="12"><h3><span>Passo 12 · Solução</span>O rollout tem prazo</h3>
 <p>O Deployment não espera em silêncio para sempre. Depois de progressDeadlineSeconds sem progresso (o padrão é 600 segundos), ele marca a condição Progressing como False, com o motivo ProgressDeadlineExceeded. O kubectl rollout status mostra o erro e sai com código diferente de zero: é isso que faz a pipeline falhar.</p>
 <p>O Kubernetes não volta atrás sozinho: ele só avisa, e o controller continua tentando. Quem decide é você, com kubectl rollout undo, ou uma ferramenta de entrega acima dele.</p>
 <p class="nt key"><b>Ideia-chave:</b> Readiness probe + maxUnavailable: 0 + rollout status na pipeline: a versão ruim para no primeiro pod e a pipeline acusa.</p>
 <pre><code>kubectl rollout status deployment/api</code></pre></section>
-<section class="st"><h3><span>Passo 13 · Conceito</span>Liveness probe: “ainda está vivo?”</h3>
+<section class="st" id="13"><h3><span>Passo 13 · Conceito</span>Liveness probe: “ainda está vivo?”</h3>
 <p>Às vezes um programa trava sem morrer: o processo continua ligado, mas não responde a nada. Para o sistema operacional, ele parece vivo.</p>
 <p>A liveness probe é outro health check do kubelet: “você ainda responde?”. Se o pod falha algumas vezes seguidas, o kubelet reinicia o container. A readiness tira do Service; a liveness reinicia.</p>
 </section>
-<section class="st"><h3><span>Passo 14 · Resumo</span>Resumo: atualizar sem medo</h3>
+<section class="st" id="14"><h3><span>Passo 14 · Resumo</span>Resumo: atualizar sem medo</h3>
 <p>O container travado foi reiniciado pelo kubelet e voltou para o Service sozinho.</p>
 <p>Atualizar sem sair do ar junta várias peças: o rolling update troca um pod por vez, as probes dizem quem pode receber clientes, maxSurge e maxUnavailable dão o ritmo e o rollback desfaz o que deu errado.</p>
 <p class="nt good"><b>Bom saber:</b> Para trocas ainda mais cautelosas existem estratégias como canary (mandar só 5% dos clientes para a versão nova) e blue-green (duas cópias completas, troca instantânea).</p>

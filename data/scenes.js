@@ -244,7 +244,7 @@ netpol:{min:12,lvl:'int',mod:1,steps:[
 {k:'solucao',s:()=>({e:[...NP.base(),pod('x',1,5,'other','hacker',{ic:'user'}),NP.pol('from: app=web')],l:[['pol','db','d']],f:[['w0','db',2],['x','db',2,'bad']]})},
 {k:'conceito',s:()=>({e:[...NP.base(),pod('x',1,5,'other','hacker',{ic:'user'}),NP.pol('namespaceSelector: loja')],l:[['pol','db','d']],f:[['w0','db',1],['w1','db',1],['x','db',1,'bad']]})},
 {k:'conceito',s:()=>({e:[...NP.base(),NP.pol('port: 5432/TCP')],f:[['w0','db',2],['w1','db',1,'bad']]})},
-{k:'tradeoff',s:()=>({e:[...NP.base(),pod('x',1,5,'other','web',{ic:'web',b:['ns: teste']}),NP.pol('AND × OR')],l:[['pol','db','d']],f:[['w0','db',1],['x','db',2,'bad']]})},
+{k:'tradeoff',s:()=>({e:[...NP.base(),pod('bl',0,2,'other','blog',{ic:'box'}),pod('x',1,5,'other','web',{ic:'web'}),NP.pol('AND × OR')],l:[['pol','db','d']],f:[['w0','db',1],['bl','db',2],['x','db',2,'bad']]})},
 {k:'problema',s:()=>({e:[...NP.base(),pod('dns',1,5,'v2','coredns',{ic:'globe',b:[':53']}),NP.pol('egress deny')],l:[['pol','w0','d']],f:[['w0','dns',2,'bad'],['w0','db',1,'bad']]})},
 {k:'solucao',cmd:'kubectl exec web -- nc -zv -w 2 db.dados 5432',s:()=>({e:[...NP.base(),pod('dns',1,5,'v2','coredns',{ic:'globe',b:[':53 ok','ok']}),NP.pol('egress: 53 + db')],l:[['pol','w0','d']],f:[['w0','dns',1],['w0','db',2]]})},
 {k:'resumo',s:()=>({e:[...NP.base(),pod('x',1,5,'other','hacker',{ic:'user'}),NP.pol('NetworkPolicy')],l:[['pol','db','d']],f:[['w0','db',2],['x','db',1,'bad']]})}

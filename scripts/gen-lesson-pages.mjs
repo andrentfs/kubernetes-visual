@@ -8,14 +8,15 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { loadSite, ROOT } from '../tests/tools/load.mjs';
+import { OG_SIZE, ogPath } from './og-cards.mjs';
 
 export const BASE = 'https://andrentfs.github.io/kubernetes-visual/';
 const { codes, languages } = loadSite(['js/locales.js']).K8SLocales;
 const PATH = Object.fromEntries(codes.map(code => [code, id => `${languages[code].path}${id}/`]));
 const UP = Object.fromEntries(codes.map(code => [code, '../'.repeat(languages[code].path.split('/').length)]));
 const STR = {
-  pt: { htmlLang: 'pt-BR', og: 'pt_BR', open: 'Abrir a lição interativa', course: 'Kubernetes Visual', home: 'Curso', goals: 'Você vai aprender', steps: 'Passo a passo', step: 'Passo', min: 'min', prev: 'Lição anterior', next: 'Próxima lição', exam: 'Na prova', note: 'Esta é a versão em texto. A lição interativa tem o diagrama animado de cada passo.', key: 'Ideia-chave', good: 'Bom saber', warn: 'Atenção', desc: 'Lição do curso visual e interativo de Kubernetes.' },
-  en: { htmlLang: 'en', og: 'en_US', open: 'Open the interactive lesson', course: 'Kubernetes Visual', home: 'Course', goals: 'You will learn', steps: 'Step by step', step: 'Step', min: 'min', prev: 'Previous lesson', next: 'Next lesson', exam: 'On the exam', note: 'This is the text version. The interactive lesson has the animated diagram for each step.', key: 'Key idea', good: 'Good to know', warn: 'Watch out', desc: 'Lesson from the visual, interactive Kubernetes course.' },
+  pt: { image: t => `Kubernetes Visual · ${t}: diagrama da lição`, htmlLang: 'pt-BR', og: 'pt_BR', open: 'Abrir a lição interativa', course: 'Kubernetes Visual', home: 'Curso', goals: 'Você vai aprender', steps: 'Passo a passo', step: 'Passo', min: 'min', prev: 'Lição anterior', next: 'Próxima lição', exam: 'Na prova', note: 'Esta é a versão em texto. A lição interativa tem o diagrama animado de cada passo.', key: 'Ideia-chave', good: 'Bom saber', warn: 'Atenção', desc: 'Lição do curso visual e interativo de Kubernetes.' },
+  en: { image: t => `Kubernetes Visual · ${t}: lesson diagram`, htmlLang: 'en', og: 'en_US', open: 'Open the interactive lesson', course: 'Kubernetes Visual', home: 'Course', goals: 'You will learn', steps: 'Step by step', step: 'Step', min: 'min', prev: 'Previous lesson', next: 'Next lesson', exam: 'On the exam', note: 'This is the text version. The interactive lesson has the animated diagram for each step.', key: 'Key idea', good: 'Good to know', warn: 'Watch out', desc: 'Lesson from the visual, interactive Kubernetes course.' },
 };
 // Incidentes: endereço igual nos dois idiomas, porque é o texto do erro que as pessoas pesquisam.
 const INC_PATH = { pt: 'incidente/', en: 'en/incident/' };
@@ -35,7 +36,7 @@ const INC = {
 };
 export const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function data() {
+export function data() {
   const w = loadSite(['data/scenes.js', 'i18n/labels.js', ...codes.map(code => `i18n/${code}.js`)]);
   const S = w.buildScenes(new Proxy({}, { get: () => () => [0, 0] }));
   const c = loadSite(['js/term/lessons.js', 'js/term/files.js', 'js/term/shell.js', 'js/term/engine.js', 'js/sim/incidents.js', 'js/sim/catalog.js', 'js/practice.js', 'data/certs.js']);
@@ -44,15 +45,18 @@ function data() {
   return { order: w.LESSON_ORDER, S, TXT: w.TXT, cases: c.INCIDENTS.cases, practice: c.PRACTICE, certs: c.CERTTXT };
 }
 
-/** Cabeçalho e estilo comuns às páginas estáticas. path(idioma) devolve o endereço da mesma página em cada idioma. */
-function shell(lang, { path, title, desc, og, ogDesc, ld, css = '' }, body) {
+/**
+ * Cabeçalho e estilo comuns às páginas estáticas. path(idioma) devolve o endereço da mesma página em cada idioma.
+ * image é a imagem de compartilhamento. script é o único arquivo que a página pode executar (ADR-046); sem ele, nenhum.
+ */
+function shell(lang, { path, title, desc, og, ogDesc, ld, css = '', image = 'assets/og-image.png', imageAlt = '', script = '' }, body) {
   const s = STR[lang], others = codes.filter(code => code !== lang), url = BASE + path(lang);
   return `<!DOCTYPE html>
 <html lang="${s.htmlLang}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src ${script ? "'self'" : "'none'"}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">${script ? `\n<script src="${UP[lang]}${script}"></script>` : ''}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <meta name="author" content="André Luiz">
@@ -65,15 +69,15 @@ ${codes.map(code => `<link rel="alternate" hreflang="${languages[code].html}" hr
 <meta property="og:title" content="${esc(og)}">
 <meta property="og:description" content="${esc(ogDesc)}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${BASE}assets/og-image.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image" content="${BASE}${image}">
+<meta property="og:image:width" content="${OG_SIZE.width}">
+<meta property="og:image:height" content="${OG_SIZE.height}">${imageAlt ? `\n<meta property="og:image:alt" content="${esc(imageAlt)}">` : ''}
 <meta property="og:locale" content="${s.og}">
 ${others.map(code => `<meta property="og:locale:alternate" content="${STR[code].og}">`).join('\n')}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(og)}">
 <meta name="twitter:description" content="${esc(ogDesc)}">
-<meta name="twitter:image" content="${BASE}assets/og-image.png">
+<meta name="twitter:image" content="${BASE}${image}">
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
 <style>
 body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
@@ -103,10 +107,11 @@ function page(lang, id, i, { order, S, TXT, cases, practice }) {
   const nav = (k, label) => k >= 0 && k < order.length ? `<a href="${UP[lang]}${PATH[lang](order[k])}" rel="${k < i ? 'prev' : 'next'}">${label}: ${esc(T.les[order[k]].t)}</a>` : '';
   const ld = { '@context': 'https://schema.org', '@type': 'LearningResource', name: L.t, description: L.lede, url, inLanguage: s.htmlLang, isAccessibleForFree: true, timeRequired: `PT${sc.min}M`, educationalLevel: T.lv[sc.lvl], learningResourceType: 'Lesson', isPartOf: { '@type': 'Course', name: 'Kubernetes Visual', url: BASE } };
   const labs = Object.keys(cases).sort().filter(k => cases[k].lesson.replace(/-\d+$/, '') === id);
-  const steps = L.steps.map((st, k) => `<section class="st"><h3><span>${s.step} ${k + 1} · ${esc(T.kinds[sc.steps[k].k] || '')}</span>${esc(st.h)}</h3>
+  // O id é o número do passo: sem JavaScript, o link compartilhado (#5) ainda rola até o texto dele.
+  const steps = L.steps.map((st, k) => `<section class="st" id="${k + 1}"><h3><span>${s.step} ${k + 1} · ${esc(T.kinds[sc.steps[k].k] || '')}</span>${esc(st.h)}</h3>
 ${(st.p || []).map(p => `<p>${esc(p)}</p>`).join('\n')}
 ${['key', 'good', 'warn'].filter(f => st[f]).map(f => `<p class="nt ${f}"><b>${s[f]}:</b> ${esc(st[f])}</p>`).join('\n')}${st.tbl ? `\n<table><thead><tr>${st.tbl.h.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${st.tbl.r.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''}${sc.steps[k].cmd ? `\n<pre><code>${esc(sc.steps[k].cmd)}</code></pre>` : ''}</section>`).join('\n');
-  return shell(lang, { path: code => PATH[code](id), title, desc, og: L.t, ogDesc: L.lede, ld }, `<main>
+  return shell(lang, { path: code => PATH[code](id), title, desc, og: L.t, ogDesc: L.lede, ld, image: ogPath(lang, id), imageAlt: s.image(L.t), script: 'js/open-step.js' }, `<main>
 <p class="bc"><a href="${UP[lang]}?lang=${lang}">${s.course}</a> / ${esc(T.mods[sc.mod])} · ${others.map(code => `<a href="${UP[lang]}${PATH[code](id)}" hreflang="${languages[code].html}">${esc(languages[code].alternate)}</a>`).join(' · ')}</p>
 <h1>${esc(L.t)}</h1>
 <p class="lede">${esc(L.lede)}</p>

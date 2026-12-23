@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../../../js/open-step.js"></script>
 <title>Updating without downtime — Kubernetes Visual</title>
 <meta name="description" content="Ship a new version while the store is busy, without a second offline, and roll back if it goes wrong. Lesson from the visual, interactive Kubernetes course.">
 <meta name="author" content="André Luiz">
@@ -17,15 +18,16 @@
 <meta property="og:title" content="Updating without downtime">
 <meta property="og:description" content="Ship a new version while the store is busy, without a second offline, and roll back if it goes wrong.">
 <meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/en/lesson/rollout/">
-<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/en/rollout.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kubernetes Visual · Updating without downtime: lesson diagram">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Updating without downtime">
 <meta name="twitter:description" content="Ship a new version while the store is busy, without a second offline, and roll back if it goes wrong.">
-<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/en/rollout.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Updating without downtime","description":"Ship a new version while the store is busy, without a second offline, and roll back if it goes wrong.","url":"https://andrentfs.github.io/kubernetes-visual/en/lesson/rollout/","inLanguage":"en","isAccessibleForFree":true,"timeRequired":"PT14M","educationalLevel":"Intermediate","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
 <style>
 body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
@@ -53,65 +55,65 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <h2>You will learn</h2>
 <ul><li>Understand why stopping everything to update is bad</li><li>Know how a rolling update works</li><li>Undo a bad version with a rollback</li><li>See where a stuck rollout stops with maxSurge and maxUnavailable</li><li>Tell readiness and liveness probes apart</li></ul>
 <h2>Step by step</h2>
-<section class="st"><h3><span>Step 1 · Context</span>Version 2.0 is ready</h3>
+<section class="st" id="1"><h3><span>Step 1 · Context</span>Version 2.0 is ready</h3>
 <p>The store runs 3 pods of version 1.0 of the API. The team has finished 2.0, with a new cart, and wants to ship it this afternoon while the store is busy.</p>
 <p>Shipping a new version is the riskiest moment in a system’s life. Let’s see why, and how Kubernetes makes it calm.</p>
 </section>
-<section class="st"><h3><span>Step 2 · Problem</span>The old way: close the shop</h3>
+<section class="st" id="2"><h3><span>Step 2 · Problem</span>The old way: close the shop</h3>
 <p>The simplest way is to switch off all the 1.0 pods and then start the 2.0 ones. In between, there’s nobody to serve customers.</p>
 <p>For a few minutes, every customer sees an error page. That’s why updates used to happen in the middle of the night, with an “under maintenance” notice.</p>
 <p class="nt warn"><b>Watch out:</b> Stopping everything to update means going offline with every new version. With several releases a week, that becomes a serious problem.</p></section>
-<section class="st"><h3><span>Step 3 · Solution</span>Rolling update: one at a time</h3>
+<section class="st" id="3"><h3><span>Step 3 · Solution</span>Rolling update: one at a time</h3>
 <p>A Deployment does better by default. When you change the image, it creates a 2.0 pod before switching off any 1.0 pod.</p>
 <p>The three old pods keep serving while the new one starts. This gradual swap is called a rolling update.</p>
 
 <pre><code>kubectl set image deployment/api api=loja/api:2.0</code></pre></section>
-<section class="st"><h3><span>Step 4 · Concept</span>Readiness probe: “can I serve yet?”</h3>
+<section class="st" id="4"><h3><span>Step 4 · Concept</span>Readiness probe: “can I serve yet?”</h3>
 <p>Started isn’t the same as ready. Version 2.0 needs a few seconds to load settings and connect to the database.</p>
 <p>The kubelet keeps asking the new pod, at an address like /health, whether it’s ready. Only when the answer is yes does the pod join the Service and start getting customers.</p>
 <p class="nt warn"><b>Watch out:</b> Without a readiness probe, Kubernetes would send customers to a pod that’s still loading, and they’d see errors.</p></section>
-<section class="st"><h3><span>Step 5 · Solution</span>Ready? Then an old one leaves</h3>
+<section class="st" id="5"><h3><span>Step 5 · Solution</span>Ready? Then an old one leaves</h3>
 <p>The 2.0 pod answered 200 OK, the success code, and joined the Service. Only now is one 1.0 pod switched off.</p>
 <p>At no point did the store have fewer than 3 ready pods.</p>
 </section>
-<section class="st"><h3><span>Step 6 · Trade-off</span>Trade-off: two versions at once</h3>
+<section class="st" id="6"><h3><span>Step 6 · Trade-off</span>Trade-off: two versions at once</h3>
 <p>The cycle repeats: start a 2.0, wait until it’s ready, switch off a 1.0. For a few minutes, customers are served sometimes by the new version, sometimes by the old one.</p>
 <p>If 2.0 changed the format of some data, 1.0 must still understand it, and vice versa.</p>
 <p class="nt warn"><b>Watch out:</b> Database and API changes must be compatible with the previous version, because both run together for a while.</p></section>
-<section class="st"><h3><span>Step 7 · Solution</span>Version 2.0 is live</h3>
+<section class="st" id="7"><h3><span>Step 7 · Solution</span>Version 2.0 is live</h3>
 <p>All three pods are on 2.0 and no customer noticed the swap: zero seconds offline.</p>
 <p>Two settings control the pace: maxSurge (how many extra pods may exist during the swap) and maxUnavailable (how many may be missing).</p>
 
 <pre><code>kubectl rollout status deployment/api</code></pre></section>
-<section class="st"><h3><span>Step 8 · Problem</span>Oops: 2.0 has a bug</h3>
+<section class="st" id="8"><h3><span>Step 8 · Problem</span>Oops: 2.0 has a bug</h3>
 <p>Half an hour later, support calls: some customers can’t pay. 2.0 has a bug that only shows up with certain cards, and some requests come back with error 500, “server error”.</p>
 <p>The readiness probe didn’t catch it, because /health answered normally. Probes check that the pod is alive, not that the code is right.</p>
 <p class="nt warn"><b>Watch out:</b> Automated tests and error monitoring are still essential. Kubernetes guarantees a smooth swap, not code quality.</p></section>
-<section class="st"><h3><span>Step 9 · Solution</span>Rollback: back in one command</h3>
+<section class="st" id="9"><h3><span>Step 9 · Solution</span>Rollback: back in one command</h3>
 <p>The Deployment keeps previous versions. A single command takes you back: rollout undo.</p>
 <p>It’s the same rolling update in reverse: start 1.0 pods, wait until they’re ready, switch off the 2.0 ones. In a minute or two the store is back as it was, without going offline.</p>
 <p class="nt key"><b>Key idea:</b> Because going back is easy and safe, shipping new versions stops being scary. Teams that release often depend on this.</p>
 <pre><code>kubectl rollout undo deployment/api</code></pre></section>
-<section class="st"><h3><span>Step 10 · Problem</span>What if the new pod never becomes ready?</h3>
+<section class="st" id="10"><h3><span>Step 10 · Problem</span>What if the new pod never becomes ready?</h3>
 <p>The next week, 2.1 ships. This time the bug breaks the database connection and /health returns an error: the new pod starts, but the readiness probe never says yes.</p>
 <p>The rollout stops right there. With 3 replicas and the default settings, the Deployment created only 1 new pod and kept the 3 old ones serving. Customers notice nothing; only someone watching the rollout sees that it isn’t moving.</p>
 <p class="nt key"><b>Key idea:</b> A stuck rollout doesn’t take the store down: old pods only go away after new ones are ready.</p>
 <pre><code>kubectl set image deployment/api api=loja/api:2.1</code></pre></section>
-<section class="st"><h3><span>Step 11 · Concept</span>maxSurge and maxUnavailable decide where it stops</h3>
+<section class="st" id="11"><h3><span>Step 11 · Concept</span>maxSurge and maxUnavailable decide where it stops</h3>
 <p>maxSurge is how many pods may exist above the replica count; maxUnavailable is how many may be missing. Both default to 25%, with maxSurge rounding up and maxUnavailable rounding down. With 3 replicas that means 1 extra and 0 missing: that’s why the 3 old pods stayed in the previous step.</p>
 <p>With maxSurge: 0 and maxUnavailable: 1, the order flips: an old pod leaves first to make room. If the new one never becomes ready, the store sits through the stuck rollout with 2 of 3 pods, as in the diagram.</p>
 <p class="nt warn"><b>Watch out:</b> They can’t both be 0: the rollout would have no way to make progress.</p>
 <table><thead><tr><th>Setting</th><th>Stuck rollout, 3 replicas</th></tr></thead><tbody><tr><td>maxSurge 1, maxUnavailable 0 (default with 3 replicas)</td><td>4 pods: 3 old ones serve + 1 new one that never becomes ready</td></tr><tr><td>maxSurge 0, maxUnavailable 1</td><td>3 pods: 2 old ones serve + 1 new one that never becomes ready</td></tr></tbody></table></section>
-<section class="st"><h3><span>Step 12 · Solution</span>The rollout has a deadline</h3>
+<section class="st" id="12"><h3><span>Step 12 · Solution</span>The rollout has a deadline</h3>
 <p>The Deployment doesn’t wait silently forever. After progressDeadlineSeconds without progress (600 seconds by default), it sets the Progressing condition to False with reason ProgressDeadlineExceeded. kubectl rollout status prints the error and exits with a non-zero code: that’s what makes the pipeline fail.</p>
 <p>Kubernetes doesn’t roll back on its own: it only reports, and the controller keeps retrying. The decision is yours, with kubectl rollout undo, or a delivery tool on top of it.</p>
 <p class="nt key"><b>Key idea:</b> Readiness probe + maxUnavailable: 0 + rollout status in the pipeline: a bad version stops at the first pod and the pipeline flags it.</p>
 <pre><code>kubectl rollout status deployment/api</code></pre></section>
-<section class="st"><h3><span>Step 13 · Concept</span>Liveness probe: “are you still alive?”</h3>
+<section class="st" id="13"><h3><span>Step 13 · Concept</span>Liveness probe: “are you still alive?”</h3>
 <p>Sometimes a program freezes without dying: the process is still running, but it doesn’t answer anything. To the operating system, it looks alive.</p>
 <p>The liveness probe is another kubelet health check: “do you still answer?”. If the pod fails a few times in a row, the kubelet restarts the container. Readiness takes it out of the Service; liveness restarts it.</p>
 </section>
-<section class="st"><h3><span>Step 14 · Summary</span>Summary: updating without fear</h3>
+<section class="st" id="14"><h3><span>Step 14 · Summary</span>Summary: updating without fear</h3>
 <p>The frozen container was restarted by the kubelet and rejoined the Service on its own.</p>
 <p>Updating without downtime takes several pieces: the rolling update swaps one pod at a time, probes decide who can take customers, maxSurge and maxUnavailable set the pace, and rollback undoes what went wrong.</p>
 <p class="nt good"><b>Good to know:</b> For even more careful releases there are strategies like canary (sending only 5% of customers to the new version) and blue-green (two full copies, instant switch).</p>

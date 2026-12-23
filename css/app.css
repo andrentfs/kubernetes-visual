@@ -234,6 +234,11 @@ body.vcert .app,body.vcert .mnav,body.vcert #menu,body.vcert .prog{display:none!
 @media(min-width:1280px) and (max-width:1599px){.app{grid-template-columns:262px minmax(0,1fr) 296px;gap:14px}}
 @media(max-width:1440px){.prog{display:none}.bar .credit__text{display:none}.bar .credit{margin-left:0}}
 .ctl .ib span{display:none}.ctl .ib{padding:0;width:40px}
+/* Compartilhar (ADR-046): aviso logo abaixo dos controles, sem mudar a altura do diagrama. */
+.ctl{position:relative}.simmode #share,.packetmode #share{display:none}
+.sharemsg:empty{display:none}
+.sharemsg{position:absolute;right:0;top:calc(100% + 8px);z-index:6;padding:7px 12px;border-radius:10px;background:var(--ink);color:var(--paper);font-size:12.5px;font-weight:700;white-space:nowrap}
+.sharemsg input{font:inherit;color:inherit;background:none;border:0;padding:0;width:min(320px,60vw)}
 .met{min-width:0;padding:4px 10px 5px}.met b{font-size:15px}.mets{scrollbar-width:none}.mets::-webkit-scrollbar{display:none}
 @media(min-width:861px){.dia{container-type:inline-size}.mets{flex-wrap:wrap;overflow:visible;max-width:calc(100% - 150px)}}
 @container (max-width:880px){.ovl{position:relative;top:0;left:0;right:0;padding:12px 12px 0}.mets{max-width:none}}

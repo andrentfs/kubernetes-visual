@@ -2,8 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../../js/open-step.js"></script>
 <title>NetworkPolicy — Kubernetes Visual</title>
 <meta name="description" content="Por padrão todo pod fala com todo pod. NetworkPolicies são o firewall entre eles. Lição do curso visual e interativo de Kubernetes.">
 <meta name="author" content="André Luiz">
@@ -17,15 +18,16 @@
 <meta property="og:title" content="NetworkPolicy">
 <meta property="og:description" content="Por padrão todo pod fala com todo pod. NetworkPolicies são o firewall entre eles.">
 <meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/licao/netpol/">
-<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/netpol.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kubernetes Visual · NetworkPolicy: diagrama da lição">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="NetworkPolicy">
 <meta name="twitter:description" content="Por padrão todo pod fala com todo pod. NetworkPolicies são o firewall entre eles.">
-<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/netpol.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"NetworkPolicy","description":"Por padrão todo pod fala com todo pod. NetworkPolicies são o firewall entre eles.","url":"https://andrentfs.github.io/kubernetes-visual/licao/netpol/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT12M","educationalLevel":"Intermediário","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
 <style>
 body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
@@ -53,45 +55,46 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <h2>Você vai aprender</h2>
 <ul><li>Ver o risco do “tudo liberado”</li><li>Entender como uma política seleciona pods</li><li>Aplicar default deny e liberar só o necessário</li><li>Usar namespaceSelector e portas</li><li>Evitar a confusão entre E e OU</li><li>Não quebrar o DNS com egress</li></ul>
 <h2>Passo a passo</h2>
-<section class="st"><h3><span>Passo 1 · Contexto</span>Sem política, qualquer um chega no banco</h3>
+<section class="st" id="1"><h3><span>Passo 1 · Contexto</span>Sem política, qualquer um chega no banco</h3>
 <p>O banco de dados está no namespace dados. O site, em loja. E um pod de testes esquecido, em teste.</p>
 <p>Sem NetworkPolicy, todos conseguem conectar no banco, inclusive o pod de testes. Se ele for invadido, o invasor está a um passo dos dados.</p>
 <p class="nt warn"><b>Atenção:</b> O modelo de rede do Kubernetes é “tudo fala com tudo”. Isolar é responsabilidade sua.</p></section>
-<section class="st"><h3><span>Passo 2 · Conceito</span>O que uma NetworkPolicy faz</h3>
+<section class="st" id="2"><h3><span>Passo 2 · Conceito</span>O que uma NetworkPolicy faz</h3>
 <p>Uma NetworkPolicy escolhe pods com podSelector e diz qual tráfego eles podem receber (ingress) ou enviar (egress).</p>
 <p>Assim que um pod é escolhido por alguma política de ingress, todo tráfego de entrada que não estiver liberado é bloqueado. Pods não escolhidos continuam abertos.</p>
 <p class="nt warn"><b>Atenção:</b> Quem aplica as regras é o CNI. Com um CNI sem suporte (como o Flannel puro), a política é aceita e simplesmente ignorada.</p></section>
-<section class="st"><h3><span>Passo 3 · Solução</span>Default deny: fechar tudo</h3>
+<section class="st" id="3"><h3><span>Passo 3 · Solução</span>Default deny: fechar tudo</h3>
 <p>A primeira política costuma ser a mais simples: podSelector: {} (todos os pods do namespace) com policyTypes: [Ingress] e nenhuma regra.</p>
 <p>Resultado: ninguém entra em nenhum pod do namespace dados. Nem o site. Agora você libera só o necessário.</p>
 
 <pre><code>kubectl apply -f deny-all.yaml</code></pre></section>
-<section class="st"><h3><span>Passo 4 · Solução</span>Liberando só quem precisa</h3>
+<section class="st" id="4"><h3><span>Passo 4 · Solução</span>Liberando só quem precisa</h3>
 <p>Uma segunda política escolhe o banco (podSelector: app=db) e, em ingress.from, permite pods com app=web.</p>
 <p>As políticas somam: o que qualquer uma liberar, passa. O site volta a falar com o banco; o pod de testes continua bloqueado.</p>
 <p class="nt key"><b>Ideia-chave:</b> Políticas só liberam, nunca negam. O bloqueio vem de o pod estar selecionado; as regras abrem exceções.</p></section>
-<section class="st"><h3><span>Passo 5 · Conceito</span>Liberando por namespace</h3>
+<section class="st" id="5"><h3><span>Passo 5 · Conceito</span>Liberando por namespace</h3>
 <p>Um podSelector sozinho no from só olha o mesmo namespace da política. Como o site está em loja, é preciso namespaceSelector.</p>
 <p>Namespaces têm a label kubernetes.io/metadata.name automática. namespaceSelector com kubernetes.io/metadata.name: loja libera pods daquele namespace.</p>
 </section>
-<section class="st"><h3><span>Passo 6 · Conceito</span>Liberando só a porta certa</h3>
+<section class="st" id="6"><h3><span>Passo 6 · Conceito</span>Liberando só a porta certa</h3>
 <p>Em ports, você restringe protocolo e porta: TCP 5432 para o PostgreSQL. Outras portas do pod continuam fechadas, mesmo para quem foi liberado.</p>
 <p>Isso reduz o estrago se o site for invadido: o invasor só consegue falar com o banco pela porta do banco.</p>
 </section>
-<section class="st"><h3><span>Passo 7 · Trade-off</span>Trade-off: a pegadinha do E e do OU</h3>
+<section class="st" id="7"><h3><span>Passo 7 · Trade-off</span>Trade-off: a pegadinha do E e do OU</h3>
 <p>Dentro de um mesmo item do from, namespaceSelector e podSelector juntos significam E: pods com app=web dentro do namespace loja.</p>
-<p>Em dois itens separados (com dois hífens), significam OU: qualquer pod do namespace loja, ou qualquer pod com app=web de qualquer namespace. Aí o pod web do namespace teste entra.</p>
+<p>Em dois itens separados (com dois hífens), significam OU: qualquer pod do namespace loja, ou pods com app=web do namespace da própria política, que é dados. Aí o pod blog, que também mora em loja, entra no banco.</p>
+<p class="nt key"><b>Ideia-chave:</b> Um podSelector sozinho nunca alcança outro namespace: o pod web de teste continua bloqueado.</p>
 <p class="nt warn"><b>Atenção:</b> Um hífen a mais no YAML muda totalmente a regra. Confira com kubectl describe networkpolicy.</p></section>
-<section class="st"><h3><span>Passo 8 · Problema</span>Egress: não esqueça do DNS</h3>
+<section class="st" id="8"><h3><span>Passo 8 · Problema</span>Egress: não esqueça do DNS</h3>
 <p>Uma política de egress default deny no namespace loja bloqueia tudo que sai dos pods, inclusive as consultas ao CoreDNS.</p>
 <p>O site não consegue nem descobrir o IP do banco. Os erros parecem de nome (“could not resolve”), não de firewall.</p>
 <p class="nt warn"><b>Atenção:</b> Toda política de egress restritiva precisa liberar UDP e TCP na porta 53 para o kube-system.</p></section>
-<section class="st"><h3><span>Passo 9 · Solução</span>Testando a política</h3>
+<section class="st" id="9"><h3><span>Passo 9 · Solução</span>Testando a política</h3>
 <p>Libere o DNS (porta 53) e o banco (5432) no egress do site, e teste de dentro do pod: kubectl exec web -- nc -zv -w 2 db.dados 5432.</p>
 <p>Conexão bloqueada por NetworkPolicy normalmente não dá erro na hora: ela dá timeout. Por isso use sempre um timeout curto nos testes.</p>
 
 <pre><code>kubectl exec web -- nc -zv -w 2 db.dados 5432</code></pre></section>
-<section class="st"><h3><span>Passo 10 · Resumo</span>Resumo: montando um firewall de pods</h3>
+<section class="st" id="10"><h3><span>Passo 10 · Resumo</span>Resumo: montando um firewall de pods</h3>
 <p>Feche tudo com default deny, depois abra exatamente o necessário, nos dois sentidos.</p>
 
 <table><thead><tr><th>Campo</th><th>Para quê</th></tr></thead><tbody><tr><td>podSelector</td><td>Quais pods a regra protege</td></tr><tr><td>policyTypes</td><td>Ingress, Egress ou ambos</td></tr><tr><td>from / to</td><td>Quem pode falar</td></tr><tr><td>namespaceSelector</td><td>Filtra por namespace</td></tr><tr><td>ports</td><td>Protocolo e porta</td></tr></tbody></table></section>

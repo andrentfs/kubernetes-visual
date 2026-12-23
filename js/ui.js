@@ -309,6 +309,34 @@ $('#dots').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 ['#prev','#prev2'].forEach(q=>$(q).addEventListener('click',()=>step(-1)));['#next','#next2'].forEach(q=>$(q).addEventListener('click',()=>step(1)));
 document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;if(window.RECALLUI&&RECALLUI.key(e)){e.preventDefault();return}if(VIEW==='quiz'){if(window.QUIZ&&QUIZ.key(e))e.preventDefault();return}if(VIEW!=='learn')return;if(window.SIMUI&&SIMUI.key(e))return;if(e.key==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&matchMedia('(min-width:1280px)').matches){e.preventDefault();toggleSide();return}if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);else if(e.key==='Escape')drawer(false);else if(e.key==='r'||e.key==='R')replay();else if(e.key===' '&&!e.target.closest('button,summary')){e.preventDefault();togglePause()}});
 $('#step').addEventListener('click',e=>{if(e.target.id==='runT'){K8STERM.run($('#step code').textContent);return}if(e.target.id!=='copy')return;const t=$('#step code').textContent;try{navigator.clipboard.writeText(t).then(()=>{e.target.textContent=U_('copied')},()=>{e.target.textContent=U_('copyFail')})}catch(err){e.target.textContent=U_('copyFail')}});
+/** Link que as redes conseguem ler (ADR-046): a página da lição tem imagem própria, e o número traz de volta ao passo. */
+function shareUrl(){
+ const [li,si]=cur||parse(),root=location.protocol==='file:'?$('link[rel=canonical]').href:new URL('.',location.href).href;
+ return root+window.K8SLocales.languages[LANG].path+L[li].id+'/#'+(si+1);
+}
+let shareTimer=0;
+function shareMessage(content,keep){
+ clearTimeout(shareTimer);
+ $('#shareMsg').replaceChildren(...(content?[content]:[]));
+ if(content&&!keep)shareTimer=setTimeout(shareMessage,2500);
+}
+async function shareStep(){
+ const url=shareUrl();
+ // No celular, as opções do aparelho. No computador, copiar é mais direto.
+ if(navigator.share&&matchMedia('(pointer:coarse)').matches){
+  try{await navigator.share({title:document.title,url});return}
+  catch(e){if(e.name==='AbortError')return}
+ }
+ try{await navigator.clipboard.writeText(url);shareMessage(U_('shareDone'))}
+ catch{
+  const field=document.createElement('input');
+  field.readOnly=true;field.value=url;field.setAttribute('aria-label',U_('shareCopy'));
+  field.onblur=()=>shareMessage();
+  field.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();$('#share').focus()}};
+  shareMessage(field,true);field.select();
+ }
+}
+$('#share').addEventListener('click',shareStep);
 $('#replay').addEventListener('click',replay);$('#pause').addEventListener('click',togglePause);
 $('#svw').addEventListener('pointerdown',()=>{$('#svw')._u=1});$('#full').addEventListener('click',()=>{const d=$('#dia');try{(document.fullscreenElement?document.exitFullscreen():d.requestFullscreen())?.catch?.(()=>{})}catch(err){}});
 const ro=new ResizeObserver(()=>{if(lastScene)setVB(camFor(lastScene.sc));const d=$('#dots');if(cur&&d)dotsFit(d,L[cur[0]])});ro.observe(sv);

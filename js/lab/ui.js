@@ -163,11 +163,12 @@ function practice(c,x){
   if(a==='lang'){english=!english;statement()}
   if(a==='hint'){help=Math.max(help,1);out.innerHTML=`<p class="lxHint">${inline(pick(x.hint))}</p>`}
   if(a==='solve'){help=2;out.innerHTML=`<p>${t('Uma resposta possível. Outras valem, desde que o cluster fique no estado pedido.','One possible answer. Others are fine, as long as the cluster ends in the requested state.')}</p>${solution(x)}`}
-  if(a==='reset'){reset();out.innerHTML='';help=0;solved=false;term.focus()}
+  // A ajuda vale até a tarefa ser aberta de novo: recomeçar logo depois de ver a solução não é resolver sem ajuda (ADR-045).
+  if(a==='reset'){reset();out.innerHTML='';solved=false;term.focus()}
   if(a==='check'){
    const g=s.grade(),all=g.score===1;
-   if(all&&!solved){solved=true;const p=progress(),old=p.done[x.id];p.done[x.id]=[Date.now(),old?Math.min(old[1],help?1:0):help?1:0,Math.round((Date.now()-start)/1000)];write(KEY,p);window.K8SEvidence?.record([['task:'+x.id,help===2?'assistido':'independente']])}
-   out.innerHTML=`<p class="lxVerdict ${all?'ok':'no'}"><b>${all?t('Tarefa resolvida','Task solved'):t(`${g.list.filter(i=>i.ok).length} de ${g.list.length} critérios`,`${g.list.filter(i=>i.ok).length} of ${g.list.length} criteria`)}</b></p>${results(x,g)}${all?`<a class="pop go" href="#sim/lab/${next.id}">${t('Próxima tarefa','Next task')}: ${esc(pick(next.title))}</a>`:''}`;
+   if(all&&!solved){solved=true;const p=progress(),old=p.done[x.id];p.done[x.id]=[Date.now(),old?Math.min(old[1],help?1:0):help?1:0,Math.round((Date.now()-start)/1000)];write(KEY,p);window.K8SEvidence?.record([['task:'+x.id,help?'assistido':'independente']])}
+   out.innerHTML=`<p class="lxVerdict ${all?'ok':'no'}"><b>${all?t('Tarefa resolvida','Task solved')+(help?t(' · com ajuda',' · with help'):''):t(`${g.list.filter(i=>i.ok).length} de ${g.list.length} critérios`,`${g.list.filter(i=>i.ok).length} of ${g.list.length} criteria`)}</b></p>${all&&help?`<p>${t('Para resolver sem ajuda, abra a tarefa de novo outro dia.','To solve it without help, open the task again another day.')}</p>`:''}${results(x,g)}${all?`<a class="pop go" href="#sim/lab/${next.id}">${t('Próxima tarefa','Next task')}: ${esc(pick(next.title))}</a>`:''}`;
   }
  };
 }

@@ -2,8 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../../js/open-step.js"></script>
 <title>Troubleshooting de cluster — Kubernetes Visual</title>
 <meta name="description" content="O domínio que mais pesa na CKA: achar o problema com método, do pod ao node e ao control plane. Lição do curso visual e interativo de Kubernetes.">
 <meta name="author" content="André Luiz">
@@ -17,15 +18,16 @@
 <meta property="og:title" content="Troubleshooting de cluster">
 <meta property="og:description" content="O domínio que mais pesa na CKA: achar o problema com método, do pod ao node e ao control plane.">
 <meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/licao/trouble/">
-<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/trouble.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kubernetes Visual · Troubleshooting de cluster: diagrama da lição">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Troubleshooting de cluster">
 <meta name="twitter:description" content="O domínio que mais pesa na CKA: achar o problema com método, do pod ao node e ao control plane.">
-<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/trouble.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Troubleshooting de cluster","description":"O domínio que mais pesa na CKA: achar o problema com método, do pod ao node e ao control plane.","url":"https://andrentfs.github.io/kubernetes-visual/licao/trouble/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT14M","educationalLevel":"Intermediário","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
 <style>
 body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
@@ -53,55 +55,55 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <h2>Você vai aprender</h2>
 <ul><li>Seguir um roteiro fixo de investigação</li><li>Resolver ImagePullBackOff, Pending e CrashLoopBackOff</li><li>Achar Services sem endpoints</li><li>Recuperar um node NotReady</li><li>Recuperar o control plane com crictl e os manifestos</li></ul>
 <h2>Passo a passo</h2>
-<section class="st"><h3><span>Passo 1 · Contexto</span>Um roteiro para qualquer problema</h3>
+<section class="st" id="1"><h3><span>Passo 1 · Contexto</span>Um roteiro para qualquer problema</h3>
 <p>Na hora do aperto, siga sempre a mesma ordem: kubectl get para ver o estado, describe para ler os eventos, logs para ver o que o app disse.</p>
 <p>Se o problema for o próprio cluster, desça um nível: o node (kubelet, runtime) e, por último, os componentes do control plane.</p>
 <p class="nt key"><b>Ideia-chave:</b> O STATUS do pod já diz por onde começar: Pending é agendamento, ImagePullBackOff é imagem, CrashLoopBackOff é o app ou a config.</p>
 <pre><code>kubectl get pods -A | grep -v Running</code></pre></section>
-<section class="st"><h3><span>Passo 2 · Problema</span>ImagePullBackOff: a imagem não veio</h3>
+<section class="st" id="2"><h3><span>Passo 2 · Problema</span>ImagePullBackOff: a imagem não veio</h3>
 <p>O node não conseguiu baixar a imagem. O describe mostra o motivo nos eventos: nome ou tag errados (nginx:1.2O, com a letra O), registry privado sem login ou registry fora do ar.</p>
 <p>Corrija a imagem no Deployment (kubectl set image) ou crie o Secret de registry e coloque em imagePullSecrets.</p>
 <p class="nt warn"><b>Atenção:</b> Olhe a seção Events do describe. A mensagem exata (not found, unauthorized) já mostra a causa.</p>
 <pre><code>kubectl describe pod web</code></pre></section>
-<section class="st"><h3><span>Passo 3 · Problema</span>Pending: ninguém aceitou o pod</h3>
+<section class="st" id="3"><h3><span>Passo 3 · Problema</span>Pending: ninguém aceitou o pod</h3>
 <p>Pod em Pending não foi agendado. O describe mostra FailedScheduling e o motivo: Insufficient cpu ou memory, node com taint sem toleration, nodeSelector que nenhum node atende ou PVC que não fez bind.</p>
 <p>A solução depende do motivo: reduzir requests, liberar espaço, corrigir o rótulo ou a toleration, ou arrumar o PVC.</p>
 <p class="nt good"><b>Bom saber:</b> “0/3 nodes are available: 3 Insufficient cpu” significa que os 3 nodes foram descartados pelo mesmo motivo.</p></section>
-<section class="st"><h3><span>Passo 4 · Problema</span>CrashLoopBackOff: o app liga e morre</h3>
+<section class="st" id="4"><h3><span>Passo 4 · Problema</span>CrashLoopBackOff: o app liga e morre</h3>
 <p>O container sobe e sai logo em seguida, várias vezes. O log de agora pode estar vazio; use kubectl logs --previous para ver a execução que caiu.</p>
 <p>O código de saída no describe ajuda: 137 é morto por falta de memória (OOMKilled) ou por um kill; 1 costuma ser erro do app; comando ou argumento errado também aparece aqui.</p>
 
 <table><thead><tr><th>Exit code</th><th>Causa comum</th></tr></thead><tbody><tr><td>0</td><td>O comando terminou (falta loop?)</td></tr><tr><td>1</td><td>Erro da aplicação</td></tr><tr><td>127</td><td>Comando não encontrado</td></tr><tr><td>137</td><td>Morto: OOM ou kill</td></tr></tbody></table>
 <pre><code>kubectl logs api-7d9 --previous</code></pre></section>
-<section class="st"><h3><span>Passo 5 · Problema</span>Service sem endpoints</h3>
+<section class="st" id="5"><h3><span>Passo 5 · Problema</span>Service sem endpoints</h3>
 <p>Os pods estão Running, mas ninguém consegue acessar o Service. kubectl get endpointslices -l kubernetes.io/service-name=web mostra a coluna ENDPOINTS vazia (&lt;unset&gt;).</p>
 <p>Quase sempre é o selector: o Service procura app=wbe e os pods têm app=web. Também confira targetPort (a porta do container) e se os pods passam na readiness.</p>
 <p class="nt warn"><b>Atenção:</b> Compare kubectl describe svc (Selector, TargetPort) com kubectl get pods --show-labels.</p>
 <pre><code>kubectl get endpointslices -l kubernetes.io/service-name=web</code></pre></section>
-<section class="st"><h3><span>Passo 6 · Problema</span>Node NotReady</h3>
+<section class="st" id="6"><h3><span>Passo 6 · Problema</span>Node NotReady</h3>
 <p>O node-3 aparece NotReady em kubectl get nodes. Sem notícias do kubelet, o control plane para de mandar pods para lá.</p>
 <p>Entre no node (ssh) e verifique o kubelet: systemctl status kubelet. Ele pode estar parado, sem conseguir falar com o runtime, ou com a configuração errada.</p>
 <p class="nt warn"><b>Atenção:</b> No exame é comum o kubelet estar parado ou desabilitado de propósito. systemctl enable --now kubelet resolve os dois.</p>
 <pre><code>kubectl describe node node-3</code></pre></section>
-<section class="st"><h3><span>Passo 7 · Solução</span>Lendo o kubelet</h3>
+<section class="st" id="7"><h3><span>Passo 7 · Solução</span>Lendo o kubelet</h3>
 <p>journalctl -u kubelet mostra o porquê: caminho errado de certificado, arquivo de config com erro, porta do runtime errada.</p>
 <p>A configuração fica em /var/lib/kubelet/config.yaml, e as credenciais para falar com o API server em /etc/kubernetes/kubelet.conf. Corrija, reinicie e confira o node voltando a Ready.</p>
 
 <pre><code>systemctl restart kubelet</code></pre></section>
-<section class="st"><h3><span>Passo 8 · Problema</span>O API server caiu</h3>
+<section class="st" id="8"><h3><span>Passo 8 · Problema</span>O API server caiu</h3>
 <p>kubectl responde “connection refused” na porta 6443. Sem o API server, o kubectl não funciona, então não dá para usar kubectl describe para investigar.</p>
 <p>Isso costuma vir de um erro no manifesto do static pod /etc/kubernetes/manifests/kube-apiserver.yaml: um flag errado, um caminho de certificado que não existe.</p>
 <p class="nt warn"><b>Atenção:</b> O kubelet recria o static pod a cada mudança no arquivo. Um erro de digitação ali derruba o API server na hora.</p></section>
-<section class="st"><h3><span>Passo 9 · Solução</span>crictl: olhar os containers sem o kubectl</h3>
+<section class="st" id="9"><h3><span>Passo 9 · Solução</span>crictl: olhar os containers sem o kubectl</h3>
 <p>Sem API server, você vai direto ao runtime do node. crictl ps -a lista todos os containers, inclusive os que caíram; crictl logs &lt;id&gt; mostra o erro.</p>
 <p>Os logs também ficam em /var/log/pods e /var/log/containers. Corrija o manifesto e espere o kubelet religar o static pod.</p>
 <p class="nt good"><b>Bom saber:</b> Ao editar um manifesto, salve uma cópia antes fora da pasta manifests. Arquivos .yaml extras dentro dela também viram pods.</p>
 <pre><code>crictl ps -a | grep kube-apiserver</code></pre></section>
-<section class="st"><h3><span>Passo 10 · Problema</span>Scheduler ou controller-manager fora</h3>
+<section class="st" id="10"><h3><span>Passo 10 · Problema</span>Scheduler ou controller-manager fora</h3>
 <p>Se todo pod novo fica Pending sem nenhum evento de agendamento, o scheduler está fora. Se você escala um Deployment e nada acontece, desconfie do controller-manager.</p>
 <p>Os dois também são static pods. Veja kubectl get pods -n kube-system e os logs deles, e corrija o manifesto.</p>
 <p class="nt key"><b>Ideia-chave:</b> Pending sem evento FailedScheduling = ninguém tentou agendar. Isso aponta para o scheduler, não para os nodes.</p></section>
-<section class="st"><h3><span>Passo 11 · Resumo</span>Resumo: sintoma, onde olhar</h3>
+<section class="st" id="11"><h3><span>Passo 11 · Resumo</span>Resumo: sintoma, onde olhar</h3>
 <p>Memorize a tabela. No exame, ela resolve a maior parte das questões de troubleshooting.</p>
 
 <table><thead><tr><th>Sintoma</th><th>Primeiro comando</th></tr></thead><tbody><tr><td>ImagePullBackOff</td><td>describe pod (Events)</td></tr><tr><td>Pending</td><td>describe pod (FailedScheduling)</td></tr><tr><td>CrashLoopBackOff</td><td>logs --previous</td></tr><tr><td>Service mudo</td><td>get endpointslices, --show-labels</td></tr><tr><td>Node NotReady</td><td>systemctl status kubelet</td></tr><tr><td>kubectl recusado</td><td>crictl ps -a, manifests</td></tr></tbody></table></section>

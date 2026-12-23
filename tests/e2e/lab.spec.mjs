@@ -22,6 +22,26 @@ test('treino: confere pelo estado do cluster, com dica, solução e tradução',
   expect(errors).toEqual([]);
 });
 
+test('ADR-045 · dica e solução contam como ajuda, mesmo depois de recomeçar', async ({ page }) => {
+  const fix = `k patch svc cart -n store -p '{"spec":{"selector":{"app":"cart"},"ports":[{"port":80,"targetPort":80}]}}'`;
+  const results = () => page.evaluate(() => JSON.parse(localStorage.getItem('k8s-evidence') || '[]').map(e => e.result));
+  const click = name => page.locator(`.lxActs [data-a=${name}]`).click();
+  for (const [steps, expected] of [[[], 'independente'], [['hint'], 'assistido'], [['solve'], 'assistido'], [['solve', 'reset'], 'assistido'], [['reset'], 'independente']]) {
+    await open(page, 'sim/lab/no-endpoints');
+    await page.evaluate(() => localStorage.removeItem('k8s-evidence'));
+    await page.reload();
+    await ready(page);
+    for (const step of steps) await click(step);
+    await ready(page);
+    await type(page, fix);
+    await expect(page.locator('.lxLog')).toContainText('service/cart patched');
+    await click('check');
+    await expect(page.locator('.lxVerdict')).toContainText('Tarefa resolvida');
+    await expect(page.locator('.lxVerdict')).toContainText(expected === 'assistido' ? 'com ajuda' : /resolvida$/);
+    expect(await results(), steps.join(' → ') || 'sem ajuda').toEqual([expected]);
+  }
+});
+
 test('terminal: Tab completa, seta traz o histórico e heredoc cola em bloco', async ({ page }) => {
   await open(page, 'sim/lab/pv-pvc');
   await ready(page);

@@ -456,3 +456,16 @@ test('query errors give guidance and explain distinguishes fields',()=>{
  assert.equal(run("k get pods -o jsonpath='{.items[].metadata.name}'").txt,run("k get pods -o jsonpath='{.items[0].metadata.name}'").txt);
  assert.equal(run("k get pods -o json | jq '.constructor'").txt,'null');
 });
+
+test('ADR-045 · netpol-7: podSelector sozinho só vale no namespace da política', () => {
+  const ns = ['loja', 'teste', 'dados'].map((n, i) => slab('s' + i, 'ns: ' + n));
+  K8STERM._load({ lesson: 'netpol', step: 6, lang: 'pt', hostOf, sc: { e: [...ns, pod('w0', 'web', 's0'), pod('bl', 'blog', 's0'), pod('x', 'web', 's1'), pod('db', 'db', 's2')] } });
+  const describe = run('kubectl describe netpol allow-web -n dados').txt;
+  // Mesmo formato do kubectl: um "From:" por item da lista, sem separador entre eles.
+  assert.match(describe, /From:\n\s+NamespaceSelector: kubernetes\.io\/metadata\.name=loja\n\s+From:\n\s+PodSelector: app=web\n/);
+  assert.doesNotMatch(describe, /----------|NamespaceSelector: <none>/);
+  const nc = (name, from) => run(`kubectl exec ${name} -n ${from} -- nc -zv -w 2 db.dados 5432`).txt;
+  assert.match(nc('blog-5d8f6c7b9-m4kxr', 'loja'), /open/);
+  assert.match(nc('web', 'loja'), /open/);
+  assert.match(nc('web-6f7c9d5b8-qzt2k', 'teste'), /timed out/);
+});

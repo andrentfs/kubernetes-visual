@@ -2,7 +2,7 @@
 COMPOSE ?= docker compose
 DEV = $(COMPOSE) --profile dev run --rm dev
 
-.PHONY: up down build test test-unit test-i18n test-e2e actionlint hooks security security-fast gitleaks gitleaks-staged trivy-fs semgrep pages manifests shell serve preview lighthouse clean
+.PHONY: up down build test test-unit test-i18n test-e2e actionlint hooks security security-fast gitleaks gitleaks-staged trivy-fs semgrep pages og manifests shell serve preview lighthouse clean
 
 up:          ## Site em http://localhost:8082 (arquivos da pasta, sem cache)
 	$(COMPOSE) up site
@@ -79,6 +79,9 @@ semgrep: ## Análise estática local e no GitHub Actions
 
 pages: build ## Gera as páginas estáticas por lição e o sitemap (ADR-005)
 	$(DEV) node scripts/gen-lesson-pages.mjs
+
+og: build ## Refaz as imagens de compartilhamento que mudaram (ADR-046)
+	$(DEV) node scripts/gen-og-images.mjs
 
 manifests: build ## Valida os YAMLs das lições com kubeconform (ADR-006)
 	$(DEV) node tests/tools/extract-manifests.mjs build/manifests

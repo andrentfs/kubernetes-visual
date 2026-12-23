@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
 const ESPERADOS = [
   // NetworkPolicy bloqueando de propósito
   [/^netpol-(3|4|5|10)$/, /exec hacker -n teste -- nc/], [/^netpol-3$/, /exec (web -n loja|-n loja web) -- (nc|wget)/],
-  [/^netpol-6$/, /db\.dados 22$/], [/^netpol-8$/, /exec (web -n loja|-n loja web) -- (nc|wget)/],
+  [/^netpol-6$/, /db\.dados 22$/], [/^netpol-7$/, /-n teste -- nc/], [/^netpol-8$/, /exec (web -n loja|-n loja web) -- (nc|wget)/],
   // DNS quebrado (rede, passo 9)
   [/^network-9$/, /nslookup|wget -qO- http:\/\/api\.loja/],
   // posição que não existe na lista (jsonpath, passo 4)

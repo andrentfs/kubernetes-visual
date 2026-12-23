@@ -94,3 +94,13 @@ test('a resposta certa não se entrega pelo tamanho', () => {
       `${lang}: ${long.length}/${qs.length} com a certa bem mais longa: ${long.slice(0, 8).map(q => q.id).join(', ')}`);
   }
 });
+
+test('ADR-045 · gabaritos corrigidos seguem a lição', () => {
+  const right = id => { const q = R.find(x => x.id === id); return q.opts[q.ans]; };
+  // Tolerância padrão de 300 s, ensinada em pods-10.
+  assert.match(LES.pods.steps[9].p.join(' '), /5 minutos/);
+  assert.match(right('pods-c4').pt, /5 minutos/); assert.match(right('pods-c4').en, /5 minutes/);
+  // Um podSelector sozinho só alcança o namespace da política (netpol-5 e netpol-7).
+  assert.match(right('netpol-p2').pt, /namespace da política/); assert.match(right('netpol-p2').en, /policy’s namespace/);
+  for (const lang of ['pt', 'en']) assert.doesNotMatch(JSON.stringify(w.TXT[lang].les.netpol), /app=web (de qualquer|in any) namespace/);
+});

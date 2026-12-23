@@ -45,6 +45,7 @@ make shell       # shell inside the dev container
 make preview     # production-like image at http://localhost:8081
 make lighthouse  # Lighthouse (mobile + desktop) into docs/lighthouse/
 make pages       # regenerate the per-lesson static pages and the sitemap
+make og          # regenerate the lesson share images that changed
 make manifests   # validate the lessons' YAML with kubeconform (also runs in CI)
 make down        # stop everything
 ```

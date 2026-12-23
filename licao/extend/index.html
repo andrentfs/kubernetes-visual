@@ -2,8 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../../js/open-step.js"></script>
 <title>Extensões: CRI, CNI, CSI, CRDs e Operators — Kubernetes Visual</title>
 <meta name="description" content="O Kubernetes é uma plataforma: plugins de runtime, rede e disco, e novos tipos de objeto com seus próprios controladores. Lição do curso visual e interativo de Kubernetes.">
 <meta name="author" content="André Luiz">
@@ -17,15 +18,16 @@
 <meta property="og:title" content="Extensões: CRI, CNI, CSI, CRDs e Operators">
 <meta property="og:description" content="O Kubernetes é uma plataforma: plugins de runtime, rede e disco, e novos tipos de objeto com seus próprios controladores.">
 <meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/licao/extend/">
-<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/extend.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kubernetes Visual · Extensões: CRI, CNI, CSI, CRDs e Operators: diagrama da lição">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Extensões: CRI, CNI, CSI, CRDs e Operators">
 <meta name="twitter:description" content="O Kubernetes é uma plataforma: plugins de runtime, rede e disco, e novos tipos de objeto com seus próprios controladores.">
-<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/extend.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Extensões: CRI, CNI, CSI, CRDs e Operators","description":"O Kubernetes é uma plataforma: plugins de runtime, rede e disco, e novos tipos de objeto com seus próprios controladores.","url":"https://andrentfs.github.io/kubernetes-visual/licao/extend/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT12M","educationalLevel":"Intermediário","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
 <style>
 body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
@@ -53,50 +55,50 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <h2>Você vai aprender</h2>
 <ul><li>Conhecer as interfaces CRI, CNI e CSI</li><li>Entender o que é uma CRD</li><li>Entender o padrão Operator</li><li>Instalar e explorar operadores</li></ul>
 <h2>Passo a passo</h2>
-<section class="st"><h3><span>Passo 1 · Contexto</span>Três tomadas padronizadas</h3>
+<section class="st" id="1"><h3><span>Passo 1 · Contexto</span>Três tomadas padronizadas</h3>
 <p>O kubelet não sabe rodar containers, montar rede nem criar discos sozinho. Ele conversa com plugins por três interfaces padronizadas.</p>
 <p>CRI para o runtime de containers, CNI para a rede dos pods, CSI para o armazenamento. Qualquer plugin que siga a interface encaixa.</p>
 <p class="nt key"><b>Ideia-chave:</b> É como uma tomada: o Kubernetes define o formato, e cada fornecedor faz o seu plugue.</p></section>
-<section class="st"><h3><span>Passo 2 · Conceito</span>CRI: o runtime de containers</h3>
+<section class="st" id="2"><h3><span>Passo 2 · Conceito</span>CRI: o runtime de containers</h3>
 <p>Container Runtime Interface. O kubelet pede “crie este container” e o runtime faz: containerd ou CRI-O são os mais comuns.</p>
 <p>No node, crictl fala direto com o runtime pela CRI: ps, logs, images, inspect. Útil quando o kubectl não ajuda.</p>
 <p class="nt good"><b>Bom saber:</b> O Docker Engine não fala CRI direto; desde a versão 1.24 o Kubernetes usa containerd ou CRI-O.</p>
 <pre><code>crictl ps</code></pre></section>
-<section class="st"><h3><span>Passo 3 · Conceito</span>CSI: os drivers de disco</h3>
+<section class="st" id="3"><h3><span>Passo 3 · Conceito</span>CSI: os drivers de disco</h3>
 <p>Container Storage Interface. Cada provedor de armazenamento (EBS na AWS, Persistent Disk no GCP, Ceph…) publica um driver CSI.</p>
 <p>A StorageClass indica o driver no campo provisioner, e ele cria, conecta e expande os discos.</p>
 
 <pre><code>kubectl get csidrivers</code></pre></section>
-<section class="st"><h3><span>Passo 4 · Conceito</span>CNI: a rede, de novo</h3>
+<section class="st" id="4"><h3><span>Passo 4 · Conceito</span>CNI: a rede, de novo</h3>
 <p>Container Network Interface, que você já viu na lição de rede. Quando um pod nasce, o runtime chama o plugin CNI para dar IP e ligar o pod à rede.</p>
 <p>A configuração fica em /etc/cni/net.d; os binários, em /opt/cni/bin.</p>
 
 <pre><code>ls /etc/cni/net.d</code></pre></section>
-<section class="st"><h3><span>Passo 5 · Conceito</span>CRD: ensinando um tipo novo ao Kubernetes</h3>
+<section class="st" id="5"><h3><span>Passo 5 · Conceito</span>CRD: ensinando um tipo novo ao Kubernetes</h3>
 <p>Uma CustomResourceDefinition acrescenta um tipo novo à API, como Database. Depois de aplicada, o API server aceita objetos desse tipo e o kubectl passa a conhecê-los.</p>
 <p>A CRD define o nome, o grupo (como loja.com/v1) e o esquema dos campos.</p>
 
 <pre><code>kubectl apply -f database-crd.yaml</code></pre></section>
-<section class="st"><h3><span>Passo 6 · Conceito</span>Um objeto do tipo novo</h3>
+<section class="st" id="6"><h3><span>Passo 6 · Conceito</span>Um objeto do tipo novo</h3>
 <p>Agora você cria um Database chamado loja-db com replicas: 3 e storage: 20Gi. Ele fica salvo no etcd como qualquer outro objeto.</p>
 <p>Mas, sozinho, nada acontece: nenhum pod nasce. A CRD só ensinou o formato; falta alguém que saiba agir.</p>
 <p class="nt warn"><b>Atenção:</b> CRD sem controlador é só um formulário guardado.</p>
 <pre><code>kubectl get databases</code></pre></section>
-<section class="st"><h3><span>Passo 7 · Conceito</span>Operator: o especialista automatizado</h3>
+<section class="st" id="7"><h3><span>Passo 7 · Conceito</span>Operator: o especialista automatizado</h3>
 <p>Um Operator é um controlador que vigia objetos do tipo novo e faz o trabalho: vê o loja-db e cria um StatefulSet, Services, PVCs, configura réplicas e backups.</p>
 <p>É o mesmo loop de reconciliação dos controllers nativos, com o conhecimento de um especialista (um DBA, por exemplo) escrito em código.</p>
 <p class="nt key"><b>Ideia-chave:</b> CRD + controlador = Operator. Você declara “quero um banco com 3 réplicas” e ele cuida do resto.</p></section>
-<section class="st"><h3><span>Passo 8 · Conceito</span>Instalando um operador</h3>
+<section class="st" id="8"><h3><span>Passo 8 · Conceito</span>Instalando um operador</h3>
 <p>Operadores normalmente vêm em charts do Helm ou manifestos prontos, que instalam as CRDs e o pod do operador juntos.</p>
 <p>Exemplos comuns: cert-manager (certificados TLS), Prometheus Operator (monitoramento), operadores de bancos como CloudNativePG.</p>
 
 <pre><code>helm install cert-manager jetstack/cert-manager -n cert-manager --create-namespace --set crds.enabled=true</code></pre></section>
-<section class="st"><h3><span>Passo 9 · Conceito</span>Explorando CRDs no cluster</h3>
+<section class="st" id="9"><h3><span>Passo 9 · Conceito</span>Explorando CRDs no cluster</h3>
 <p>kubectl get crd lista os tipos novos. kubectl api-resources mostra todos os tipos, nativos e personalizados, com nome curto e grupo.</p>
 <p>kubectl explain também funciona com CRDs que têm esquema: kubectl explain certificate.spec.</p>
 
 <pre><code>kubectl get crd | grep cert-manager</code></pre></section>
-<section class="st"><h3><span>Passo 10 · Resumo</span>Resumo: como o Kubernetes cresce</h3>
+<section class="st" id="10"><h3><span>Passo 10 · Resumo</span>Resumo: como o Kubernetes cresce</h3>
 <p>Interfaces padronizadas deixam trocar runtime, rede e disco. CRDs e Operators deixam a própria API crescer.</p>
 
 <table><thead><tr><th>Peça</th><th>Função</th></tr></thead><tbody><tr><td>CRI</td><td>Rodar containers</td></tr><tr><td>CNI</td><td>Rede dos pods</td></tr><tr><td>CSI</td><td>Discos</td></tr><tr><td>CRD</td><td>Tipo novo na API</td></tr><tr><td>Operator</td><td>Controlador do tipo novo</td></tr></tbody></table></section>

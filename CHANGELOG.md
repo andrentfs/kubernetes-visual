@@ -4,6 +4,14 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Sharing
+- Share the step you are on with the new button next to the diagram controls. The link opens the lesson at that step, and WhatsApp and LinkedIn can show the lesson title and its diagram instead of the generic image.
+
+### Corrections
+- NetworkPolicy, step 7: two separate items in `from` allow any pod in `loja`, or `app=web` pods in the policy's own namespace. The lesson used to say a `podSelector` alone reached every namespace. The diagram, the terminal and the question now match Kubernetes.
+- Pods: the question about how long Kubernetes waits after a node stops responding now has the right answer, about 5 minutes.
+- Practice tasks solved after a hint, or after reading the solution and starting over, now count as solved with help. They used to raise your retention and readiness. Earlier results stay as they were.
+
 ### Practice exams
 - Take a 2-hour practice exam for CKA, CKAD or CKS in a terminal. Tasks are in English, weights follow the official curriculum and the report shows a score for each domain with links to the lessons.
 - Practice any of the 57 tasks on its own, with a hint, a solution, instant grading and a Portuguese translation. Grading looks at the cluster, so any correct path counts.

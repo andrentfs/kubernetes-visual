@@ -2,8 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../../js/open-step.js"></script>
 <title>Juntando tudo — Kubernetes Visual</title>
 <meta name="description" content="Do toque no celular até o container, com todas as peças trabalhando juntas. Lição do curso visual e interativo de Kubernetes.">
 <meta name="author" content="André Luiz">
@@ -17,15 +18,16 @@
 <meta property="og:title" content="Juntando tudo">
 <meta property="og:description" content="Do toque no celular até o container, com todas as peças trabalhando juntas.">
 <meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/licao/tudo/">
-<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/tudo.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kubernetes Visual · Juntando tudo: diagrama da lição">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Juntando tudo">
 <meta name="twitter:description" content="Do toque no celular até o container, com todas as peças trabalhando juntas.">
-<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/tudo.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Juntando tudo","description":"Do toque no celular até o container, com todas as peças trabalhando juntas.","url":"https://andrentfs.github.io/kubernetes-visual/licao/tudo/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT5M","educationalLevel":"Iniciante","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
 <style>
 body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
@@ -53,15 +55,15 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <h2>Você vai aprender</h2>
 <ul><li>Seguir uma requisição do cliente até o pod</li><li>Ver o control plane trabalhando nos bastidores</li><li>Revisar o papel de cada peça</li></ul>
 <h2>Passo a passo</h2>
-<section class="st"><h3><span>Passo 1 · Resumo</span>A viagem de uma requisição</h3>
+<section class="st" id="1"><h3><span>Passo 1 · Resumo</span>A viagem de uma requisição</h3>
 <p>Uma cliente abre loja.com no celular. A requisição chega ao Ingress, a portaria pública, que lê o endereço e encaminha para o Service api.</p>
 <p>O Service escolhe um dos pods prontos, em qualquer node, e a resposta faz o caminho de volta. Tudo isso em poucos milissegundos.</p>
 </section>
-<section class="st"><h3><span>Passo 2 · Resumo</span>Enquanto isso, nos bastidores</h3>
+<section class="st" id="2"><h3><span>Passo 2 · Resumo</span>Enquanto isso, nos bastidores</h3>
 <p>O control plane não participa da requisição, mas vigia tudo. O HPA acompanha a CPU, os controllers contam réplicas, o scheduler aloca pods novos, e o kubelet de cada node faz health checks.</p>
 <p>Se algo sai do lugar (um pod morre, um node cai, o tráfego dobra), alguém do time percebe e corrige, sem acordar você.</p>
 <p class="nt key"><b>Ideia-chave:</b> Seu trabalho muda de fazer para declarar. Você descreve o estado desejado; o Kubernetes trabalha sem parar para a realidade ficar igual.</p></section>
-<section class="st"><h3><span>Passo 3 · Resumo</span>Glossário de bolso</h3>
+<section class="st" id="3"><h3><span>Passo 3 · Resumo</span>Glossário de bolso</h3>
 <p>Com estas peças você já acompanha a maior parte das conversas sobre Kubernetes.</p>
 <p class="nt good"><b>Bom saber:</b> Para praticar: instale o kind ou o minikube no seu computador e crie o seu primeiro Deployment.</p>
 <table><thead><tr><th>Peça</th><th>Em uma frase</th></tr></thead><tbody><tr><td>Container</td><td>App empacotado com tudo de que precisa</td></tr><tr><td>Pod</td><td>Casa do container no cluster, com IP</td></tr><tr><td>Node</td><td>Uma máquina do cluster</td></tr><tr><td>Deployment</td><td>Quantas cópias e qual versão</td></tr><tr><td>Service</td><td>Nome fixo e divisão de carga</td></tr><tr><td>Ingress</td><td>Porta de entrada da internet</td></tr><tr><td>HPA</td><td>Ajusta o número de pods</td></tr><tr><td>Probes</td><td>Checam se o pod está pronto e vivo</td></tr><tr><td>RBAC</td><td>Quem pode fazer o quê</td></tr><tr><td>Control plane</td><td>A gerência que decide tudo</td></tr></tbody></table>

@@ -12,13 +12,14 @@ export const groups = {
   simulations: ['sim','packet','disruptions','incidents','yaml','layout'],
   practice: ['practice','incidents','layout'],
   quiz: ['quiz','recall','views','layout'],
-  lessons: ['arrival','lessons','views','motion','term-commands','layout'],
+  lessons: ['arrival','lessons','views','motion','term-commands','share-link','layout'],
+  pages: ['share-link','csp'],
   lab: ['lab','layout'],
   security: ['csp'],
 };
 // Main runners are disjoint. Local impact groups intentionally overlap.
 export const partitions = {
-  course: ['arrival','csp','layout','lessons','motion','views','quiz','recall'],
+  course: ['arrival','csp','layout','lessons','motion','views','quiz','recall','share-link'],
   practice: ['disruptions','incidents','insights','knowledge','lab','packet','performance','practice','scaling',
     'share','shift','sim','study','term-commands','terminal','training','yaml'],
 };
@@ -36,6 +37,7 @@ const rules = [
   [/^js\/sim\/(nodefail|disruptions|packet|packet-ui|compare)\.js$/, ['simulations']],
   [/^js\/recall\/(performance|map|insights|training-ui|study-ui|exchange|activity)\.js$/, ['review']],
   [/^js\/ai-share\.js$/, ['review','sre']],
+  [/^(js\/open-step\.js|assets\/og\/.+)$/, ['pages']],
   [/^js\/quiz\/ui\.js$/, ['quiz','review']],
 ];
 const known = new Set(Object.values(groups).flat());

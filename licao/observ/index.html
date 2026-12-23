@@ -2,8 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../../js/open-step.js"></script>
 <title>Observabilidade e debug — Kubernetes Visual</title>
 <meta name="description" content="Ver o que o app está fazendo: logs, eventos, métricas, comandos dentro do pod e as mudanças de API. Lição do curso visual e interativo de Kubernetes.">
 <meta name="author" content="André Luiz">
@@ -17,15 +18,16 @@
 <meta property="og:title" content="Observabilidade e debug">
 <meta property="og:description" content="Ver o que o app está fazendo: logs, eventos, métricas, comandos dentro do pod e as mudanças de API.">
 <meta property="og:url" content="https://andrentfs.github.io/kubernetes-visual/licao/observ/">
-<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta property="og:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/observ.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kubernetes Visual · Observabilidade e debug: diagrama da lição">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Observabilidade e debug">
 <meta name="twitter:description" content="Ver o que o app está fazendo: logs, eventos, métricas, comandos dentro do pod e as mudanças de API.">
-<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og-image.png">
+<meta name="twitter:image" content="https://andrentfs.github.io/kubernetes-visual/assets/og/pt/observ.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"Observabilidade e debug","description":"Ver o que o app está fazendo: logs, eventos, métricas, comandos dentro do pod e as mudanças de API.","url":"https://andrentfs.github.io/kubernetes-visual/licao/observ/","inLanguage":"pt-BR","isAccessibleForFree":true,"timeRequired":"PT12M","educationalLevel":"Intermediário","learningResourceType":"Lesson","isPartOf":{"@type":"Course","name":"Kubernetes Visual","url":"https://andrentfs.github.io/kubernetes-visual/"}}</script>
 <style>
 body{margin:0;background:#f3ede4;color:#211e1b;font:16px/1.6 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
@@ -53,65 +55,65 @@ nav.pn{display:flex;flex-direction:column;gap:.4rem;margin-top:2rem}small{color:
 <h2>Você vai aprender</h2>
 <ul><li>Ler logs, inclusive de containers específicos</li><li>Saber onde os logs ficam e como centralizar</li><li>Usar events e kubectl top</li><li>Depurar com exec, port-forward e debug</li><li>Formatar saídas com jsonpath e custom-columns</li><li>Lidar com APIs depreciadas</li><li>Entender logs, métricas e traces, Prometheus e OpenTelemetry</li></ul>
 <h2>Passo a passo</h2>
-<section class="st"><h3><span>Passo 1 · Contexto</span>kubectl logs: o que o app disse</h3>
+<section class="st" id="1"><h3><span>Passo 1 · Contexto</span>kubectl logs: o que o app disse</h3>
 <p>Tudo que o container escreve na saída padrão (stdout e stderr) vira log. kubectl logs api-7d9 mostra; -f acompanha ao vivo; --tail=50 pega só o fim.</p>
 <p>Para várias réplicas: kubectl logs -l app=api ou kubectl logs deploy/api (escolhe um pod do Deployment).</p>
 <p class="nt key"><b>Ideia-chave:</b> Apps em container devem escrever em stdout, não em arquivo. Assim o Kubernetes captura sem configuração extra.</p>
 <pre><code>kubectl logs -f deploy/api</code></pre></section>
-<section class="st"><h3><span>Passo 2 · Conceito</span>Pods com mais de um container</h3>
+<section class="st" id="2"><h3><span>Passo 2 · Conceito</span>Pods com mais de um container</h3>
 <p>Se o pod tem mais de um container, kubectl logs pede para você escolher: -c app ou -c log. --all-containers=true junta tudo.</p>
 <p>Init containers também têm logs. Se o pod está preso em Init, olhe o log do init container pelo nome.</p>
 
 <pre><code>kubectl logs api-7d9 -c log-shipper</code></pre></section>
-<section class="st"><h3><span>Passo 3 · Conceito</span>Onde os logs moram</h3>
+<section class="st" id="3"><h3><span>Passo 3 · Conceito</span>Onde os logs moram</h3>
 <p>No node, o runtime grava os logs em /var/log/pods e o kubelet faz a rotação. Quando o pod é apagado, esses logs vão embora.</p>
 <p>Para guardar e pesquisar, um agente como Fluent Bit roda em cada node (um DaemonSet), lê essa pasta e envia para um sistema central como Loki ou Elasticsearch.</p>
 <p class="nt good"><b>Bom saber:</b> kubectl logs só mostra o que ainda está no node. Histórico longo depende do sistema central.</p></section>
-<section class="st"><h3><span>Passo 4 · Conceito</span>Events: o diário do cluster</h3>
+<section class="st" id="4"><h3><span>Passo 4 · Conceito</span>Events: o diário do cluster</h3>
 <p>O Kubernetes registra eventos: Scheduled, Pulling, Pulled, Started, BackOff, FailedScheduling. Eles aparecem no fim do describe e em kubectl get events.</p>
 <p>Os eventos expiram depois de cerca de uma hora. Ordene por tempo com --sort-by=.lastTimestamp e filtre com --field-selector.</p>
 <p class="nt warn"><b>Atenção:</b> Eventos são a primeira pista quando o log está vazio, como em ImagePullBackOff e Pending.</p>
 <pre><code>kubectl get events -A --sort-by=.lastTimestamp</code></pre></section>
-<section class="st"><h3><span>Passo 5 · Conceito</span>Métricas: kubectl top</h3>
+<section class="st" id="5"><h3><span>Passo 5 · Conceito</span>Métricas: kubectl top</h3>
 <p>O metrics-server coleta CPU e memória de cada kubelet. Com ele instalado, kubectl top nodes e kubectl top pods mostram o consumo atual.</p>
 <p>Use --sort-by=cpu ou memory para achar o pod mais pesado, e --containers para ver por container. O HPA usa essas mesmas métricas.</p>
 <p class="nt good"><b>Bom saber:</b> Sem metrics-server, kubectl top responde “Metrics API not available”.</p>
 <pre><code>kubectl top pods -A --sort-by=memory</code></pre></section>
-<section class="st"><h3><span>Passo 6 · Conceito</span>Entrar no pod e abrir um túnel</h3>
+<section class="st" id="6"><h3><span>Passo 6 · Conceito</span>Entrar no pod e abrir um túnel</h3>
 <p>kubectl exec -it api-7d9 -- sh abre um terminal dentro do container. Bom para ver arquivos, variáveis e testar conexões.</p>
 <p>kubectl port-forward svc/api 8080:80 cria um túnel do seu computador para o Service. Você acessa localhost:8080 sem expor nada para fora.</p>
 
 <pre><code>kubectl port-forward svc/api 8080:80</code></pre></section>
-<section class="st"><h3><span>Passo 7 · Conceito</span>kubectl debug: quando o container não tem shell</h3>
+<section class="st" id="7"><h3><span>Passo 7 · Conceito</span>kubectl debug: quando o container não tem shell</h3>
 <p>Imagens mínimas (distroless) não têm sh nem ferramentas. O exec não ajuda.</p>
 <p>kubectl debug adiciona um container efêmero ao pod, com a imagem que você quiser (busybox, netshoot), dividindo o processo e a rede do container alvo com --target.</p>
 <p class="nt good"><b>Bom saber:</b> kubectl debug node/node-1 -it --image=busybox abre um pod com acesso ao sistema do node, em /host.</p>
 <pre><code>kubectl debug -it api-7d9 --image=busybox --target=api</code></pre></section>
-<section class="st"><h3><span>Passo 8 · Conceito</span>Saídas sob medida</h3>
+<section class="st" id="8"><h3><span>Passo 8 · Conceito</span>Saídas sob medida</h3>
 <p>-o wide mostra IP e node; -o yaml mostra o objeto inteiro. -o jsonpath='{.items[*].metadata.name}' extrai só o que você quer.</p>
 <p>-o custom-columns monta uma tabela com as colunas que você escolher, e --sort-by ordena por qualquer campo.</p>
 <p class="nt key"><b>Ideia-chave:</b> Quando a tarefa pede uma lista num arquivo, jsonpath e custom-columns resolvem rápido. A próxima lição, JSONPath na prática, monta esses comandos peça por peça.</p>
 <pre><code>kubectl get pods -o custom-columns=NAME:.metadata.name,NODE:.spec.nodeName</code></pre></section>
-<section class="st"><h3><span>Passo 9 · Trade-off</span>Trade-off: APIs que saem de linha</h3>
+<section class="st" id="9"><h3><span>Passo 9 · Trade-off</span>Trade-off: APIs que saem de linha</h3>
 <p>Cada objeto tem uma apiVersion. Versões beta são substituídas e, depois de um aviso, removidas. Ingress em extensions/v1beta1 deixou de existir no 1.22; hoje é networking.k8s.io/v1.</p>
 <p>Manifestos antigos param de funcionar quando o cluster é atualizado. kubectl api-resources e api-versions mostram o que o cluster aceita.</p>
 <p class="nt warn"><b>Atenção:</b> Antes de um upgrade, procure apiVersions removidas nos seus manifestos e charts. O kubectl avisa ao usar APIs depreciadas.</p>
 <pre><code>kubectl api-resources | grep -i ingress</code></pre></section>
-<section class="st"><h3><span>Passo 10 · Conceito</span>Logs, métricas e traces</h3>
+<section class="st" id="10"><h3><span>Passo 10 · Conceito</span>Logs, métricas e traces</h3>
 <p>Observabilidade é conseguir responder “o que está acontecendo?” sem entrar em cada pod. Ela usa três sinais.</p>
 <p>Logs contam o que aconteceu, linha a linha. Métricas são números ao longo do tempo (CPU, requisições por segundo, erros). Traces seguem uma requisição de serviço em serviço e mostram onde o tempo foi gasto.</p>
 
 <table><thead><tr><th>Sinal</th><th>Responde</th><th>Exemplo</th></tr></thead><tbody><tr><td>Logs</td><td>O que aconteceu?</td><td>Fluentd, Loki</td></tr><tr><td>Métricas</td><td>Quanto e com que frequência?</td><td>Prometheus</td></tr><tr><td>Traces</td><td>Por onde passou e onde demorou?</td><td>Jaeger</td></tr></tbody></table></section>
-<section class="st"><h3><span>Passo 11 · Conceito</span>Prometheus: métricas por pull</h3>
+<section class="st" id="11"><h3><span>Passo 11 · Conceito</span>Prometheus: métricas por pull</h3>
 <p>O app expõe um endpoint /metrics em texto, e o Prometheus vai buscar (scrape) de tempos em tempos. É um modelo pull: quem coleta é o Prometheus, não o app que envia.</p>
 <p>Cada métrica vira uma série temporal com rótulos (pod, namespace, status), consultada com a linguagem PromQL. Exporters fazem o mesmo para quem não fala Prometheus, como o node-exporter para o sistema operacional.</p>
 <p class="nt key"><b>Ideia-chave:</b> kubectl top mostra só o agora, vindo do metrics-server. O Prometheus guarda o histórico e dispara alertas.</p>
 <pre><code>curl -s http://api:8080/metrics | head</code></pre></section>
-<section class="st"><h3><span>Passo 12 · Conceito</span>OpenTelemetry: um padrão para os três sinais</h3>
+<section class="st" id="12"><h3><span>Passo 12 · Conceito</span>OpenTelemetry: um padrão para os três sinais</h3>
 <p>O OpenTelemetry dá APIs e SDKs para o app gerar traces, métricas e logs, e o Collector, que recebe, processa e manda para onde você quiser. O protocolo comum é o OTLP.</p>
 <p>Com ele, trocar de ferramenta (Prometheus, Jaeger ou um serviço pago) não exige mudar o código do app. O projeto nasceu em 2019 da fusão de OpenTracing e OpenCensus e virou Graduated na CNCF em 2026.</p>
 </section>
-<section class="st"><h3><span>Passo 13 · Resumo</span>Resumo: a caixa de ferramentas</h3>
+<section class="st" id="13"><h3><span>Passo 13 · Resumo</span>Resumo: a caixa de ferramentas</h3>
 <p>Logs dizem o que o app falou, events o que o cluster fez, top quanto cada um consome.</p>
 
 <table><thead><tr><th>Pergunta</th><th>Comando</th></tr></thead><tbody><tr><td>O que o app disse?</td><td>logs (-c, --previous, -f)</td></tr><tr><td>O que aconteceu?</td><td>get events, describe</td></tr><tr><td>Quanto consome?</td><td>top pods/nodes</td></tr><tr><td>Preciso entrar</td><td>exec, debug</td></tr><tr><td>Preciso testar</td><td>port-forward</td></tr></tbody></table></section>

@@ -62,6 +62,12 @@ make pages    # or: node scripts/gen-lesson-pages.mjs
 
 `make test` fails if the pages are out of date.
 
+Each lesson also has a share image per language ([ADR-046](../adr/ADR-046-share-images.md)). Pick the step that best represents the lesson in `OG_STEP` (`scripts/og-cards.mjs`) and generate the images:
+
+```bash
+make og       # only redraws images whose text, step or diagram changed
+```
+
 ## 5. Check
 
 ```bash
