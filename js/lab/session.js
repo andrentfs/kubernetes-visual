@@ -16,6 +16,31 @@ function node(name,i,{cpu='4',memory='8Gi'}={}){
 }
 const obj=(apiVersion,kind,name,rest={},namespace)=>({apiVersion,kind,metadata:{name,...(namespace?{namespace}:{}),...rest.metadata},...Object.fromEntries(Object.entries(rest).filter(([k])=>k!=='metadata'))});
 const RBAC='rbac.authorization.k8s.io';
+/* O Corefile que o kubeadm grava. */
+const COREFILE=`.:53 {
+    errors
+    health {
+       lameduck 5s
+    }
+    ready
+    kubernetes cluster.local in-addr.arpa ip6.arpa {
+       pods insecure
+       fallthrough in-addr.arpa ip6.arpa
+       ttl 30
+    }
+    prometheus :9153
+    forward . /etc/resolv.conf {
+       max_concurrent 1000
+    }
+    cache 30 {
+       disable success cluster.local
+       disable denial cluster.local
+    }
+    loop
+    reload
+    loadbalance
+}
+`;
 LAB.start=function(C,{nodes=['controlplane','node-1','node-2'],bare=false}={}){
  C.batch(()=>{
   for(const n of ['default','kube-system','kube-public','kube-node-lease'])C.create(obj('v1','Namespace',n),{system:true});
@@ -35,7 +60,8 @@ LAB.start=function(C,{nodes=['controlplane','node-1','node-2'],bare=false}={}){
    C.create(obj('v1','Pod',n+'-controlplane',{metadata:{annotations:{'kubernetes.io/config.mirror':'static'},labels:{component:n,tier:'control-plane'}},spec:{automountServiceAccountToken:false,containers:[{command:[n],image:v,name:n}],hostNetwork:true,nodeName:'controlplane',priorityClassName:undefined,tolerations:[{effect:'NoExecute',operator:'Exists'}]}},'kube-system'),{system:true});
   const all=[{effect:'NoSchedule',operator:'Exists'},{effect:'NoExecute',operator:'Exists'}],ds=(name,image,c={})=>C.create(obj('apps/v1','DaemonSet',name,{metadata:{labels:{'k8s-app':name}},spec:{selector:{matchLabels:{'k8s-app':name}},template:{metadata:{labels:{'k8s-app':name}},spec:{containers:[{image,name,...c}],hostNetwork:true,tolerations:all}}}},'kube-system'),{system:true});
   ds('kube-proxy','registry.k8s.io/kube-proxy:'+V);ds('calico-node','docker.io/calico/node:v3.31.2');
-  C.create(obj('apps/v1','Deployment','coredns',{metadata:{labels:{'k8s-app':'kube-dns'}},spec:{replicas:2,selector:{matchLabels:{'k8s-app':'kube-dns'}},template:{metadata:{labels:{'k8s-app':'kube-dns'}},spec:{containers:[{image:'registry.k8s.io/coredns/coredns:v1.14.6',name:'coredns',ports:[{containerPort:53,name:'dns',protocol:'UDP'},{containerPort:53,name:'dns-tcp'}],resources:{limits:{memory:'170Mi'},requests:{cpu:'100m',memory:'70Mi'}}}],tolerations:[{key:'node-role.kubernetes.io/control-plane',effect:'NoSchedule'}]}}}},'kube-system'),{system:true});
+  C.create(obj('v1','ConfigMap','coredns',{data:{Corefile:COREFILE}},'kube-system'),{system:true});
+  C.create(obj('apps/v1','Deployment','coredns',{metadata:{labels:{'k8s-app':'kube-dns'}},spec:{replicas:2,strategy:{type:'RollingUpdate',rollingUpdate:{maxUnavailable:1}},selector:{matchLabels:{'k8s-app':'kube-dns'}},template:{metadata:{labels:{'k8s-app':'kube-dns'}},spec:{containers:[{args:['-conf','/etc/coredns/Corefile'],image:'registry.k8s.io/coredns/coredns:v1.14.6',name:'coredns',volumeMounts:[{mountPath:'/etc/coredns',name:'config-volume',readOnly:true}],ports:[{containerPort:53,name:'dns',protocol:'UDP'},{containerPort:53,name:'dns-tcp'}],resources:{limits:{memory:'170Mi'},requests:{cpu:'100m',memory:'70Mi'}}}],tolerations:[{key:'node-role.kubernetes.io/control-plane',effect:'NoSchedule'}],volumes:[{configMap:{items:[{key:'Corefile',path:'Corefile'}],name:'coredns'},name:'config-volume'}]}}}},'kube-system'),{system:true});
   C.create(obj('v1','Service','kube-dns',{metadata:{labels:{'k8s-app':'kube-dns'}},spec:{clusterIP:'10.96.0.10',ports:[{name:'dns',port:53,protocol:'UDP',targetPort:53},{name:'dns-tcp',port:53,protocol:'TCP',targetPort:53}],selector:{'k8s-app':'kube-dns'}}},'kube-system'),{system:true});
  });
 };

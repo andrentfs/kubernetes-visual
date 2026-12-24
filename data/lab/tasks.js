@@ -51,6 +51,8 @@ const KEY32=()=>window.K8SLAB.b64('k'.repeat(32));   // valor de treino, montado
 const EGRESS=q=>q.get('NetworkPolicy','cloud','deny-metadata').spec.egress.flatMap(r=>r.to?.length?r.to:[{}]);
 const number=ip=>ip.split('.').reduce((n,x)=>n*256+ +x,0),within=(cidr,ip)=>{const [a,b]=cidr.split('/'),size=2**(32-b);return Math.floor(number(a)/size)===Math.floor(number(ip)/size)};
 const COVERS=(b,ip)=>!!b&&within(b.cidr,ip)&&!(b.except||[]).some(x=>within(x,ip));
+/** Os requests das 3 réplicas de render ocupam de 70% a 90% do que o resto do node-1 deixa livre? */
+const SHARE=(q,r)=>{const n=window.K8SLAB.qty,need=l=>l.reduce((t,c)=>t+n(c.resources?.requests?.[r]||0),0),free=n(q.get('Node','','node-1').status.allocatable[r])-q.list('Pod').filter(p=>p.spec.nodeName==='node-1'&&!['Succeeded','Failed'].includes(p.status?.phase)&&!(p.metadata.namespace==='studio'&&p.metadata.labels?.app==='render')).reduce((t,p)=>t+need(p.spec.containers),0),all=3*need(q.get('Deployment','studio','render').spec.template.spec.containers);return all>=.7*free&&all<=.9*free};
 const T=(id,at,minutes,ns,lesson,rest)=>({id,at,minutes,ns,lesson,...rest});
 const D='https://kubernetes.io/docs/';
 
@@ -164,6 +166,60 @@ allowVolumeExpansion: true`),`kubectl annotate storageclass standard storageclas
   ['A classe standard continua no cluster','Class standard is still in the cluster',q=>!!q.get('StorageClass','','standard'),1],
  ]}),
 
+T('late-binding',{cka:'storage-vol'},7,'mercury','storage',{
+ title:['O volume que espera o Pod','The volume that waits for the Pod'],
+ en:`In namespace \`mercury\`, create a PersistentVolumeClaim named \`data\`:
+- storage class \`standard\`, access mode \`ReadWriteOnce\`
+- request \`2Gi\`
+
+Create a Pod named \`writer\` in the same namespace, with image \`nginx:1.27\`, that mounts the claim at \`/data\`.
+
+The data must survive the claim. Change the reclaim policy of the volume that was created for \`data\` to \`Retain\`. Don't change the storage class.`,
+ pt:`No namespace \`mercury\`, crie um PersistentVolumeClaim chamado \`data\`:
+- classe \`standard\`, modo de acesso \`ReadWriteOnce\`
+- pedido de \`2Gi\`
+
+Crie um Pod chamado \`writer\` no mesmo namespace, com a imagem \`nginx:1.27\`, que monte o PVC em \`/data\`.
+
+Os dados devem sobreviver ao PVC. Mude a política de retenção do volume criado para \`data\` para \`Retain\`. Não mude a classe.`,
+ hint:['Com WaitForFirstConsumer, o PVC fica Pending até um Pod usá-lo. Crie o Pod e só depois procure o volume com kubectl get pv.','With WaitForFirstConsumer, the claim stays Pending until a Pod uses it. Create the Pod, then look for the volume with kubectl get pv.'],
+ docs:D+'tasks/administer-cluster/change-pv-reclaim-policy/',
+ setup:['kubectl create namespace mercury'],
+ solve:[yaml(`apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data
+  namespace: mercury
+spec:
+  storageClassName: standard
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: writer
+  namespace: mercury
+spec:
+  containers:
+  - name: writer
+    image: nginx:1.27
+    volumeMounts:
+    - name: data
+      mountPath: /data
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: data`),
+  "kubectl patch pv $(kubectl get pvc data -n mercury -o jsonpath='{.spec.volumeName}') -p '{\"spec\":{\"persistentVolumeReclaimPolicy\":\"Retain\"}}'"],
+ checks:[
+  ['O PVC pede o que foi solicitado e está Bound','The claim matches the request and is Bound',q=>{const c=q.get('PersistentVolumeClaim','mercury','data');return c.spec.storageClassName==='standard'&&c.spec.accessModes.join()==='ReadWriteOnce'&&c.spec.resources.requests.storage==='2Gi'&&c.status.phase==='Bound'}],
+  ['O Pod está pronto e monta o PVC em /data','The Pod is ready and mounts the claim at /data',q=>{const p=q.get('Pod','mercury','writer'),v=p.spec.volumes.find(x=>x.persistentVolumeClaim?.claimName==='data');return q.ready(p)&&p.spec.containers[0].image==='nginx:1.27'&&p.spec.containers[0].volumeMounts.some(m=>m.name===v.name&&m.mountPath==='/data')}],
+  ['O volume do PVC fica com a política Retain','The volume of the claim has the Retain policy',q=>q.get('PersistentVolume','',q.get('PersistentVolumeClaim','mercury','data').spec.volumeName).spec.persistentVolumeReclaimPolicy==='Retain',3],
+  ['A classe standard não mudou','The standard class did not change',q=>(q.get('StorageClass','','standard').reclaimPolicy||'Delete')==='Delete',1],
+ ]}),
 /* ---------- investigação ---------- */
 T('node-notready',{cka:'trouble-tnode'},6,'','trouble',{
  title:['Um node fora do ar','A node is down'],
@@ -405,6 +461,42 @@ T('config-env',{cka:'work-cm',ckad:'env-cm'},7,'conf','config',{
   ['As 2 réplicas estão prontas','Both replicas are ready',q=>q.rolled('conf','backend',2),1],
  ]}),
 
+T('share-node',{cka:'work-sched'},8,'studio','sched',{
+ title:['Dividir o que sobra no node','Share what is left on the node'],
+ en:`Deployment \`render\` in namespace \`studio\` is scaled to \`0\`. Its Pods can only run on \`node-1\`, next to other workloads.
+
+Split what is still free on \`node-1\` among \`3\` replicas. Free is what the node can allocate minus what its Pods already request.
+1. Set CPU and memory requests on the container. Together, the \`3\` replicas must request between \`70%\` and \`90%\` of the free CPU, and the same for memory.
+2. Scale the Deployment to \`3\`. All replicas must run.
+
+Don't change the other Pods.`,
+ pt:`O Deployment \`render\`, no namespace \`studio\`, está com \`0\` réplicas. Os Pods dele só podem rodar no \`node-1\`, junto com outras cargas.
+
+Divida o que ainda está livre no \`node-1\` entre \`3\` réplicas. Livre é o que o node pode alocar menos o que os Pods dele já pedem.
+1. Defina requests de CPU e de memória no container. Juntas, as \`3\` réplicas devem pedir entre \`70%\` e \`90%\` da CPU livre, e o mesmo para a memória.
+2. Escale o Deployment para \`3\`. Todas as réplicas devem rodar.
+
+Não mude os outros Pods.`,
+ hint:['kubectl describe node node-1 mostra Allocatable e, no fim, Allocated resources. Subtraia, tire uns 20% de folga e divida por 3. Se uma tentativa travar com réplicas Pending, escale para 0 antes de mudar os requests.','kubectl describe node node-1 shows Allocatable and, near the end, Allocated resources. Subtract, keep about 20% as slack and divide by 3. If an attempt gets stuck with Pending replicas, scale to 0 before you change the requests.'],
+ docs:D+'concepts/configuration/manage-resources-containers/',
+ setup:['kubectl create namespace studio',
+  pod('studio','encoder','nginx:1.27',{spec:`
+  nodeSelector:
+    kubernetes.io/hostname: node-1`,extra:`
+    resources:
+      requests:
+        cpu: 1200m
+        memory: 2Gi`}),
+  deploy('studio','render','nginx:1.27',{replicas:0,pod:`
+      nodeSelector:
+        kubernetes.io/hostname: node-1`})],
+ solve:['kubectl describe node node-1','kubectl set resources deployment render -n studio --requests=cpu=750m,memory=1600Mi','kubectl scale deployment render -n studio --replicas=3'],
+ checks:[
+  ['Os requests de CPU usam de 70% a 90% do que estava livre','CPU requests use 70% to 90% of what was free',q=>SHARE(q,'cpu'),3],
+  ['Os requests de memória usam de 70% a 90% do que estava livre','Memory requests use 70% to 90% of what was free',q=>SHARE(q,'memory'),3],
+  ['As 3 réplicas estão prontas no node-1','All 3 replicas are ready on node-1',q=>q.rolled('studio','render',3)&&q.pods('studio',{app:'render'}).every(p=>p.spec.nodeName==='node-1')],
+  ['O Pod encoder não mudou','The encoder Pod did not change',q=>{const r=q.get('Pod','studio','encoder').spec.containers[0].resources.requests;return r.cpu==='1200m'&&r.memory==='2Gi'},1],
+ ]}),
 /* ---------- arquitetura e acesso ---------- */
 T('rbac-sa',{cka:'arch-rbac',ckad:'env-aaa'},7,'ci','rbac',{
  title:['Permissão para o pipeline','Permissions for the pipeline'],
@@ -600,6 +692,35 @@ spec:
   ['Os outros Pods não foram afetados','The other Pods aren’t affected',q=>!!q.get('NetworkPolicy','data','db-access')&&q.reach('data/importer','data/api',80)&&q.reach('data/db','data/api',80),1],
  ]}),
 
+T('dns-down',{cka:'net-dns'},9,'atlas','network',{
+ title:['Nenhum nome resolve','No name resolves'],
+ en:`Pods in the cluster can't resolve Service names. CoreDNS stopped working after someone edited its configuration.
+
+1. Write the log line that explains the failure to \`/opt/answers/coredns.log\`.
+2. Fix the configuration. All \`2\` replicas of Deployment \`coredns\` must be ready.
+3. From Pod \`client\` in namespace \`atlas\`, resolve \`catalog.atlas.svc.cluster.local\`. Write the IP address to \`/opt/answers/catalog.txt\`.
+
+Don't change the image or the number of replicas.`,
+ pt:`Os Pods do cluster não resolvem nomes de Services. O CoreDNS parou depois que alguém editou a configuração dele.
+
+1. Grave em \`/opt/answers/coredns.log\` a linha do log que explica a falha.
+2. Corrija a configuração. As \`2\` réplicas do Deployment \`coredns\` devem ficar prontas.
+3. No Pod \`client\`, do namespace \`atlas\`, resolva \`catalog.atlas.svc.cluster.local\`. Grave o endereço IP em \`/opt/answers/catalog.txt\`.
+
+Não mude a imagem nem o número de réplicas.`,
+ hint:['O log mostra o arquivo e a linha do erro. O Corefile fica no ConfigMap coredns, no namespace kube-system. Depois de corrigir, reinicie com kubectl rollout restart.','The log gives the file and the line of the error. The Corefile is in ConfigMap coredns, in namespace kube-system. After the fix, use kubectl rollout restart.'],
+ docs:D+'tasks/administer-cluster/dns-debugging-resolution/',
+ setup:['kubectl create namespace atlas',deploy('atlas','catalog','nginx:1.27',{replicas:2}),'kubectl expose deployment catalog -n atlas --port=80',pod('atlas','client','busybox:1.36',{extra:`
+    command: ["sleep", "infinity"]`}),
+  "kubectl get configmap coredns -n kube-system -o yaml | sed 's/kubernetes cluster.local/kubernets cluster.local/' | kubectl replace -f -",'kubectl delete pod -n kube-system -l k8s-app=kube-dns'],
+ solve:['kubectl logs -n kube-system -l k8s-app=kube-dns --tail=1 > /opt/answers/coredns.log',"kubectl get configmap coredns -n kube-system -o yaml | sed 's/kubernets cluster.local/kubernetes cluster.local/' | kubectl replace -f -",'kubectl rollout restart deployment coredns -n kube-system','kubectl exec client -n atlas -- nslookup catalog.atlas.svc.cluster.local',"kubectl get service catalog -n atlas -o jsonpath='{.spec.clusterIP}' > /opt/answers/catalog.txt"],
+ checks:[
+  ['A linha do log está em /opt/answers/coredns.log','The log line is in /opt/answers/coredns.log',q=>/Unknown directive 'kubernets'/.test(q.file('/opt/answers/coredns.log'))],
+  ['O Corefile é válido e responde por cluster.local','The Corefile is valid and serves cluster.local',q=>{const r=window.K8SLAB.corefile(q.get('ConfigMap','kube-system','coredns').data.Corefile);return!r.error&&r.zones.includes('cluster.local')},3],
+  ['As 2 réplicas do coredns estão prontas','Both coredns replicas are ready',q=>q.rolled('kube-system','coredns',2),3],
+  ['O endereço do Service está em /opt/answers/catalog.txt','The address of the Service is in /opt/answers/catalog.txt',q=>q.file('/opt/answers/catalog.txt').trim()===q.get('Service','atlas','catalog').spec.clusterIP],
+  ['A imagem do CoreDNS não mudou','The CoreDNS image did not change',q=>/\/coredns:v1\.14\.6$/.test(first(q.get('Deployment','kube-system','coredns')).image),1],
+ ]}),
 /* ---------- desenho e entrega de aplicações ---------- */
 T('sidecar',{ckad:'design-multi'},9,'logs','pods',{
  title:['Sidecar que lê os logs','A sidecar that reads the logs'],

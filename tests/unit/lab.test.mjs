@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadSite, ROOT } from '../tools/load.mjs';
-import { CORPUS, MANIFESTS, normalize } from '../tools/lab-corpus.mjs';
+import { CORPUS, MANIFESTS, corefiles, normalize } from '../tools/lab-corpus.mjs';
 
 const FILES = ['js/term/jsonpath.js', 'js/term/query.js', 'js/term/shell.js', 'assets/vendor/js-yaml/js-yaml.umd.min.js', 'data/lab/schema.js', 'data/lab/explain.js', 'data/lab/help.js','data/lab/host.js',
   'data/lab/tasks.js', 'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/kustomize.js', 'js/lab/host.js', 'js/lab/helm.js', 'js/lab/session.js', 'js/lab/vim.js', 'js/lab/ui.js'];
@@ -155,4 +155,44 @@ test('laboratório · nenhum exemplo da ajuda oficial derruba o terminal', () =>
   let n = 0;
   for (const ids of Object.values(commands)) for (const line of ids.map(i => parts[i]).join('\n').split('\n').map(l => l.trim()).filter(l => /^kubectl /.test(l))) { n++; assert.doesNotThrow(() => s.exec(line), line); }
   assert.ok(n > 300);
+});
+
+test('laboratório · Corefile: mesmo erro do CoreDNS real', () => {
+  const { base, errors, version } = JSON.parse(readFileSync(ROOT + '/tests/unit/lab-corefile-official.json', 'utf8')), files = corefiles(base);
+  assert.equal(files.length, errors.length, 'grave de novo: docs/lab-references.md');
+  files.forEach((text, i) => assert.equal(LAB.corefile(text).error || null, errors[i], `CoreDNS ${version}, arquivo ${i}`));
+});
+
+test('laboratório · DNS: sem CoreDNS nenhum nome resolve; o IP continua respondendo', () => {
+  const s = LAB.session(), out = c => s.exec(c).txt, cm = 'kubectl get cm coredns -n kube-system -o yaml', put = (a, b) => out(`${cm} | sed 's/${a}/${b}/' | kubectl replace -f -`);
+  out('kubectl create deployment web --image=nginx:1.27'); out('kubectl expose deployment web --port=80');
+  out('kubectl run c --image=busybox:1.36 -- sleep infinity');
+  const ask = n => out(`kubectl exec c -- nslookup ${n}`), ip = out("kubectl get svc web -o jsonpath='{.spec.clusterIP}'");
+  assert.match(ask('web'), /Name:\tweb\.default\.svc\.cluster\.local/);
+  // Quem já rodava recusa o arquivo ruim e segue com o anterior.
+  put('    cache', '    cahce');
+  assert.match(out('kubectl logs -n kube-system deploy/coredns'), /plugin\/reload: Corefile changed but reload failed.*Corefile:16 - Error during parsing: Unknown directive 'cahce'/);
+  assert.match(ask('web'), /Name:/);
+  // Quem nasce com o arquivo ruim não sobe.
+  out('kubectl delete pod -n kube-system -l k8s-app=kube-dns');
+  assert.match(out('kubectl get pods -n kube-system -l k8s-app=kube-dns'), /0\/1 +CrashLoopBackOff/);
+  assert.match(ask('web'), /^;; connection timed out; no servers could be reached/);
+  assert.match(out('kubectl exec c -- wget -qO- web'), /bad address 'web'/);
+  assert.match(out(`kubectl exec c -- wget -qO- ${ip}`), /Welcome to nginx/);
+  put('cahce', 'cache');
+  assert.match(ask('web'), /Name:/);
+  assert.match(out('kubectl get pods -n kube-system -l k8s-app=kube-dns'), /1\/1 +Running +[1-9]/);
+  // Sem a zona do cluster, o servidor responde que o nome não existe.
+  put('kubernetes cluster.local', 'kubernetes outro.local'); out('kubectl rollout restart deploy coredns -n kube-system');
+  assert.match(ask('web'), /NXDOMAIN/);
+  out('kubectl scale deploy coredns -n kube-system --replicas=0');
+  assert.match(ask('web'), /no servers could be reached/);
+});
+
+test('laboratório · share-node: a faixa é a do enunciado, e pedir demais deixa réplicas sem node', () => {
+  const task = TASKS.find(t => t.id === 'share-node'), go = req => { const s = LAB.session({ task }); s.exec(`kubectl set resources deployment render -n studio --requests=${req}`); s.exec('kubectl scale deployment render -n studio --replicas=3'); return plain(s.grade().list.map(x => x.ok)); };
+  assert.deepEqual(go('cpu=750m,memory=1600Mi'), [true, true, true, true]);
+  assert.deepEqual(go('cpu=100m,memory=1600Mi'), [false, true, true, true]);
+  assert.deepEqual(go('cpu=900m,memory=2Gi'), [false, false, false, true]);
+  assert.deepEqual(go('cpu=1300m,memory=1600Mi'), [false, true, false, true]);
 });

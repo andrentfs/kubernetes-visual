@@ -205,7 +205,7 @@ function revive(run,id){
 }
 const left=run=>Math.max(0,LIMIT-((run.end||Date.now())-run.start)/1000);
 const OUTSIDE={
- cka:[['kubeadm','criar um cluster do zero e alta disponibilidade','building a cluster from scratch and high availability'],['extend','CRDs, Operators, CNI e CSI','CRDs, Operators, CNI and CSI'],['network','CoreDNS e Gateway API','CoreDNS and Gateway API']],
+ cka:[['kubeadm','criar um cluster do zero e alta disponibilidade','building a cluster from scratch and high availability'],['extend','CRDs, Operators, CNI e CSI','CRDs, Operators, CNI and CSI'],['network','Gateway API','Gateway API']],
  ckad:[['images','construir imagens','building images'],['extend','CRDs e Operators','CRDs and Operators']],
  cks:[['isolamento','criptografia entre pods','Pod-to-Pod encryption'],['supply','SBOM, varredura e assinatura de imagens','SBOM, image scanning and signing'],['runtime','Falco','Falco']]};
 function intro(c,cert){

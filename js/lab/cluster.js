@@ -262,6 +262,36 @@ function image(ref){
  const m=/^(.+?)(?::([^/:@]+))?(?:@(sha256:[0-9a-f]{64}))?$/.exec(ref||''),repo=(m?.[1]||'').replace(/^(docker\.io\/)?(library\/)?/,'');
  return{repo,tag:m?.[2]||(m?.[3]?'':'latest'),digest:m?.[3]};
 }
+/* Os plugins do CoreDNS 1.14.6 (coredns -plugins) e as opções do plugin kubernetes. */
+const PLUGINS=new Set('acl any auto autopath azure bind bufsize cache cancel chaos clouddns debug dns64 dnssec dnstap erratic errors etcd file forward geoip grpc grpc_server header health hosts https https3 k8s_external kubernetes loadbalance local log loop metadata minimal multisocket nomad nsid pprof prometheus proxyproto quic ready reload rewrite root route53 secondary sign template timeouts tls trace transfer tsig view whoami on'.split(' '));
+/* Opções dos blocos internos, na ordem em que o CoreDNS prepara os plugins: é a do primeiro erro mostrado. */
+const PLUGIN_OPTS={
+ health:'lameduck',
+ cache:'success denial prefetch serve_stale servfail disable keepttl',
+ kubernetes:'endpoint_pod_names pods namespaces endpoint tls labels namespace_labels fallthrough ttl noendpoints ignore kubeconfig multicluster startup_timeout apiserver_qps apiserver_burst apiserver_max_inflight',
+ forward:'except max_fails max_connect_attempts health_check no_rec domain force_tcp prefer_udp tls tls_servername expire max_age max_idle_conns read_timeout doh_method policy max_concurrent next next_on_nodata failfast_all_unhealthy_upstreams failover resolver source_address'};
+/** Lê um Corefile como o CoreDNS: {error} com a mensagem do programa, ou {zones} com as zonas do plugin kubernetes. */
+LAB.corefile=function(text){
+ const F='/etc/coredns/Corefile',rows=text.split('\n').map((l,i)=>[i+1,l.replace(/(^|\s)#.*$/,'').trim().split(/\s+/).filter(Boolean)]).filter(r=>r[1].length),zones=[];
+ const late={};let depth=0,inside=null;
+ // Sem a chave na primeira linha, o arquivo inteiro é um bloco só.
+ const open=rows.some(([,w])=>w.at(-1)==='{'&&!PLUGINS.has(w[0]));
+ for(const [i,[n,w]] of rows.entries()){
+  if(w[0]==='}'){if(depth)depth--;if(depth<2)inside=null;continue}
+  const block=w.at(-1)==='{';
+  if(!depth&&(open||!i)){depth=1;continue}
+  if(!depth)depth=1;
+  if(depth===1){
+   if(!PLUGINS.has(w[0]))return{error:`${F}:${n} - Error during parsing: Unknown directive '${w[0]}'`};
+   if(w[0]==='kubernetes')zones.push(...w.slice(1).filter(z=>z!=='{').map(z=>z.replace(/\.$/,'')));
+   inside=w[0];
+  }else if(depth===2&&PLUGIN_OPTS[inside]&&!PLUGIN_OPTS[inside].split(' ').includes(w[0]))late[inside]=late[inside]||`plugin/${inside}: ${F}:${n} - Error during parsing: ${inside==='cache'?`Wrong argument count or unexpected line ending after '${w[0]}'`:`unknown property '${w[0]}'`}`;
+  if(block)depth++;
+ }
+ if(depth&&open&&rows.at(-1)[1].at(-1)!=='}')return{error:`${F}:${rows.at(-1)[0]} - Syntax error: Unexpected token '${rows.at(-1)[1].at(-1)}', expecting '}'`};
+ const first=Object.keys(PLUGIN_OPTS).find(p=>late[p]);
+ return first?{error:late[first]}:{zones};
+};
 /** O que o processo faz: roda para sempre, termina com um código ou quebra. */
 function process(c,app){
  const argv=[...(c.command||[]),...(c.args||[])];
@@ -533,6 +563,37 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   return{vars,missing};
  }
  C.env=(p,c)=>envOf(p,c).vars;
+
+ /* ---------- CoreDNS ---------- */
+ // O Corefile em uso em cada pod: quem já roda continua com o último válido, e quem nasce lê o do ConfigMap.
+ const zones={},DNS='registry.k8s.io/coredns/coredns';
+ /** O Corefile do container: o texto, null se o ConfigMap não o tem e undefined se o pod não monta um ConfigMap. */
+ function corefile(p,c){
+  const at=(c.args||[])[(c.args||[]).indexOf('-conf')+1]||'',m=(c.volumeMounts||[]).find(x=>at.startsWith(x.mountPath.replace(/\/$/,'')+'/')),v=m&&(p.spec.volumes||[]).find(x=>x.name===m.name)?.configMap;
+  if(!v)return undefined;
+  const leaf=at.slice(m.mountPath.replace(/\/$/,'').length+1),key=v.items?v.items.find(i=>i.path===leaf)?.key:leaf;
+  return raw('ConfigMap',p.metadata.namespace,v.name)?.data?.[key]??null;
+ }
+ function dnsServer(p,c,crash){
+  const text=corefile(p,c),id=p.metadata.uid,old=zones[id];
+  if(text===undefined)return null;
+  const bad=text===null?null:LAB.corefile(text).error,first=['maxprocs: Leaving GOMAXPROCS=4: CPU quota undefined'],on=['.:53','[INFO] plugin/reload: Running configuration SHA512 = '+code2(text||'',128),'CoreDNS-'+image(c.image).tag.replace(/^v/,''),'linux/amd64, go1.26.5, 424d125'];
+  if(!old){if(bad)return crash(1,[...first,bad]);if(text===null)return null;zones[id]={text,log:[...first,...on]}}
+  else if(text!==null&&text!==old.text&&text!==old.tried&&/^\s*reload\b/m.test(old.text)){
+   old.tried=text;old.log.push('[INFO] Reloading');
+   if(bad)old.log.push('[ERROR] Restart failed: '+bad,'[ERROR] plugin/reload: Corefile changed but reload failed: starting with listener file descriptors: '+bad);
+   else{old.text=text;old.log.push(...on.slice(1,2),'[INFO] Reloading complete')}
+  }
+  return{running:true,ready:true,log:zones[id].log,events:[]};
+ }
+ /** O DNS do cluster agora: null se nenhum pod responde; senão, as zonas do plugin kubernetes de quem responde. */
+ C.dns=()=>{
+  const s=raw('Service','kube-system','kube-dns');if(!s)return null;
+  const up=all('EndpointSlice').filter(e=>e.metadata.namespace==='kube-system'&&e.metadata.labels['kubernetes.io/service-name']==='kube-dns').flatMap(e=>e.endpoints||[]).find(e=>e.conditions?.ready);
+  if(!up)return null;
+  const p=raw('Pod','kube-system',up.targetRef.name);
+  return zones[p?.metadata.uid]?LAB.corefile(zones[p.metadata.uid].text).zones:['cluster.local'];
+ };
  function mountProblem(p){
   const ns=p.metadata.namespace;
   for(const v of p.spec.volumes||[]){
@@ -554,6 +615,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   if(env.missing.length)return{waiting:'CreateContainerConfigError',message:env.missing[0],ready:false,events:[['Warning','Failed','Error: '+env.missing[0]]]};
   if(sc.runAsNonRoot&&!(sc.runAsUser>0)&&(sc.runAsUser===0||a.root))return{waiting:'CreateContainerConfigError',message:sc.runAsUser===0?"container's runAsUser breaks non-root policy":'container has runAsNonRoot and image will run as root',ready:false,events:[['Warning','Failed',sc.runAsUser===0?"Error: container's runAsUser breaks non-root policy":`Error: container has runAsNonRoot and image will run as root`]]};
   const crash=(exit,log,reason='Error')=>p.spec.restartPolicy==='Always'||p.spec.restartPolicy==='OnFailure'&&exit?{waiting:'CrashLoopBackOff',message:`back-off restarting failed container ${c.name} in pod ${p.metadata.name}_${p.metadata.namespace}(${p.metadata.uid})`,ready:false,crash:true,exit,reason,log}:{done:true,exit,reason:exit?reason:'Completed',log,ready:false};
+  if(a.repo===DNS&&!c.command?.length){const r=dnsServer(p,c,crash);if(r)return r}
   const proc=process(c,a);
   if(proc.missing)return{waiting:'RunContainerError',message:`failed to create containerd task: exec: "${proc.missing}": executable file not found in $PATH`,ready:false,crash:true,exit:128,reason:'StartError',log:[]};
   const lack=(a.env||[]).find(n=>!env.vars[n]);
@@ -591,7 +653,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   if(st.podIP)st.podIPs=[{ip:st.podIP}];
   const prev=Object.fromEntries([...(st.containerStatuses||[]),...(st.initContainerStatuses||[])].map(x=>[x.name,x]));
   const make=(c,s)=>{
-   const old=prev[c.name],base={image:c.image,imageID:'',lastState:{},name:c.name,ready:s.ready&&true||false,restartCount:0,started:!!s.running};
+   const old=prev[c.name],base={image:c.image,imageID:'',lastState:old?.lastState||{},name:c.name,ready:s.ready&&true||false,restartCount:old?.restartCount||0,started:!!s.running};
    const began=old?.state?.running?.startedAt||t;
    if(s.waiting)base.state={waiting:{message:s.message,reason:s.waiting}};
    else if(s.running){base.state={running:{startedAt:began}};base.containerID='containerd://'+code2(p.metadata.uid+c.name,64);base.imageID=full(c.image).replace(/:[^:/]+$/,'')+'@sha256:'+code2(c.image,64)}

@@ -778,3 +778,10 @@ export function normalize(text, cmd = '') {
     .replace(/(?<=\s)\d+[smhd](\d+[smh])?(?=\s|$)/g, 'AGE')
     .split('\n').map(l => (yaml ? l : l.replace(/\t| {2,}/g, '  ')).trimEnd()).join('\n').trim();
 }
+
+/** Corefiles para comparar com o CoreDNS: o do kubeadm, uma linha a menos por vez, uma palavra errada por vez e formatos raros. */
+export function corefiles(ok) {
+  const rows = ok.split('\n'), each = f => rows.slice(0, -1).map((_, i) => f(i).join('\n'));
+  return [ok, ...each(i => rows.filter((_, k) => k !== i)), ...each(i => rows.map((x, k) => k === i ? x.replace(/([a-z])([a-z_]*)/, '$1x$2') : x)),
+    ok + ok.replace('kubernetes', 'kubernets').replace('.:53', 'x:53'), '# nada\n' + ok];
+}

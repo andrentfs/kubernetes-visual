@@ -17,7 +17,10 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ### Practice exams
 - Take a 2-hour practice exam for CKA, CKAD or CKS in a terminal. Tasks are in English, weights follow the official curriculum and the report shows a score for each domain with links to the lessons.
-- Practice any of the 57 tasks on its own, with a hint, a solution, instant grading and a Portuguese translation. Grading looks at the cluster, so any correct path counts.
+- Practice any of the 60 tasks on its own, with a hint, a solution, instant grading and a Portuguese translation. Grading looks at the cluster, so any correct path counts.
+- Three new CKA tasks: fix CoreDNS after a bad edit, create a volume that waits for its Pod and keep its data, and split what is left on a node among replicas.
+- CoreDNS now reads its Corefile from the ConfigMap. A mistake stops name resolution in the cluster, and `kubectl logs` shows the CoreDNS message with the file and line.
+- A container that recovers keeps its restart count.
 - The simulated cluster changes with each command: `create`, `apply`, `edit`, `patch`, `set`, `scale`, `rollout`, `label`, `taint`, `drain`, `auth can-i`, `exec` and more. Output matches kubectl v1.37 in 330 recorded commands.
 - Add `--help` to any command, or type `kubectl help`, to read the kubectl v1.37 help with its examples. Tab suggests the options of each command.
 - `kubectl explain` shows the description, type and accepted values of each field.

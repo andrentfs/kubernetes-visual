@@ -24,6 +24,17 @@ Para gravar de novo:
 4. Passe cada saída por `normalize()` e grave `[comando, saída, código]`.
 5. Rode `node --test tests/unit/lab.test.mjs`.
 
+## CoreDNS
+
+`tests/unit/lab-corefile-official.json` guarda o que o CoreDNS v1.14.6 responde a 49 Corefiles: o do kubeadm, uma linha a menos por vez, uma palavra errada por vez e alguns formatos raros. Para gravar de novo, monte os arquivos com `corefiles()` ([lab-corpus.mjs](../tests/tools/lab-corpus.mjs)), rode `coredns -conf /etc/coredns/Corefile` com cada um e guarde a linha do erro, ou `null`. O arquivo de teste usa `endpoint` no lugar de `pods insecure`, porque fora de um cluster o plugin `kubernetes` não sobe.
+
+| Assunto | Como foi gravado | Documentação |
+|---|---|---|
+| Erros e logs do CoreDNS | Binário v1.14.6, inclusive a recarga com arquivo bom e com arquivo ruim | https://coredns.io/manual/toc/ |
+| `nslookup` sem resposta | Lido no código do BusyBox 1.36.1, sem executar | https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/ |
+| `late-binding` e `share-node` | `setup` e `solve` no k3s com KWOK, corrigidos com os critérios da tarefa. O volume foi criado à mão, porque o KWOK não tem provisionador | https://kubernetes.io/docs/concepts/storage/storage-classes/ |
+| `dns-down` | Comandos no k3s com KWOK, menos `logs` e `exec`, que o KWOK não tem | https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/ |
+
 ## Node, Helm e Kustomize
 
 `tests/unit/lab-host-official.json` guarda as respostas do Helm v4.3.3, do `kubectl kustomize` v1.37.4 e do `kube-apiserver` v1.37.4. `data/lab/host.js` tem os manifestos e as saídas do kubeadm.

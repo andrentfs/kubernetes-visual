@@ -873,12 +873,14 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
  function resolve(host,ns){
   const m=/^([a-z0-9-]+)(?:\.([a-z0-9-]+))?(?:\.svc(?:\.cluster\.local)?)?$/.exec(host),ip=/^\d+\.\d+\.\d+\.\d+$/.test(host);
   if(ip){const s=C.list('Service').find(x=>x.spec.clusterIP===host);if(s)return{svc:s};const p=C.list('Pod').find(x=>x.status?.podIP===host);return p?{pod:p}:{ip:1};}
-  const s=m&&C.get('Service',m[2]||ns,m[1]);return s?{svc:s}:null;
+  // Nomes dependem do CoreDNS: sem pod pronto não há resposta, e sem a zona cluster.local o nome não existe.
+  const zones=C.dns();if(!zones)return{down:1};
+  const s=m&&zones.includes('cluster.local')&&C.get('Service',m[2]||ns,m[1]);return s?{svc:s}:null;
  }
  function fetch(p,url){
   const m=/^(?:https?:\/\/)?([^/:]+)(?::(\d+))?(\/\S*)?$/.exec(url);if(!m)return{code:1,txt:'bad address'};
   const port=+(m[2]||80),to=resolve(m[1],p.metadata.namespace);
-  if(!to)return{dns:1,host:m[1],port};
+  if(!to||to.down)return{dns:1,host:m[1],port};
   if(to.ip)return{timeout:1,host:m[1],port};
   let pods,at=port;
   if(to.svc){const sp=(to.svc.spec.ports||[]).find(x=>x.port===port);if(!sp)return{timeout:1,host:m[1],port};const e=C.list('EndpointSlice',to.svc.metadata.namespace).filter(x=>x.metadata.labels['kubernetes.io/service-name']===to.svc.metadata.name),q=e.flatMap(x=>x.ports||[]).find(x=>(x.name||'')===(sp.name||''));at=q?.port;pods=e.flatMap(x=>x.endpoints.filter(y=>y.conditions.ready).map(y=>C.get('Pod',y.targetRef.namespace,y.targetRef.name))).filter(Boolean);if(!pods.length)return{refused:1,host:m[1],port}}
@@ -907,7 +909,7 @@ window.K8SLAB.kubectl=function(C,{lang='en',context={}}={}){
    return{txt:`${bin}: ${bin==='cat'?"can't open '"+path+"'":path}: No such file or directory\ncommand terminated with exit code 1`,err:1};
   }
   if(bin==='touch'||bin==='mkdir'||bin==='tee'){const path=rest.at(-1)||'/',ro={...p.spec.securityContext,...c.securityContext}.readOnlyRootFilesystem,m=(c.volumeMounts||[]).find(x=>path.startsWith(x.mountPath));return ro&&(!m||m.readOnly)?{txt:`${bin}: ${path}: Read-only file system\ncommand terminated with exit code 1`,err:1}:{txt:''}}
-  if(bin==='nslookup'){const h=rest[0],r=resolve(h,ns);return r?.svc?{txt:`Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\nName:\t${r.svc.metadata.name}.${r.svc.metadata.namespace}.svc.cluster.local\nAddress: ${r.svc.spec.clusterIP}`}:{txt:`Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\n** server can't find ${h}: NXDOMAIN\ncommand terminated with exit code 1`,err:1}}
+  if(bin==='nslookup'){const h=rest[0],r=resolve(h,ns);if(r?.down)return{txt:';; connection timed out; no servers could be reached\n\ncommand terminated with exit code 1',err:1};return r?.svc?{txt:`Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\nName:\t${r.svc.metadata.name}.${r.svc.metadata.namespace}.svc.cluster.local\nAddress: ${r.svc.spec.clusterIP}`}:{txt:`Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\n** server can't find ${h}: NXDOMAIN\ncommand terminated with exit code 1`,err:1}}
   if(['curl','wget','nc'].includes(bin)){
    const host=bin==='nc'?rest.filter(x=>!x.startsWith('-')).slice(-2).join(':'):rest.filter((x,i)=>!x.startsWith('-')&&!/^(-m|--max-time|-T|--timeout|--connect-timeout|-o|-O|-w)$/.test(rest[i-1]||'')).at(-1);
    if(!host)return{txt:bin+': '+(pt()?'informe o endereço':'missing address'),err:1};
