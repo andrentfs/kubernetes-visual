@@ -15,6 +15,7 @@ export const groups = {
   lessons: ['arrival','lessons','views','motion','term-commands','share-link','layout'],
   pages: ['share-link','csp'],
   lab: ['lab','layout'],
+  labIndex: ['insights','views'],
   security: ['csp'],
 };
 // Main runners are disjoint. Local impact groups intentionally overlap.
@@ -24,7 +25,7 @@ export const partitions = {
     'share','shift','sim','study','term-commands','terminal','training','yaml'],
 };
 const rules = [
-  [/^data\/lab\/index\.js$/, ['lab','insights','views','practice']],
+  [/^data\/lab\/index\.js$/, ['lab','labIndex','practice']],
   [/^(js|data)\/lab\/[a-z]+\.js$/, ['lab']],
   [/^js\/term\/deployment\.js$/, ['terminal','scaling']],
   [/^css\/app\.css$/, ['layout','lessons','lab']],

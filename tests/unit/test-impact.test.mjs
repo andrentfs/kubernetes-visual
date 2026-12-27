@@ -34,6 +34,7 @@ test('cross-area changes include shared specs once and preserve document checks'
   assert.equal(plan.selection,'layout,scaling,share,shift,yaml');
   assert.equal(plan.links,true);
   assert.equal(impact(['css/app.css']).selection,'arrival,lab,layout,lessons,motion,share-link,term-commands,views');
+  assert.equal(impact(['data/lab/index.js']).selection,'incidents,insights,lab,layout,practice,views');
   assert.equal(impact(['js/practice.js']).selection,'incidents,lab,layout,practice');
   assert.equal(impact(['js/lab/cluster.js','data/lab/tasks.js']).selection,'lab,layout');
   assert.equal(impact(['js/start.js']).selection,'all');
