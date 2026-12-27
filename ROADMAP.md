@@ -4,13 +4,21 @@
 
 The [investigation flow](docs/adr/ADR-011-guided-incidents.md) and [isolated terminal sessions](docs/adr/ADR-012-terminal-sessions.md) support the full [case catalog](docs/IMPLEMENTATION_PLAN.md#catálogo-de-incidentes). The next review will examine whether learners can distinguish similar symptoms.
 
+## Integrated missions
+
+Open **Practice → Integrated missions · Checkout**. Six independent scenarios progress from two checkout outages to DNS, NetworkPolicy, scaling and persistent storage. Inspect the terminal output, record a hypothesis and repair the service. A successful HTTP request is only one of the checks. In the scaling scenario the first request already succeeds. The [mission report](docs/adr/ADR-043-practical-lab.md#missões-integradas-de-checkout) scores the diagnosis separately. Missions stay outside the timed exam pool.
+
 ## Terminal practice
 
 Open **JSONPath in practice** in module 03 to build queries piece by piece, with a task in most steps and a final challenge that saves the answer to a file. For jq, see the [Portuguese walkthrough](docs/guides/jq-jsonpath.md).
 
 [ADR-039](docs/adr/ADR-039-advanced-terminal.md) includes local virtual files, basic Bash pipelines, directories, file copies, output and error redirection and paging. The pilot includes contextual completion, editable Deployment diagrams and recovery checks using saved output. Open `k edit deploy/api` in Scaling step 1 or Pods step 7 to change replicas and image. Use `vim api.yaml` to edit a saved copy. Try `help pods` for a guided exercise or compare a saved manifest with the current scene using `k get deploy api -o yaml | diff -u api.yaml -` after saving `api.yaml` in a compatible step.
 
-## SRE shifts · first pilot
+## SRE shifts
+
+Open **Practice → SRE terminal shift** to investigate two alerts in a shared simulated cluster. The [11 incident types](docs/adr/ADR-054-incidentes-plantao.md) form 121 ordered pairs. The second incident starts when you verify the first recovery. Use the optional ten-minute target, inspect both HTTP probes and replay the same pair of faults from the report. The [shift panel](docs/adr/ADR-049-observabilidade-plantao.md) shows the HTTP path and tracks changes separately for each alert. Use the [interactive post-mortem](docs/adr/ADR-051-post-mortem-plantao.md) to review the initial impact and choose a preventive action for each incident. The [local shift history](docs/adr/ADR-052-historico-plantao.md) compares completed attempts and recommends practice based on recurring diagnostic errors. Choose [Adaptive training](docs/adr/ADR-053-treino-adaptativo.md) to select the next pair from local results, or use Start shift for a random draw. See the [terminal shift rules](docs/adr/ADR-043-practical-lab.md#plantão-sre-no-terminal).
+
+### Autoscaling pilot
 
 Open **07. Extras → Autoscaling Playground → SRE on call** for the simulated checkout incident. Acknowledge the alert, update the team, verify checkout and review the shift report. [ADR-033](docs/adr/ADR-033-sre-shifts.md) tracks seven environments in the random draw and five opt-in previews, together covering all six scenario groups. Select **New shift** to draw a different environment or **Retry environment** to practice the same one. The first pair uses similar checkout alerts to teach when scaling out helps and when it adds pressure to a database. Additional scenarios cover a memory leak, a misrouted Service and a combined CPU and database incident. Five opt-in previews cover zone loss, time-limited spending exceptions, a combined zone and database failure, memory-constrained scheduling and a delayed alert with nine reproducible variants. They stay outside the random draw pending learner feedback.
 
@@ -24,14 +32,14 @@ The glossary includes 183 terms in Portuguese and English. Search by term or def
 
 [Spaced review](docs/adr/ADR-008-retrieval-and-spaced-review.md) now filters due questions by KCNA and KCSA. The sidebar counts all pending questions.
 
-[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. The knowledge map and surprise incidents are available in Review. Review also includes study streaks, weekly and monthly comparisons, and readiness by certification domain. [ADR-043](docs/adr/ADR-043-practical-lab.md) adds hands-on tasks and timed practice exams for CKA, CKAD and CKS. [ADR-044](docs/adr/ADR-044-node-side-of-the-lab.md) brings them to 57 tasks, with etcd, kubeadm, control plane manifests, Helm and Kustomize. CRDs, Gateway API, Falco and image scanning are not simulated yet.
+[ADR-023](docs/adr/ADR-023-personalized-learning.md) starts with a mistake notebook, a daily plan that fits the learner’s available time and optional study history for AI tutoring. The knowledge map and surprise incidents are available in Review. Review also includes study streaks, weekly and monthly comparisons, and readiness by certification domain. [ADR-043](docs/adr/ADR-043-practical-lab.md) adds hands-on tasks and timed practice exams for CKA, CKAD and CKS. [ADR-044](docs/adr/ADR-044-node-side-of-the-lab.md) brings them to 57 tasks, with etcd, kubeadm, control plane manifests, Helm and Kustomize. The lab now has 64 tasks. Practice writing a custom resource from a CRD, configuring an HTTPRoute, interpreting a Falco alert and acting on an image scan report. The [simulation limits](docs/lab-references.md#exercícios-com-extensões-e-relatórios) describe which inputs are supplied as files.
 
 ## Progress by phase
 
 | Phase | Available today | Remaining work |
 |---|---|---|
 | 1 · Foundation | Docker, CI, automated tests, manifest checks, versioned course content, licenses and SEO metadata | Confirm the external link preview and extend source and maturity notes by lesson |
-| 2 · Simulations | Shared clock, interactive node failure with rewind, [six disruption scenarios](docs/disruptions.md), [request tracing](docs/packet-path.md) and [seven interactive YAML exercises](docs/adr/ADR-025-deployment-yaml.md) | Explore multi-resource scenarios |
+| 2 · Simulations | Shared clock, interactive node failure with rewind, [six disruption scenarios](docs/disruptions.md), [request tracing](docs/packet-path.md) and [seven interactive YAML exercises](docs/adr/ADR-025-deployment-yaml.md) | Validate the six checkout missions with learners |
 | 3 · Troubleshooting | Guided lesson, 16 incident cases, contextual completion and scoped RBAC exercise | Learner validation and wider command coverage |
 | 4 · Autoscaling | Scaling lesson and [interactive HPA, VPA, node provisioning and RabbitMQ exercises](docs/adr/ADR-026-autoscaling.md) | Validate the scenarios with learners |
 | 5 · Learning | CKA, CKAD and CKS guides, lesson and module questions, spaced review, KCNA and KCSA practice exams, [adaptive review](docs/adaptive-review.md), optional AI prompts, local history, progress transfer, bookmarks, KCNA/KCSA review filters, learning paths and glossary | Expand practical labs for CKA, CKAD and CKS |

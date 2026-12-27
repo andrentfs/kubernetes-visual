@@ -61,5 +61,9 @@ window.K8SLABTASKS={
 "verify-binaries":["Binários que não conferem","Binaries that don’t match","hardening",{"cks":"setup-bin"}],
 "apparmor":["Perfil do AppArmor","An AppArmor profile","sistema",{"cks":"system-kernel"}],
 "runtime-class":["Rodar num sandbox","Run in a sandbox","isolamento",{"cks":"micro-iso"}],
-"metadata-block":["Bloquear os metadados da nuvem","Block the cloud metadata","netpol",{"cks":"setup-meta"}]
+"metadata-block":["Bloquear os metadados da nuvem","Block the cloud metadata","netpol",{"cks":"setup-meta"}],
+"custom-cache":["Criar um recurso a partir de uma CRD","Write a custom resource from a CRD","extend",{"cka":"arch-crd","ckad":"env-crd"}],
+"falco-alert":["Investigar um alerta do Falco","Investigate a Falco alert","runtime",{"cks":"runtime-behav"}],
+"image-scan-report":["Relatório de varredura de imagens","Image scan report","supply",{"cks":"supply-sbom"}],
+"httproute":["Configurar HTTPRoute na Gateway API","Configure an HTTPRoute with the Gateway API","network",{"cka":"net-gw"}]
 };

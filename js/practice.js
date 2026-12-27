@@ -43,11 +43,13 @@
   let filter='all';
   const shifts=()=>[
     ['#sim/oncall',t('Plantão SRE','SRE on call'),t('Um alerta chega, o relógio corre e o checkout está em risco. Investigue, avise a equipe e recupere o serviço.','An alert fires, the clock is running and checkout is at risk. Investigate, update the team and restore the service.'),'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4'],
+    ['#sim/lab/sre',t('Plantão SRE no terminal','SRE terminal shift'),t('Recupere checkout e pagamentos em dois incidentes sorteados no mesmo cluster.','Recover checkout and payments across two randomized incidents in one cluster.'),'M4 4h16v16H4zM7 9l3 3-3 3m5 0h5'],
     ['#sim/scaling/oncall',t('Treino SRE','SRE practice'),t('Aguente um pico de 900 req/s sem estourar o orçamento.','Ride out a 900 req/s spike without going over budget.'),'M12 8v5l3 2M9 3h6M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16'],
     ['#sim/scaling',t('Playground de autoscaling','Autoscaling playground'),t('Gere tráfego e veja HPA, VPA e novos nodes reagirem.','Generate traffic and watch HPA, VPA and new nodes react.'),'M4 19h16M5 15l5-5 4 3 6-7M15 6h5v5'],
     ['#sim/scaling/queue',t('KEDA e RabbitMQ','KEDA and RabbitMQ'),t('Encha a fila e acompanhe os consumidores subindo e descendo.','Fill the queue and watch consumers scale up and back down.'),'M4 5h16v4H4zM4 11h16v4H4zM4 17h10v3H4z']
   ];
   const exams=()=>[...['cka','ckad','cks'].map(c=>['#sim/exam/'+c,c.toUpperCase(),t('Prova prática de 2 horas, em inglês, com correção automática e nota por domínio.','2-hour practice exam with automatic grading and a score for each domain.'),'M9 4h6l1 3h3v13H5V7h3zM9 13l2 2 4-4']),
+    ['#sim/lab/missions',t('Missões integradas · Checkout','Integrated missions · Checkout'),t('Seis cenários com DNS, políticas de rede, escala e armazenamento.','Six scenarios covering DNS, network policies, scaling and storage.'),'M4 12h4l3-8 4 16 3-8h2'],
     ['#sim/lab',t('Treinar uma tarefa','Practice one task'),t(`${Object.keys(window.K8SLABTASKS).length} tarefas de prova, com dica, solução e correção na hora.`,`${Object.keys(window.K8SLABTASKS).length} exam tasks with hints, solutions and instant grading.`),'M4 6h16M4 12h10M4 18h7']];
   const sims=()=>[
     ['#sim/nodefail',t('Um node cai','A node goes down'),t('Derrube um node e siga os pods minuto a minuto. Dá para voltar no tempo.','Take a node down and follow the pods minute by minute. You can rewind.'),'M12 3v9M6.5 7a8 8 0 1 0 11 0'],

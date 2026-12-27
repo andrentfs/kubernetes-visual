@@ -134,8 +134,11 @@ test('sha256sum e sed iguais aos do sistema', () => {
   s.env.put('/tmp/t', text);
   assert.equal(run(s, 'sha256sum /tmp/t'), createHash('sha256').update(text).digest('hex') + '  /tmp/t');
   for (const args of [['s/1/9/'], ['-n', '2,3p'], ['/b/d'], ['/a/,/c/s/: /=/'], ['s#^  volumes:$#&\\n  - x: 1#'], ['-E', 's/([a-z]): ([0-9])/\\2 \\1/'],
-    ['-e', 's/a/b/g', '-e', '$d'], ['2a\\  new line'], ['2i top'], ['s/a/x/;s/b/y/'], ['/b/!d'], ['3,$d'], ['2c\\  hey'], ['-n', 's/a/z/p']])
-    assert.equal(run(s, 'sed ' + args.map(a => `'${a}'`).join(' ') + ' /tmp/t'), execFileSync('sed', args, { input: text, encoding: 'utf8' }).replace(/\n$/, ''), args.join(' '));
+    ['-e', 's/a/b/g', '-e', '$d'], ['2a\\  new line'], ['2i top'], ['s/a/x/;s/b/y/'], ['/b/!d'], ['3,$d'], ['2c\\  hey'], ['-n', 's/a/z/p']]) {
+    // O sed do macOS exige uma quebra de linha após a barra em a, i e c.
+    const portable = args.map(a => a.replace(/^([0-9]+[aic])(?:\\| )/, '$1\\\n'));
+    assert.equal(run(s, 'sed ' + args.map(a => `'${a}'`).join(' ') + ' /tmp/t'), execFileSync('sed', portable, { input: text, encoding: 'utf8' }).replace(/\n$/, ''), args.join(' '));
+  }
   run(s, "sed -i 's/a/z/' /tmp/t");
   assert.match(run(s, 'cat /tmp/t'), /^z: 1/);
 });

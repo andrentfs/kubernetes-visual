@@ -12,6 +12,12 @@ Consultado em **22/12/2026**, com o Kubernetes 1.37 como referência.
 
 A documentação de cada tarefa está no campo `docs` de [tasks.js](../data/lab/tasks.js).
 
+## Exercícios com extensões e relatórios
+
+- [CustomResourceDefinitions](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/). O aluno lê uma CRD fornecida e salva uma instância de Cache em YAML. A correção confere o tipo, o escopo e os campos pedidos. Não há registro dinâmico de tipos nem validação OpenAPI genérica.
+- [HTTPRoute](https://gateway-api.sigs.k8s.io/reference/api-types/httproute/). A sessão da tarefa oferece GatewayClass, Gateway e HTTPRoute. O laboratório simula a aceitação da rota, a resolução de referências e a escolha do Service para requisições GET por host e caminho. Não há controlador real, TLS, execução de filtros, distribuição ponderada de tráfego, ReferenceGrant ou `kubectl explain httproute`.
+- [Saídas do Falco](https://falco.org/docs/concepts/outputs/channels/) e [varredura de imagens](https://trivy.dev/docs/latest/target/container_image/). Os dados de entrada são fictícios. Servem para praticar a interpretação e a correção no cluster simulado. O navegador não executa sensores nem consulta bancos de vulnerabilidades.
+
 ## Comparação com o Kubernetes real
 
 `tests/unit/lab-official.json` guarda as respostas de um cluster de verdade: k3s v1.37.4 como control plane e KWOK v0.8.0 com três nodes falsos (`controlplane`, `node-1` e `node-2`, 4 CPUs e 8 GiB cada). O KWOK não roda containers. Logs, métricas e falhas dentro do container são modelados e não fazem parte da comparação.

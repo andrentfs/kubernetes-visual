@@ -22,6 +22,26 @@ test('treino: confere pelo estado do cluster, com dica, solução e tradução',
   expect(errors).toEqual([]);
 });
 
+test('treino: registra um erro após comando e preserva a correção', async ({ page }) => {
+  await open(page, 'sim/lab/no-endpoints');
+  await ready(page);
+  const results = () => page.evaluate(() => JSON.parse(localStorage.getItem('k8s-evidence') || '[]')
+    .filter(e => e.id === 'task:no-endpoints').map(e => e.result));
+  const check = page.getByRole('button', { name: 'Conferir' });
+  await check.click();
+  expect(await results()).toEqual([]);
+  for (let i = 0; i < 2; i++) {
+    await type(page, 'k get svc -n store');
+    await check.click();
+    await check.click();
+    expect(await results()).toEqual(['erro']);
+    await page.locator('[data-a=reset]').click();
+  }
+  await type(page, `k patch svc cart -n store -p '{"spec":{"selector":{"app":"cart"},"ports":[{"port":80,"targetPort":80}]}}'`);
+  await check.click();
+  expect(await results()).toEqual(['erro', 'independente']);
+});
+
 test('ADR-045 · dica e solução contam como ajuda, mesmo depois de recomeçar', async ({ page }) => {
   const fix = `k patch svc cart -n store -p '{"spec":{"selector":{"app":"cart"},"ports":[{"port":80,"targetPort":80}]}}'`;
   const results = () => page.evaluate(() => JSON.parse(localStorage.getItem('k8s-evidence') || '[]').map(e => e.result));
@@ -90,6 +110,8 @@ test('vim: teclas da prova, recuo e gravação', async ({ page }) => {
 
 test('prova: em inglês, continua depois de recarregar e dá nota por domínio', async ({ page }) => {
   const errors = await open(page, 'sim/exam/cka');
+  // A retomada exige uma primeira tarefa com o servidor da API disponível.
+  await page.evaluate(() => { Math.random = () => 0.5; });
   await page.getByRole('button', { name: 'Começar a prova' }).click();
   await ready(page);
   await expect(page.locator('.lxTop nav button')).toHaveCount(16);
@@ -112,6 +134,15 @@ test('prova: em inglês, continua depois de recarregar e dá nota por domínio',
   await expect(page.locator('.lxDoms li')).toHaveCount(5);
   await expect(page.locator('.lxItem').nth(1).locator('summary b')).toHaveText('100%');
   await expect(page.locator('.lxItem').nth(2).locator('summary b')).toHaveText('0%');
+  const previous = await page.evaluate(() => JSON.parse(localStorage.getItem('k8s-lab-last-cka')));
+  expect(previous).toHaveLength(16);
+  await page.getByRole('button', { name: 'Nova prova' }).click();
+  await page.reload();
+  await page.evaluate(() => { Math.random = () => 0.5; });
+  await page.getByRole('button', { name: 'Começar a prova' }).click();
+  await ready(page);
+  const next = await page.evaluate(() => JSON.parse(localStorage.getItem('k8s-lab-exam')).ids);
+  expect(next).toEqual(await page.evaluate(ids => window.LABUI.draw('cka', () => 0.5, ids), previous));
   expect(errors).toEqual([]);
 });
 
@@ -189,5 +220,417 @@ EOF`);
   await expect(page.locator('.exam-domain').first()).toContainText('Tarefa · Bloquear os metadados da nuvem');
   await page.goto('/#cka');
   await expect(page.locator('.labgo a[href="#sim/exam/cka"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('CRD: lê a definição, corrige o tipo e conclui pelo terminal', async ({ page }) => {
+  const errors = await open(page, 'intro-1');
+  await page.locator('#q').fill('CRD');
+  await page.locator('.slab[data-href="#sim/lab/custom-cache"]').click();
+  await ready(page);
+  await type(page, 'cat /opt/cache-crd.yaml');
+  await expect(page.locator('.lxLog')).toContainText('enum: [Ephemeral, Persistent]');
+  const check = page.getByRole('button', { name: 'Conferir' });
+  await type(page, `cat <<'EOF' > /opt/answers/cache.yaml
+apiVersion: store.example.com/v1
+kind: Cache
+metadata: {name: cart, namespace: shop}
+spec: {mode: Persistent, replicas: "3"}
+EOF`);
+  await check.click();
+  await expect(page.locator('.lxRes .no')).toHaveCount(1);
+  await type(page, `sed -i 's/"3"/3/' /opt/answers/cache.yaml`);
+  await check.click();
+  await expect(page.locator('.lxVerdict')).toContainText('Tarefa resolvida');
+  expect(errors).toEqual([]);
+});
+
+for (const [id, query] of [['httproute','HTTPRoute'], ['falco-alert','Falco'], ['image-scan-report','Image scan']]) {
+  test('laboratório · busca e conclusão de ' + id, async ({page}) => {
+    const errors = await open(page, 'intro-1', 'en');
+    await page.locator('#q').fill(query);
+    await page.locator('.slab[data-href="#sim/lab/' + id + '"]').click();
+    await ready(page);
+    const solution = await page.evaluate(id => window.K8SLAB.tasks.find(t => t.id === id).solve, id);
+    for (const line of solution) await type(page, line);
+    await page.locator('[data-a=check]').click();
+    await expect(page.locator('.lxVerdict')).toContainText('Task solved');
+    await page.reload();
+    await ready(page);
+    expect(await page.evaluate(id => JSON.parse(localStorage.getItem('k8s-lab')).done[id][1], id)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const [id, lang] of [['checkout','pt'], ['checkout-alt','en']]) {
+  test('missão integrada · ' + id, async ({page}) => {
+    const errors = await open(page, 'sim/lab', lang);
+    await page.locator('a[href="#sim/lab/'+id+'"]').click();
+    await ready(page);
+    const mission = page.locator('.lxMission'), verify = mission.locator('[data-m=verify]');
+    await expect(verify).toBeDisabled();
+    for (const i of [0,1,2]) await mission.locator('[data-evidence="' + i + '"]').click();
+    await expect(page.locator('.lxLog')).toContainText('TargetPort');
+    await expect(page.locator('.lxLog')).toContainText('Connection refused');
+    await expect(page.locator('.lxLog')).toContainText(id==='checkout'?'ImagePullBackOff':'0/0');
+    await mission.locator('select').first().selectOption('image');
+    await mission.locator('select').last().selectOption('selector');
+    await mission.locator('form button').click();
+    const solve = await page.evaluate(key=>window.K8SLAB.checkout(key).solve,id);
+    await type(page,solve[0]);
+    await verify.click();
+    await expect(mission.locator('.lxRes .no')).toHaveCount(2);
+    await expect(mission.locator('.lxVerdict')).toHaveClass(/no/);
+    await type(page,solve[1]);
+    await verify.click();
+    await expect(mission.locator('.lxVerdict')).toHaveClass(/ok/);
+    await expect(mission.locator('.lxOut')).toContainText(id==='checkout'?'2/2':'0/2');
+    await page.setViewportSize({width:360,height:800});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await mission.locator('.lxOut a').click();
+    await expect(verify).toBeDisabled();
+    await mission.locator('[data-m=hint]').click();
+    await expect(mission.locator('.lxHint')).toBeVisible();
+    await mission.locator('[data-m=reset]').click();
+    await expect(mission.locator('.lxHint')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const [area,lang] of [['dns','pt'],['policy','en'],['scale','pt'],['volume','en']]) {
+  test('missão progressiva · '+area, async ({page})=>{
+    const id='checkout-'+area, errors=await open(page,lang==='pt'?'praticar':'practice',lang);
+    await page.locator('.prac a[href="#sim/lab/missions"]').click();
+    await expect(page.locator('[aria-labelledby=lx-missions] a')).toHaveCount(6);
+    await page.locator('a[href="#sim/lab/'+id+'"]').click();
+    await ready(page);
+    const panel=page.locator('.lxMission');
+    const {solve,diagnosis}=await page.evaluate(id=>{
+      const {solve,diagnosis}=window.K8SLAB.checkout(id);
+      return {solve,diagnosis};
+    },id);
+    for (const [i,v] of diagnosis.entries()) await panel.locator('select').nth(i).selectOption(v);
+    await panel.locator('form button').click();
+    const verify=panel.locator('[data-m=verify]');
+    await verify.click();
+    await expect(panel.locator('.lxVerdict')).toHaveClass(/no/);
+    for (const cmd of solve) await type(page,cmd);
+    await verify.click();
+    await expect(panel.locator('.lxVerdict')).toHaveClass(/ok/);
+    await expect(panel.locator('.lxOut')).toContainText('2/2');
+    await page.setViewportSize({width:360,height:800});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await panel.locator('.lxBack a').click();
+    await expect(page.locator('a[href="#sim/lab/'+id+'"]')).toContainText('2/2');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('plantão SRE · dois alertas, prazo opcional, avaliação, repetição e novo sorteio',async({page})=>{
+  const errors=await open(page,'praticar');
+  await page.locator('.prac a[href="#sim/lab/sre"]').click();
+  await expect(page.locator('[data-start]')).toBeVisible();
+  await page.clock.install();
+  await page.evaluate(()=>{Math.random=()=>0});
+  await page.locator('[data-start]').click();
+  await ready(page);
+  await expect(page.locator('[data-alert]')).toContainText('1/2');
+  await expect(page.locator('[data-probes]')).toContainText('sem origem');
+  await expect(page.locator('.sreMetrics section').first()).toContainText('0/2');
+  await page.locator('.sreHistory summary').click();
+  await expect(page.locator('[data-events] li')).toHaveCount(1);
+  await page.clock.fastForward(605000);
+  await expect(page.locator('.lxClock')).toHaveText(/^\+00:00:/);
+  await page.locator('[data-inspect]').click();
+  await expect(page.locator('.lxLog')).toContainText('TargetPort');
+  await page.locator('.lxDiagnosis select').selectOption('scale');
+  await page.locator('[data-verify]').click();
+  await expect(page.locator('.lxDiagnosis select')).toBeDisabled();
+  await type(page,'k scale deploy checkout -n shop --replicas=2');
+  await page.locator('[data-verify]').click();
+  await expect(page.locator('[data-alert]')).toContainText('2/2');
+  await expect(page.locator('[data-events]')).toContainText('Pods prontos 0 → 2');
+  await expect(page.locator('[data-events]')).not.toContainText('scale deploy checkout');
+  await expect(page.locator('.sreHistory')).toHaveAttribute('open','');
+  await expect(page.locator('.lxLog')).toContainText('scale deploy checkout');
+  await type(page,'k scale deploy payments -n shop --replicas=2');
+  await page.locator('.lxDiagnosis select').selectOption('scale');
+  await page.locator('[data-verify]').click();
+  await expect(page.locator('.lxScore')).toContainText('6/6');
+  await expect(page.locator('.sreCompare').filter({has:page.locator('caption')})).toHaveCount(2);
+  await expect(page.locator('.sreCompare').filter({has:page.locator('caption')}).first()).toContainText('sem origem → OK');
+  await expect(page.locator('.sreCompare').filter({has:page.locator('caption')}).last()).toContainText('falha → OK');
+  await page.locator('[data-retry]').click();
+  await expect(page.locator('[data-events] li')).toHaveCount(1);
+  await expect(page.locator('.lxGoal')).toContainText('SRE-1');
+  await page.locator('[data-end]').click();
+  await expect(page.locator('.lxScore')).toContainText('0/6');
+  await page.locator('[data-new]').click();
+  await expect(page.locator('.lxGoal')).toContainText('SRE-2');
+  expect(errors).toEqual([]);
+});
+
+test('plantão SRE · treino sem prazo no celular',async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/lab/sre','en');
+  await page.evaluate(()=>{Math.random=()=>0});
+  await page.locator('[data-limit]').uncheck();
+  await page.locator('[data-start]').click();
+  await ready(page);
+  await expect(page.locator('.lxClock')).toHaveText(/^00:00:/);
+  await page.locator('.sreHistory summary').click();
+  await expect(page.locator('.sreCompare').filter({has:page.locator('caption')})).toBeVisible();
+  await type(page,'k scale deploy checkout -n shop --replicas=2');
+  await type(page,'k set image deploy/checkout nginx=nginx:1.26 -n shop');
+  await page.locator('.lxDiagnosis select').selectOption('scale');
+  await page.locator('[data-verify]').click();
+  await expect(page.locator('[data-partial]')).toContainText('configuration');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.locator('[data-end]').click();
+  await expect(page.locator('.lxReport')).toContainText('Incomplete shift');
+  await expect(page.locator('[data-postmortem]')).toHaveCount(1);
+  await expect(page.locator('.lxReport')).toContainText('Pending at shift end');
+  await page.locator('[data-skip]').click();
+  await expect(page.locator('[data-review]')).toContainText('Confirmed cause');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('plantão SRE · HTTP disponível com recuperação parcial e relatório sem penalidade',async({page})=>{
+  const errors=await open(page,'sim/lab/sre');
+  await page.evaluate(()=>{Math.random=()=>0});
+  await page.locator('[data-start]').click();
+  await ready(page);
+  const partial=page.locator('[data-partial]');
+  await page.locator('.lxDiagnosis select').selectOption('scale');
+  for(const n of [1,3,2]){
+    await type(page,'k scale deploy checkout -n shop --replicas='+n);
+    await expect(partial).toHaveCount(0);
+    await page.locator('[data-verify]').click();
+    if(n===2)break;
+    await expect(partial).toContainText('checkout');
+    await expect(partial).toContainText(n+'/2');
+    await expect(partial).toContainText('alerta continua aberto');
+    if(n===1)await expect(partial).toContainText('única réplica');
+    else await expect(partial).not.toContainText('única réplica');
+  }
+  await type(page,'k scale deploy payments -n shop --replicas=2');
+  await page.locator('.lxDiagnosis select').selectOption('scale');
+  await page.locator('[data-verify]').click();
+  await expect(page.locator('.lxScore')).toContainText('6/6');
+  await expect(partial).toHaveCount(1);
+  await expect(partial).toContainText('1/2');
+  await expect(partial).not.toContainText('continua aberto');
+  await page.locator('[data-retry]').click();
+  await page.locator('[data-end]').click();
+  await expect(partial).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('ADR-051 · revisão independente por alerta, sem mudar a nota ou a repetição',async({page})=>{
+  const errors=await open(page,'sim/lab/sre');
+  await page.evaluate(()=>{Math.random=()=>0});
+  await page.locator('[data-start]').click();
+  await ready(page);
+  for(const name of ['checkout','payments']){
+    await type(page,'k scale deploy '+name+' -n shop --replicas=2');
+    await page.locator('.lxDiagnosis select').selectOption('scale');
+    await page.locator('[data-verify]').click();
+  }
+  const forms=page.locator('form[data-postmortem]'),reviews=page.locator('[data-review]:visible');
+  await expect(forms).toHaveCount(2);
+  await expect(reviews).toHaveCount(0);
+  const first=forms.first();
+  for(const [name,value] of Object.entries({cause:'selector',impact:'source',prevention:'scale'})){
+    const option=first.locator('input[name='+name+'][value='+value+']');
+    await option.focus();
+    await option.press('Space');
+  }
+  await first.locator('button:not([data-skip])').first().press('Enter');
+  await expect(reviews).toHaveCount(1);
+  await expect(reviews.first()).toContainText('Zero réplicas');
+  await expect(reviews.first().locator('li').first()).toContainText('Revise sua resposta');
+  await expect(reviews.first().locator('li').nth(1)).toContainText('Correto');
+  await first.locator('[name=cause][value=scale]').check();
+  await expect(reviews).toHaveCount(0);
+  await first.locator('[type=submit]').click();
+  await expect(reviews.first().locator('li').filter({hasText:'Correto'})).toHaveCount(3);
+  await page.locator('[data-skip]:visible').last().click();
+  await expect(reviews).toHaveCount(2);
+  await expect(page.locator('.lxScore')).toContainText('6/6');
+  await page.locator('[data-retry]').click();
+  await page.locator('[data-end]').click();
+  await expect(forms).toHaveCount(1);
+  await expect(reviews).toHaveCount(0);
+  await expect(page.locator('.lxScore')).toContainText('0/6');
+  expect(errors).toEqual([]);
+});
+
+test('ADR-052 · compara repetições completas sem duplicar a revisão nem salvar desistência',async({page})=>{
+  const errors=await open(page,'sim/lab/sre');
+  const records=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('k8s-sre-history-v1')));
+  await page.evaluate(()=>{Math.random=()=>0});
+  await page.locator('[data-start]').click();
+  for(const cause of ['port','scale']){
+    await ready(page);
+    for(const name of ['checkout','payments']){
+      await type(page,'k scale deploy '+name+' -n shop --replicas=2');
+      await page.locator('.lxDiagnosis select').selectOption(cause);
+      await page.locator('[data-verify]').click();
+    }
+    await expect(page.locator('[data-shift-comparison]')).toBeVisible();
+    await expect(page.locator('[data-reinforce]')).toHaveCount(0);
+    await page.locator('[data-skip]').first().click();
+    if(cause==='scale'){
+      await expect(page.locator('[data-shift-comparison]')).toContainText('4/6');
+      await expect(page.locator('[data-shift-comparison]')).toContainText('6/6');
+    }
+    await page.locator('[data-retry]').click();
+  }
+  await page.locator('[data-end]').click();
+  await expect(page.locator('[data-shift-comparison]')).toHaveCount(0);
+  const saved=await records();
+  expect(saved).toHaveLength(2);
+  expect(saved[0]).toMatchObject({hits:[true,true],seed:0,timed:true,points:6});
+  expect(saved[1].hits).toEqual([false,false]);
+  expect(Object.keys(saved[0]).sort()).toEqual(['at','hits','points','seconds','seed','timed']);
+  await page.reload();
+  await expect(page.locator('[data-shift-history]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('ADR-052 · reforço, exclusão independente e falha de gravação no celular',async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/lab/sre','en');
+  await page.evaluate(()=>{
+    localStorage.setItem('k8s-sre-history-v1',JSON.stringify([0,1,2].map(seed=>({
+      at:Date.now()-seed,seed,timed:false,seconds:65,points:5,hits:[false,true]
+    }))));
+    localStorage.setItem('k8s-sre-terminal','4');
+  });
+  await page.reload();
+  const panel=page.locator('[data-shift-history]');
+  await expect(panel).toContainText('3/6');
+  await expect(panel.locator('[data-reinforce]')).toContainText('kubectl get deployments');
+  await panel.locator('summary').click();
+  await expect(panel.locator('ol li')).toHaveCount(3);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  page.once('dialog',d=>d.dismiss());
+  await page.locator('[data-clear-history]').click();
+  await expect(panel.locator('ol li')).toHaveCount(3);
+  page.once('dialog',d=>d.accept());
+  await page.locator('[data-clear-history]').click();
+  await expect(panel.locator('[data-reinforce]')).toHaveCount(0);
+  expect(await page.evaluate(()=>localStorage.getItem('k8s-sre-terminal'))).toBe('4');
+  await page.evaluate(()=>{
+    Math.random=()=>0;
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,val){
+      if(key==='k8s-sre-history-v1')throw new DOMException('Quota','QuotaExceededError');
+      set.call(this,key,val);
+    };
+  });
+  await page.locator('[data-start]').click();
+  await ready(page);
+  for(const name of ['checkout','payments']){
+    await type(page,'k scale deploy '+name+' -n shop --replicas=2');
+    await page.locator('.lxDiagnosis select').selectOption('scale');
+    await page.locator('[data-verify]').click();
+  }
+  await expect(page.locator('[data-shift-comparison]')).toContainText('not saved');
+  await expect(page.locator('.lxScore')).toContainText('6/6');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('ADR-053 · treino opcional mantém o foco na repetição e recalcula no novo plantão',async({page})=>{
+  const errors=await open(page,'sim/lab/sre');
+  await page.evaluate(()=>{
+    localStorage.setItem('k8s-sre-terminal','4');
+    localStorage.setItem('k8s-sre-history-v1',JSON.stringify([0,1,2].map(i=>({
+      at:Date.now()-1000-i,seed:0,timed:true,seconds:60,points:5,hits:[false,true]
+    }))));
+  });
+  await page.reload();
+  await page.locator('[data-adaptive]').click();
+  await ready(page);
+  const goal=page.locator('.lxGoal');
+  await expect(goal).toContainText(/adaptativo/i);
+  await expect(goal).not.toContainText('SRE-');
+  await expect(page.locator('[data-adaptive-reason]')).toHaveCount(0);
+  for(const name of ['checkout','payments']){
+    await type(page,'k scale deploy '+name+' -n shop --replicas=2');
+    await page.locator('.lxDiagnosis select').selectOption('scale');
+    await page.locator('[data-verify]').click();
+  }
+  await expect(page.locator('.lxScore')).toContainText('6/6');
+  await expect(page.locator('[data-adaptive-reason]')).toBeVisible();
+  await expect(page.locator('[data-adaptive-reason]')).not.toContainText('Zero réplicas');
+  await expect(page.locator('[data-shift-comparison]')).not.toContainText('5/6');
+  await page.locator('[data-skip]').first().click();
+  const analysis=page.locator('[data-review]').first();
+  await expect(analysis).toContainText('Zero réplicas');
+  await expect(analysis).toContainText('dois dos três últimos plantões');
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('k8s-sre-history-v1')));
+  expect(saved[0]).toMatchObject({adaptive:true,seed:0,points:6,timed:true});
+  expect(saved).toHaveLength(4);
+  await page.locator('[data-retry]').click();
+  await ready(page);
+  await expect(goal).toContainText(/adaptativo/i);
+  await expect(page.locator('[data-probes]')).toContainText('sem origem');
+  await page.locator('[data-end]').click();
+  await page.locator('[data-new]').click();
+  await ready(page);
+  await expect(goal).toContainText(/adaptativo/i);
+  const seed=await page.evaluate(()=>JSON.parse(localStorage.getItem('k8s-sre-terminal')));
+  expect(seed).not.toBe(0);
+  expect(await page.evaluate(i=>window.K8SLAB.oncall.pairs[i],seed)).toContain('scale');
+  expect(errors).toEqual([]);
+});
+
+test('ADR-053 · treino em inglês sem histórico no celular',async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/lab/sre','en');
+  await expect(page.locator('[data-start]')).toBeVisible();
+  await page.locator('[data-limit]').uncheck();
+  await page.locator('[data-adaptive]').click();
+  await ready(page);
+  await expect(page.locator('.lxGoal')).toContainText(/adaptive/i);
+  await page.locator('[data-end]').click();
+  await expect(page.locator('[data-adaptive-reason]')).toBeVisible();
+  expect(await page.evaluate(()=>localStorage.getItem('k8s-sre-history-v1'))).toBeNull();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('ADR-054 · DNS compartilhado, duas falhas no Service e revisão do impacto',async({page})=>{
+  const errors=await open(page,'sim/lab/sre');
+  await page.evaluate(()=>{
+    const pairs=window.K8SLAB.oncall.pairs;
+    const seed=pairs.findIndex(([a,b])=>a==='dns'&&b==='combined');
+    Math.random=()=>(seed+0.5)/pairs.length;
+  });
+  await page.locator('[data-start]').click();
+  await ready(page);
+  const cause=page.locator('.lxDiagnosis select');
+  await expect(cause.locator('option')).toHaveCount(12);
+  await cause.selectOption('dns');
+  await type(page,'k scale deploy coredns -n kube-system --replicas=1');
+  await page.locator('[data-verify]').click();
+  await expect(page.locator('[data-alert]')).toContainText('1/2');
+  await type(page,'k scale deploy coredns -n kube-system --replicas=2');
+  await page.locator('[data-verify]').click();
+  await cause.selectOption('combined');
+  await type(page,`k patch svc payments -n shop -p '{"spec":{"selector":{"app":"payments"}}}'`);
+  await page.locator('[data-verify]').click();
+  await expect(page.locator('[data-alert]')).toContainText('2/2');
+  await type(page,`k patch svc payments -n shop -p '{"spec":{"ports":[{"port":80,"targetPort":80}]}}'`);
+  await page.locator('[data-verify]').click();
+  await expect(page.locator('.lxScore')).toContainText('6/6');
+  const form=page.locator('[data-postmortem]').first();
+  for(const [name,value] of Object.entries({cause:'dns',impact:'both',prevention:'dns'}))
+    await form.locator('[name='+name+'][value='+value+']').check();
+  await form.locator('[type=submit]').click();
+  await expect(form.locator('[data-review] li').filter({hasText:'Correto'})).toHaveCount(3);
   expect(errors).toEqual([]);
 });

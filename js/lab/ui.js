@@ -45,6 +45,7 @@ const FLAGS={get:'-o -n -A -l --show-labels --sort-by= --no-headers --field-sele
 const SUB={create:['namespace','deployment','configmap','secret','serviceaccount','role','rolebinding','clusterrole','clusterrolebinding','job','cronjob','ingress','service','quota','poddisruptionbudget','priorityclass'],rollout:['status','history','undo','restart','pause','resume'],set:['image','resources','env','serviceaccount','selector'],top:['pods','nodes'],auth:['can-i'],config:['current-context','get-contexts','set-context','use-context','view']};
 /** Sugestões do Tab para a palavra que está sendo escrita: comandos, tipos, nomes que existem no cluster, namespaces e arquivos. */
 function suggest(s,text){
+ const kindOf=name=>{const k=LAB.kindOf(name);return k?.crd&&!s.C.gatewayAPI?undefined:k};
  const part=text.split(/\||;|&&/).pop().trimStart(),words=part.split(/\s+/),word=words.pop(),kube=['k','kubectl'].includes(words[0]);
  let list=[];const prev=words.at(-1),names=(k,ns)=>s.C.list(k,LAB.byKind[k].namespaced?ns:undefined).map(o=>o.metadata.name);
  const files=()=>{const cut=word.lastIndexOf('/')+1,dir=word.slice(0,cut)||'.',r=s.env.shell.execute('ls '+dir,'en');return r.err?[]:r.txt.split(/\s+/).filter(Boolean).map(f=>word.slice(0,cut)+f)};
@@ -59,12 +60,12 @@ function suggest(s,text){
   if(word.startsWith('-'))list=[...(FLAGS[verb]||'-n -o').split(' ').filter(f=>/^-\w/.test(f)||/=./.test(f)||verb!=='create'),...LAB.options(s.K.helpKey(rest)).map(o=>'--'+o+'='),'--help'];
   else if(!verb)list=s.K.verbs;
   else if(SUB[verb]&&rest.length===1)list=SUB[verb];
-  else if(typed&&LAB.kindOf(typed[1]))list=names(LAB.kindOf(typed[1]).kind,ns).map(n=>typed[1]+'/'+n);
+  else if(typed&&kindOf(typed[1]))list=names(kindOf(typed[1]).kind,ns).map(n=>typed[1]+'/'+n);
   else if(['logs','exec'].includes(verb))list=names('Pod',ns);
   else if(['drain','cordon','uncordon'].includes(verb))list=names('Node');
   else{
-   const at=['rollout','set'].includes(verb)?rest[2]:verb==='auth'?rest[3]:rest[1],kind=at&&LAB.kindOf(at.split(',').pop());
-   list=kind&&verb!=='explain'?names(kind.kind,ns):LAB.KINDS.map(k=>k.plural);
+   const at=['rollout','set'].includes(verb)?rest[2]:verb==='auth'?rest[3]:rest[1],kind=at&&kindOf(at.split(',').pop());
+   list=kind&&verb!=='explain'?names(kind.kind,ns):(s.C.gatewayAPI?[...LAB.KINDS,...LAB.CRDS]:LAB.KINDS).map(k=>k.plural);
   }
  }
  return[...new Set(list)].filter(x=>x.startsWith(word)&&x!==word).sort();
@@ -87,7 +88,7 @@ function mount(host,s,{lang=LANG,onRun=()=>{},onSave=()=>{},lines=[]}={}){
   while(log.childElementCount>600)log.firstChild.remove();
  }
  function run(line){
-  const prompt=s.prompt(),r=s.exec(line);onRun(line);print(prompt,line,r);ps.textContent=s.prompt();
+  const prompt=s.prompt(),r=s.exec(line);onRun(line,r);print(prompt,line,r);ps.textContent=s.prompt();
   at=past().length;input.value='';fit();end();
   if(r.editor)closeEditor=window.K8STermEditor({...r.editor,...LAB.vim(r.editor,lang),save:text=>{const x=r.editor.save(text);if(!x.err)onSave(text);return x}},lang,x=>{closeEditor=null;if(x.txt){const out=document.createElement('pre');out.textContent=x.txt;log.append(out)}end();input.focus()});
  }
@@ -128,12 +129,30 @@ function examCard(c){
  return`<a class="card pcase lxExam" href="#sim/exam/${c}"><span class="pmeta">${t('Prova prática','Practice exam')} · 2 h</span><b>${c.toUpperCase()}</b>
   <p>${t(`${Math.min(SIZE,count(c))} tarefas em inglês, com nota por domínio.`,`${Math.min(SIZE,count(c))} tasks, with a score for each domain.`)}</p>${on||p?`<span class="ptags">${on?`<code>${t('Em andamento','In progress')}</code>`:''}${p?`<em>${t('Melhor nota','Best score')}: ${p[0]}%</em>`:''}</span>`:''}</a>`;
 }
+const missionIds=Object.keys(LAB.missions);
+const level=i=>i<2?t('Introdução','Intro'):i<4?t('Intermediário','Intermediate'):t('Avançado','Advanced');
+const goals=[
+ ['Restaure o serviço e confirme a resposta HTTP.','Restore service and verify the HTTP response.'],
+ ['Teste seu diagnóstico em outra configuração.','Test your diagnosis with a different configuration.'],
+ ['Investigue a resolução de nomes dentro do cluster.','Investigate name resolution inside the cluster.'],
+ ['Libere o cliente autorizado e mantenha o visitante bloqueado.','Allow the authorized client while blocking guests.'],
+ ['Recupere a capacidade e confira as métricas do HPA.','Restore capacity and check HPA metrics.'],
+ ['Recupere o último pedido sem substituir o volume.','Recover the last order without replacing the volume.']
+];
 function home(c){
  document.title=t('Provas práticas','Practice exams')+' · Kubernetes Visual';
  const done=progress().done,list=LAB.tasks.filter(x=>filter==='all'||x.at[filter]),n=LAB.tasks.filter(x=>done[x.id]).length;
  const card=x=>`<a class="card pcase" href="#sim/lab/${x.id}"><span class="pmeta">${Object.keys(x.at).map(k=>k.toUpperCase()).join(' · ')} · ${x.minutes} min</span><b>${esc(pick(x.title))}</b><p>${esc(domName(filter==='all'?Object.keys(x.at)[0]:filter,domain(x,filter==='all'?Object.keys(x.at)[0]:filter)))}</p>${done[x.id]?`<span class="ptags"><em>✓ ${done[x.id][1]?t('Resolvida com ajuda','Solved with help'):t('Resolvida','Solved')}</em></span>`:''}</a>`;
  c.innerHTML=`<section class="prac lx"><header class="card phead"><div><nav class="lxBack"><a href="#${U_('practiceHash')}">← ${t('Praticar','Practice')}</a></nav><h1>${t('Provas práticas','Practice exams')}</h1>
   <p>${t('Resolva tarefas num cluster simulado que muda de verdade a cada comando. A correção olha o estado do cluster, então qualquer caminho certo vale. Tudo roda no seu navegador.','Solve tasks on a simulated cluster that really changes with each command. Grading looks at the state of the cluster, so any correct path counts. Everything runs in your browser.')}</p></div></header>
+  <section aria-labelledby="lx-missions"><div class="psec"><h2 id="lx-missions">${t('Missão integrada','Integrated mission')}</h2>
+  <span>${t('Seis cenários independentes, em ordem de dificuldade.','Six independent scenarios in order of difficulty.')}</span></div>
+  <div class="pgrid">${missionIds.map((id,i)=>{
+   const last=read('k8s-mission-'+id);
+   return `<a class="card pcase" href="#sim/lab/${id}"><span class="pmeta">${i+1}/${missionIds.length} · ${level(i)}</span>
+    <b>${pick(LAB.missions[id])}</b><p>${pick(goals[i])}</p>
+    ${last?.completed?`<span class="pmeta">✓ ${esc(clock(last.seconds))} · ${t('Diagnóstico','Diagnosis')} ${esc(String(last.correct))}/2</span>`:''}</a>`;
+  }).join('')}</div></section>
   <section aria-labelledby="lx-ex"><div class="psec"><h2 id="lx-ex">${t('Prova completa','Full exam')}</h2><span>${t('2 horas, sem dicas, como no dia.','2 hours, no hints, as on exam day.')}</span></div><div class="pgrid">${CERT.map(examCard).join('')}</div></section>
   <section aria-labelledby="lx-ta"><div class="psec"><h2 id="lx-ta">${t('Treinar uma tarefa','Practice one task')}</h2><span>${n} / ${LAB.tasks.length} ${t('resolvidas','solved')}</span><div class="pbar" aria-hidden="true"><i style="width:${n/LAB.tasks.length*100}%"></i></div></div>
    <div class="pfil" role="group" aria-label="${t('Filtrar tarefas','Filter tasks')}">${['all',...CERT].map(k=>`<button type="button" data-c="${k}" aria-pressed="${k===filter}">${k==='all'?t('Todas','All'):k.toUpperCase()}</button>`).join('')}</div>
@@ -141,16 +160,420 @@ function home(c){
  c.querySelector('.pfil').onclick=e=>{const b=e.target.closest('button');if(b){filter=b.dataset.c;home(c);c.querySelector(`[data-c="${filter}"]`).focus()}};
 }
 
+/* ---------- plantão SRE no terminal ---------- */
+function oncall(c){
+ const title=t('Plantão SRE no terminal','SRE terminal shift'),back=['#'+U_('practiceHash'),t('Praticar','Practice')];
+ const causes={scale:t('Zero réplicas','Zero replicas'),selector:t('Seletor do Service incorreto','Wrong Service selector'),port:t('Porta de destino incorreta','Wrong target port'),
+  image:t('Imagem indisponível','Unavailable image'),
+  crash:t('Comando de inicialização encerra com erro','Startup command exits with an error'),
+  oom:t('Limite de memória insuficiente','Insufficient memory limit'),
+  readiness:t('Sonda de readiness incorreta','Incorrect readiness probe'),
+  policy:t('NetworkPolicy bloqueia o tráfego de entrada','NetworkPolicy blocks ingress'),
+  pvc:t('Referência ao PVC incorreta','Incorrect PVC reference'),
+  dns:t('DNS do cluster indisponível','Cluster DNS unavailable'),
+  combined:t('Seletor e porta de destino incorretos','Wrong selector and target port')};
+ const lessons={scale:t('O Deployment não criava Pods. Restaure duas réplicas.','The Deployment created no Pods. Restore two replicas.'),
+  selector:t('O seletor não correspondia aos rótulos dos Pods. Compare app com o nome do serviço.','The selector missed the Pod labels. Compare app with the service name.'),
+  port:t('O Service enviava tráfego à porta 8080. O nginx escuta na porta 80.','The Service forwarded traffic to port 8080. Nginx listens on port 80.'),
+  image:t('A imagem nginx:missing levou a ImagePullBackOff. Restaure nginx:1.27.','The nginx:missing image led to ImagePullBackOff. Restore nginx:1.27.'),
+  crash:t('O comando executava exit 1 e o contêiner reiniciava. Restaure o comando padrão da imagem.','The command ran exit 1 and the container restarted. Restore the default image command.'),
+  oom:t('O limite de 1Mi era menor que o consumo simulado de 8Mi. Ajuste o limite para comportar esse consumo.','The 1Mi limit was below the simulated 8Mi usage. Set a limit that accommodates that usage.'),
+  readiness:t('A sonda HTTP consultava / na porta 8080. Mantenha a sonda ativa consultando / na porta 80.','The HTTP probe requested / on port 8080. Keep the probe active and point it to / on port 80.'),
+  policy:t('A NetworkPolicy block-NAME negava o tráfego de entrada. Corrija a política para permitir o fluxo esperado.','The block-NAME NetworkPolicy denied ingress. Fix the policy to allow the expected traffic.'),
+  pvc:t('O Pod referenciava o claim errado. Use o PVC NAME-data e mantenha a montagem em /data.','The Pod referenced the wrong claim. Use the NAME-data PVC and keep it mounted at /data.'),
+  dns:t('O CoreDNS em kube-system tinha zero réplicas e os dois testes HTTP falharam. Restaure duas réplicas.','CoreDNS in kube-system had zero replicas and both HTTP checks failed. Restore two replicas.'),
+  combined:t('O seletor não encontrava os Pods e o targetPort apontava para 8080. Corrija o seletor e o targetPort para recuperar o tráfego.','The selector matched no Pods and targetPort pointed to 8080. Fix both the selector and targetPort to restore traffic.')};
+ const path='client → checkout → payments',key='k8s-sre-terminal',target=600;
+ const historyKey='k8s-sre-history-v1',api=LAB.oncall;
+ const records=()=>api.history(read(historyKey));
+ const hits=entry=>entry.hits.filter(Boolean).length;
+ const hitLabel=t('Acertos no primeiro diagnóstico','Correct first diagnoses');
+ const scoreLabel=t('Nota','Score'),timeLabel=t('Tempo (inclui pausas)','Time (includes breaks)');
+ const mode=timed=>timed?t('Com meta de tempo','Timed target'):t('Sem meta de tempo','No time target');
+ const adaptiveLabel=t('Treino adaptativo','Adaptive training');
+ const adaptiveReasons={
+  reinforce:[t('Reforço de uma habilidade.','Reinforcing a skill.'),t('O primeiro diagnóstico falhou em pelo menos dois dos três últimos plantões em que essa causa apareceu.','The first diagnosis was incorrect in at least two of the last three shifts featuring this cause.')],
+  review:[t('Revisão de uma habilidade.','Reviewing a skill.'),t('Essa causa já precisou de reforço. Você acertou nas duas últimas vezes em que ela apareceu e ela ficou ausente dos dois últimos plantões.','This cause previously needed reinforcement. You diagnosed it correctly the last two times it appeared, and it was absent from the last two shifts.')],
+  initial:[t('Primeiro treino sem histórico local.','First practice session without local history.'),t('Sem plantões anteriores registrados, o simulador sorteou a habilidade inicial.','With no previous shifts recorded, the simulator chose the first skill at random.')],
+  explore:[t('Prática de uma habilidade menos exercitada.','Practicing a less familiar skill.'),t('Essa causa está entre as menos praticadas no seu histórico.','This cause is among the least practiced in your history.')]
+ };
+ const recommendations={
+  scale:t('Compare as réplicas desejadas e disponíveis com kubectl get deployments.','Compare desired and available replicas with kubectl get deployments.'),
+  selector:t('Compare o seletor do Service com kubectl get pods --show-labels e confira os EndpointSlices.','Compare the Service selector with kubectl get pods --show-labels and check the EndpointSlices.'),
+  port:t('Compare o targetPort do Service com a porta em que o processo escuta e teste o acesso HTTP.','Compare the Service targetPort with the port the process listens on and test HTTP access.'),
+  image:t('Confira a imagem do contêiner e os eventos de download em kubectl describe pod.','Check the container image and pull events with kubectl describe pod.'),
+  crash:t('Confira o código de saída em kubectl describe pod e consulte kubectl logs --previous.','Check the exit code with kubectl describe pod and consult kubectl logs --previous.'),
+  oom:t('Procure OOMKilled em kubectl describe pod e compare o limite com o consumo esperado.','Look for OOMKilled in kubectl describe pod and compare the limit with expected usage.'),
+  readiness:t('Compare os eventos da sonda com a rota e a porta em que o contêiner responde.','Compare probe events with the route and port where the container responds.'),
+  policy:t('Inspecione as NetworkPolicies em shop e teste o HTTP a partir da origem esperada.','Inspect the NetworkPolicies in shop and test HTTP from the expected source.'),
+  pvc:t('Compare o claimName do Pod com kubectl get pvc -n shop e confira os eventos de montagem.','Compare the Pod claimName with kubectl get pvc -n shop and check mount events.'),
+  dns:t('Confira o CoreDNS em kube-system e teste a resolução dos nomes dos dois serviços.','Check CoreDNS in kube-system and test name resolution for both services.'),
+  combined:t('Compare o seletor com os rótulos dos Pods, confira a porta dos EndpointSlices e teste o HTTP.','Compare the selector with the Pod labels, check the EndpointSlice port, and test HTTP.')
+ };
+ function historyPanel(){
+  const entries=records(),date=new Intl.DateTimeFormat(LANG==='pt'?'pt-BR':'en',{dateStyle:'short',timeStyle:'short'});
+  const reinforce=api.reinforce(entries);
+  return `<h2>${t('Histórico de plantões completos','Completed shift history')}</h2>
+   ${entries.length?`<p>${hitLabel} · <b>${entries.reduce((n,entry)=>n+hits(entry),0)}/${entries.length*2}</b></p>`:''}
+   <p>${t(`Até ${api.historyLimit} plantões neste navegador, fora do backup.`,`Up to ${api.historyLimit} shifts in this browser, excluded from backups.`)}</p>
+   ${entries.length?`<details class="sreHistory"><summary>${t('Ver plantões','View shifts')} (${entries.length})</summary>
+    <ol class="sreShiftList">${entries.map(entry=>`<li><time datetime="${new Date(entry.at).toISOString()}">${esc(date.format(entry.at))}</time>
+     <span>SRE-${entry.seed+1} · ${mode(entry.timed)}${entry.adaptive?' · '+adaptiveLabel:''}</span>
+     <span>${scoreLabel} ${entry.points}/6 · ${timeLabel} ${clock(entry.seconds)} · ${hitLabel} ${hits(entry)}/2</span></li>`).join('')}</ol></details>`:
+    `<p>${t('Ainda não há plantões registrados.','No shifts recorded yet.')}</p>`}
+   <button class="pop" type="button" data-clear-history${entries.length?'':' disabled'}>${t('Limpar histórico','Clear history')}</button>
+   <p role="status" data-history-status></p>
+   ${reinforce.length?`<section data-reinforce><h3>${t('O que praticar a seguir','What to practice next')}</h3>
+    <p>${t('O primeiro diagnóstico dessa causa falhou em pelo menos dois dos três últimos plantões em que ela apareceu.','You missed the first diagnosis for each suggested topic in at least two of the last three shifts where it appeared.')}</p>
+    <ul>${reinforce.map(cause=>`<li>${recommendations[cause]}</li>`).join('')}</ul></section>`:''}`;
+ }
+ function renderHistory(focus=false){
+  const panel=c.querySelector('[data-shift-history]');
+  panel.innerHTML=historyPanel();
+  panel.querySelector('[data-clear-history]').onclick=()=>{
+   if(!window.confirm(t('Limpar o histórico de plantões deste navegador?','Clear shift history in this browser?')))return;
+   try{localStorage.removeItem(historyKey)}catch{
+    panel.querySelector('[data-history-status]').textContent=t('Não foi possível limpar o histórico.','Could not clear shift history.');
+    return;
+   }
+   renderHistory(true);
+  };
+  if(focus){
+   c.querySelector('[data-start]').focus();
+   panel.querySelector('[data-history-status]').textContent=t('Histórico limpo.','Shift history cleared.');
+  }
+ }
+ function saveComparison(entry){
+  const entries=records(),prior=api.previous(entries,entry);
+  let saved=true;
+  try{localStorage.setItem(historyKey,JSON.stringify([entry,...entries].slice(0,api.historyLimit)))}catch{saved=false}
+  const current=t('Atual','Current'),last=t('Anterior','Previous');
+  const rows=[[scoreLabel,`${entry.points}/6`,prior&&`${prior.points}/6`],
+   [timeLabel,clock(entry.seconds),prior&&clock(prior.seconds)],
+   [hitLabel,`${hits(entry)}/2`,prior&&`${hits(prior)}/2`]];
+  return `<section data-shift-comparison class="sreShiftPanel">
+   <h2>${t('Mesmo cenário e modo','Same scenario and mode')}</h2>
+   ${prior?'':`<p>${t('Sem resultado anterior neste cenário e modo no histórico local.','No previous result for this scenario and mode in local history.')}</p>`}
+   <table class="sreCompare"><thead><tr><th scope="col">${t('Métrica','Metric')}</th><th scope="col">${current}</th>${prior?`<th scope="col">${last}</th>`:''}</tr></thead>
+    <tbody>${rows.map(([label,value,before])=>`<tr><th scope="row">${label}</th><td>${value}</td>${prior?`<td>${before}</td>`:''}</tr>`).join('')}</tbody></table>
+   ${saved?'':`<p role="status">${t('Este plantão não foi salvo no histórico.','This shift was not saved to history.')}</p>`}</section>`;
+ }
+ document.title=title+' · Kubernetes Visual';
+ c.innerHTML=`<section class="lx lxIntro"><section class="card">${head(title,path,back)}
+  <p>${t('Dois alertas no mesmo cluster. Investigue o checkout e depois acompanhe a chamada ao serviço de pagamentos.','Two alerts in one cluster. Investigate checkout, then follow its call to the payments service.')}</p>
+  <ul class="lxRules"><li>${t('O primeiro diagnóstico enviado em cada etapa fica registrado. Você pode continuar corrigindo até recuperar o serviço.','Your first diagnosis in each stage is recorded. Keep repairing until service returns.')}</li>
+  <li>${t('A avaliação considera a causa, a recuperação e se o outro serviço continuou saudável após cada comando.','Assessment covers root cause, recovery and whether the other service stayed healthy after each command.')}</li>
+  <li>${t('O prazo é opcional e não afeta a nota. Sair ou recarregar encerra a sessão.','The optional deadline does not affect your score. Leaving or reloading ends the session.')}</li></ul>
+  <label><input type="checkbox" data-limit checked> ${t('Meta de 10 minutos','10-minute target')}</label>
+  <p>${t('O treino adaptativo usa o histórico local para escolher o cenário. O total de acertos e as sugestões de reforço incluem os dois tipos de plantão. As comparações de desempenho são feitas dentro de cada tipo.','Adaptive training uses local history to choose the scenario. Total correct diagnoses and practice suggestions include both shift types. Performance comparisons stay within each type.')}</p>
+  <div class="lxActs"><button class="pop go" data-start>${t('Iniciar plantão','Start shift')}</button><button class="pop" data-adaptive>${adaptiveLabel}</button></div>
+  <section class="sreShiftPanel" data-shift-history></section></section></section>`;
+ renderHistory();
+ c.querySelector('[data-start]').onclick=()=>begin(LAB.oncall.draw(read(key)),c.querySelector('[data-limit]').checked);
+ c.querySelector('[data-adaptive]').onclick=()=>beginAdaptive(read(key),c.querySelector('[data-limit]').checked);
+ function beginAdaptive(last,timed){
+  const entries=records(),plan=api.adapt(entries,last);
+  if(!entries.length)plan.reason='initial';
+  begin(plan.seed,timed,plan);
+ }
+ function begin(seed,timed,plan){
+  close();
+  const run=LAB.oncall.start(seed,LANG),code=plan?adaptiveLabel:'SRE-'+(seed+1);
+  write(key,seed);
+  c.innerHTML=`<section class="lx lxWork"><section class="card lxTask lxMission">
+   ${head(title,'',back)}
+   <div class="lxGoal">${code}<span class="lxClock" role="timer"></span></div>
+   <div class="lxText"><p>${inline(t('Namespace `shop`. Cada Deployment deve manter duas réplicas de `nginx:1.27`. Cada Service deve selecionar `app` igual ao próprio nome e encaminhar TCP 80 para 80.','Namespace `shop`. Each Deployment needs two replicas of `nginx:1.27`. Each Service must select `app` matching its name and forward TCP 80 to 80.'))}</p></div>
+   <p>${inline(t('Mantenha o comando padrão da imagem, memória suficiente para 8Mi de consumo e o tráfego de entrada do fluxo HTTP. Quando configurados, preserve a sonda HTTP GET em `/` na porta 80 e o PVC `NAME-data` montado em `/data` (NAME é o nome do Deployment). O CoreDNS em `kube-system` deve ter duas réplicas.','Keep the default image command, enough memory for 8Mi of usage, and ingress for the HTTP flow. Where configured, preserve the HTTP GET probe at `/` on port 80 and the `NAME-data` PVC mounted at `/data` (NAME is the Deployment name). CoreDNS in `kube-system` needs two replicas.'))}</p>
+   <p>${inline(t('Use `kubectl get events -n shop` e confira a seção Events de `kubectl describe pod NOME -n shop`.','Run `kubectl get events -n shop` and check the Events section of `kubectl describe pod NAME -n shop`.'))}</p>
+   <h2 data-alert aria-live="polite"></h2><div data-probes></div>
+   <details class="sreHistory"><summary>${t('Histórico do plantão','Shift history')} · <span data-event-count></span></summary>
+    <div data-comparison></div><ol data-events class="sreEvents"></ol></details>
+   <div class="lxActs"><button class="pop" data-inspect>${t('Inspecionar recursos','Inspect resources')}</button></div>
+   <form class="lxDiagnosis"><label>${t('Causa inicial','Initial cause')}<select required><option value="">${t('Selecione a causa','Select a cause')}</option>
+   ${Object.entries(causes).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+   <div class="lxActs"><button class="pop go" data-verify>${t('Verificar recuperação','Verify recovery')}</button></div></form>
+   <p role="status" data-feedback></p>
+   <button class="lxLink" data-end>${t('Encerrar e ver relatório','End and review')}</button>
+   </section><section class="card lxTerm" aria-label="Terminal"></section></section>`;
+  const el=q=>c.querySelector(q),select=el('select'),feedback=el('[data-feedback]'),time=el('.lxClock');
+  let partialRows=null;
+  let reported=false;
+  function clearPartial(){
+   if(!partialRows)return;
+   partialRows=null;
+   feedback.removeAttribute('data-partial');
+   feedback.textContent='';
+  }
+  function partialFacts(rows){
+   return rows.filter(r=>!r.healthy).map(({name,ready,endpoints})=>{
+    const counts=t(`${name} com ${ready}/2 réplicas disponíveis e ${endpoints}/2 endpoints observados.`,
+     `${name} had ${ready}/2 available replicas and ${endpoints}/2 observed endpoints.`);
+    const risk=ready===1?t(' A perda da única réplica disponível pode interromper o serviço.',' Losing the only available replica could interrupt service.'):'';
+    const requirements=ready===2&&endpoints===2?t(' Confira se a configuração atende à meta e se o rollout terminou.',' Check the configuration and whether the rollout finished.'):'';
+    return counts+risk+requirements;
+   }).join(' ');
+  }
+  function tick(){
+   const seconds=run.elapsed(),remaining=target-seconds;
+   time.classList.toggle('low',timed&&remaining<=60);
+   time.textContent=timed?(remaining<0?'+':'')+clock(Math.abs(remaining)):clock(seconds);
+  }
+  const metricNames={http:'HTTP',ready:t('Réplicas','Replicas'),availablePods:t('Pods prontos','Ready Pods'),pods:'Pods',endpoints:'Endpoints',healthy:t('Estado alvo','Target state')};
+  const eventNames={alert:t('Alerta','Alert'),sample:t('Intervenção','Intervention'),error:t('Erro no terminal','Terminal error'),pending:t('Verificação pendente','Check incomplete'),recovered:t('Recuperação confirmada','Recovery confirmed')};
+  const status=v=>v===null?t('sem origem','no source'):v?'OK':t('falha','failed');
+  const value=(key,v)=>key==='http'?status(v):key==='healthy'?(v?'✓':'×'):v;
+  function timeline(){
+   const notice=run.truncated?`<li>${t('Exibindo apenas os 80 eventos mais recentes.','Only the latest 80 events are shown.')}</li>`:'';
+
+   return notice+run.events.slice().reverse().map(evt=>{
+    const changes=evt.changes.map(d=>`${d.name} · ${metricNames[d.key]} ${value(d.key,d.from)} → ${value(d.key,d.to)}`);
+    const action=evt.action==='save'?t('editor','editor'):evt.action;
+    const note=changes.length?changes.join('<br>'):evt.type==='sample'?t('Sem mudança nas métricas','No metric change'):'';
+    return `<li><time>${clock(evt.at)}</time><div><b>${eventNames[evt.type]} · ${evt.type==='alert'?run.steps[evt.phase].name:eventNames.alert+' '+(evt.phase+1)}</b>${action?' · '+action:''}${note?'<br>'+note:''}</div></li>`;
+   }).join('');
+  }
+  function compare(s){
+   return `<table class="sreCompare"><caption>${t('Do alerta à última medição','Alert to latest reading')}</caption>
+    <thead><tr><th scope="col">${t('Métrica','Metric')}</th>${s.initial.map(r=>`<th scope="col">${r.name}</th>`).join('')}</tr></thead>
+    <tbody>${['http','ready','availablePods','endpoints'].map(k=>`<tr><th scope="row">${metricNames[k]}</th>${s.initial.map((r,i)=>{
+     const before=value(k,r[k]),after=value(k,s.last[i][k]);
+     return `<td>${before===after?after:before+' → <strong>'+after+'</strong>'}</td>`;
+    }).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  function refresh(rows=run.sample()){
+   if(partialRows&&rows.some((row,i)=>Object.keys(row).some(key=>row[key]!==partialRows[i][key])))clearPartial();
+   const flow=rows.every(r=>r.http)?t('Fluxo HTTP disponível','HTTP flow available'):t('Fluxo HTTP interrompido','HTTP flow interrupted');
+   const step=run.steps[run.phase];
+   el('[data-alert]').textContent=t('Alerta ','Alert ')+(run.phase+1)+'/2 · '+step.name;
+   el('[data-probes]').innerHTML=`<div class="sreFlow"><b>client</b>${rows.map(r=>
+    `<span class="${r.http===null?'idle':r.http?'up':'down'}">${status(r.http)}<i aria-hidden="true"></i></span><b>${r.name}</b>`).join('')}</div>
+    <p class="sreStatus" role="status">${flow} · ${rows.filter(r=>r.healthy).length}/2 ${t('serviços no alvo','services on target')}</p>
+    <div class="sreMetrics">${rows.map(r=>`<section><b>${r.name} <span>${r.healthy?'✓':t('revisar','review')}</span></b>
+     <div class="srePods" aria-hidden="true">${Array.from({length:Math.min(10,Math.max(2,r.pods))},(_,i)=>`<i class="${i<r.availablePods?'up':i<r.pods?'down':''}"></i>`).join('')}</div>
+     <div>${metricNames.availablePods} <b>${r.availablePods}/${r.pods}</b></div>
+     <div>${metricNames.ready} <b>${r.ready}/2</b></div><div>Endpoints <b>${r.endpoints}</b></div></section>`).join('')}</div>`;
+   el('[data-comparison]').innerHTML=compare(step);
+   el('[data-events]').innerHTML=timeline();
+   el('[data-event-count]').textContent=run.events.length;
+  }
+  function stage(){
+   clearPartial();
+   select.value='';select.disabled=false;
+   feedback.textContent=run.phase?t('Checkout recuperado. Um novo alerta chegou no mesmo cluster.','Checkout restored. A new alert arrived in the same cluster.'):'';
+   refresh();
+  }
+  term=mount(el('.lxTerm'),run.session,{onRun:(line,r)=>refresh(run.observe(line,r)),onSave:()=>refresh(run.sample('save'))});
+  el('[data-inspect]').onclick=()=>{
+   term.run('kubectl get deployments,pods -n shop --show-labels');
+   term.run('kubectl describe service '+run.steps[run.phase].name+' -n shop');
+   term.focus();
+  };
+  el('.lxDiagnosis').onsubmit=e=>{
+   e.preventDefault();
+   if(!run.verify(select.value)){
+    select.disabled=true;
+    clearPartial();
+    const rows=run.steps[run.phase].last;
+    if(run.isPartial(rows)){
+     partialRows=rows;
+     feedback.setAttribute('data-partial','');
+     feedback.textContent=t('HTTP disponível nos dois serviços. O alerta continua aberto.','HTTP is available on both services. The alert remains open.')+' '+partialFacts(rows);
+    }else{
+     feedback.textContent=t('Hipótese registrada. Compare os recursos com as metas da missão e verifique o HTTP dos dois serviços.','Hypothesis recorded. Compare resources with the mission targets and check HTTP on both services.');
+    }
+    refresh(rows);return;
+   }
+   if(run.phase===2)report();else stage();
+  };
+  el('[data-end]').onclick=report;
+  stage();tick();timer=setInterval(tick,1000);scrollTo(0,0);
+  const questions={
+   cause:[t('Qual foi a causa técnica?','What was the technical cause?'),causes],
+   impact:[t('Qual foi o impacto observado no alerta?','What impact did the alert show?'),{
+    checkout:t('O primeiro salto falhou e o segundo respondeu.','The first hop failed and the second responded.'),
+    payments:t('Somente o segundo salto falhou.','Only the second hop failed.'),
+    source:t('O checkout falhou e a sonda de pagamentos ficou sem origem.','Checkout failed and the payments probe had no source.'),
+    both:t('Os dois saltos HTTP falharam.','Both HTTP hops failed.')
+   }],
+   prevention:[t('Qual verificação avalia diretamente a causa dessa falha?','Which preventive check directly tests the cause?'),{
+    scale:t('Valide no pipeline que o Deployment de produção declara duas réplicas.','Validate in CI that the production Deployment declares two replicas.'),
+    selector:t('Valide no pipeline que o seletor do Service corresponde aos rótulos do template de Pods.','Validate in CI that the Service selector matches the Pod template labels.'),
+    port:t('Teste no pipeline se a porta de destino do Service responde a uma requisição HTTP.','Test in CI that the Service target port responds to an HTTP request.'),
+  image:t('Confirme no pipeline que a imagem declarada pode ser baixada.','Verify in CI that the declared image can be pulled.'),
+  crash:t('Execute a imagem com o comando declarado e verifique se o processo continua em execução.','Run the image with the declared command and check that the process stays running.'),
+  oom:t('Meça a memória sob carga representativa e verifique se o limite comporta o consumo.','Measure memory under representative load and check that the limit accommodates usage.'),
+  readiness:t('Valide em teste de integração o caminho e a porta da sonda de readiness.','Validate the readiness probe path and port in an integration test.'),
+  policy:t('Teste se as políticas permitem o tráfego de entrada a partir de cada origem esperada.','Test that policies allow ingress from each expected source.'),
+  pvc:t('Valide que o PVC referenciado existe e que o Pod o monta em /data.','Validate that the referenced PVC exists and that the Pod mounts it at /data.'),
+  dns:t('Monitore as duas réplicas disponíveis do CoreDNS e teste a resolução de nomes de serviços.','Monitor both available CoreDNS replicas and test service name resolution.'),
+  combined:t('Valide em conjunto a correspondência dos rótulos e o acesso HTTP pela porta de destino.','Validate both label matching and HTTP access through the target port.')
+   }]
+  };
+  function postmortem(){
+   return `<form data-postmortem>
+    <h3>${t('Post-mortem opcional','Optional postmortem')}</h3>
+    ${Object.entries(questions).map(([name,[prompt,options]])=>`<fieldset><legend>${prompt}</legend>
+     <div class="sreChoices">${Object.entries(options).map(([key,label])=>`<label><input type="radio" name="${name}" value="${key}" required><span>${label}</span></label>`).join('')}</div>
+     </fieldset>`).join('')}
+    <div class="lxActs"><button class="pop go" type="submit">${t('Revisar respostas','Review answers')}</button>
+     <button class="pop" type="button" data-skip>${t('Pular e ver análise','Skip and view analysis')}</button></div>
+    <section data-review hidden tabindex="-1"></section>
+   </form>`;
+  }
+  function bindPostmortem(form,step){
+   const panel=form.querySelector('[data-review]');
+   function reveal(answers){
+    const result=answers?LAB.oncall.review(step,answers):null;
+    const evidence=step.initial.map(row=>`${row.name} · HTTP ${status(row.http)} · ${metricNames.ready} ${row.ready}/2 · Endpoints ${row.endpoints}`).join('<br>');
+    const finding={
+     cause:`${t('Causa confirmada','Confirmed cause')} · ${causes[step.fault]}`,
+     impact:evidence,
+     prevention:questions.prevention[1][step.fault]
+    };
+    panel.innerHTML=`<h4>${t('Análise do alerta','Alert analysis')}</h4>
+     <ul>${Object.entries(questions).map(([name,[prompt]])=>`<li><b>${prompt}</b>
+      ${result?` ${result[name]?t('Correto','Correct'):t('Revise sua resposta','Review your answer')}`:''}<br>${finding[name]}</li>`).join('')}</ul>
+     <p>${t('Hipótese original','Original hypothesis')} · ${causes[step.answer]||'—'} ${step.answer?(step.answer===step.fault?'✓':'✗'):''} · ${step.checks} ${t('verificações','checks')}</p>
+     <p>${lessons[step.fault].replaceAll('NAME',step.name)}</p>
+     ${plan?.focus===step.fault?`<p><b>${adaptiveLabel} · ${causes[plan.focus]}</b><br>${adaptiveReasons[plan.reason][1]}</p>`:''}`;
+    panel.hidden=false;
+    panel.focus();
+   }
+   form.onchange=()=>{panel.hidden=true};
+   form.onsubmit=e=>{
+    e.preventDefault();
+    if(form.reportValidity())reveal(Object.fromEntries(new FormData(form)));
+   };
+   form.querySelector('[data-skip]').onclick=()=>reveal(null);
+  }
+  function report(){
+   if(reported)return;
+   reported=true;
+   close();
+   const seconds=run.elapsed(),complete=run.phase===2;
+   const points=run.steps.reduce((n,s)=>n+(s.answer===s.fault)+(s.at!==null)+(s.protected&&s.at!==null),0);
+   const comparison=complete?saveComparison({at:Date.now(),seed,timed,seconds,points,hits:run.steps.map(s=>s.answer===s.fault),
+    ...(plan?{adaptive:true}:{})}):'';
+   c.innerHTML=`<section class="lx lxReport"><section class="card">${head(t('Relatório do plantão','Shift report'),code,back)}
+    <p class="lxScore ${complete?'ok':'no'}"><b>${points}/6</b> ${complete?t('Fluxo recuperado','Flow restored'):t('Plantão incompleto','Incomplete shift')}</p>
+    <p>${clock(seconds)} ${timed?'· '+t('Meta de 10 minutos','10-minute target'):''}</p>
+    <p>${t('Um ponto por diagnóstico correto, um por recuperação e um por recuperar sem degradar o outro serviço.','One point for a correct diagnosis, one for recovery and one for recovery without degrading the other service.')}</p>
+    ${plan?`<p data-adaptive-reason>${adaptiveReasons[plan.reason][0]}</p>`:''}
+    ${comparison}
+    ${run.steps.filter(s=>s.started!==undefined).map(s=>`<h2>${s.name} · ${s.at===null?t('pendente','pending'):clock(s.at)}</h2>
+     <ol class="sreEvents"><li><time>${clock(s.started)}</time> ${eventNames.alert}</li>
+     ${s.partial?`<li><time>${clock(s.partial.at)}</time> ${t('Primeira verificação parcial','First partial check')}</li>`:''}
+     <li><time>${clock(s.at??seconds)}</time> ${s.at===null?t('Pendente no encerramento','Pending at shift end'):eventNames.recovered}</li></ol>
+     ${compare(s)}
+     ${s.partial?`<p data-partial><time>${clock(s.partial.at)}</time> · ${t('Na primeira verificação parcial, o HTTP respondeu nos dois serviços.','At the first partial check, both services responded over HTTP.')} ${partialFacts(s.partial.rows)}</p>`:''}
+     <p>${s.protected?t('Outro serviço preservado.','Other service preserved.'):t('O outro serviço também sofreu degradação durante a intervenção.','The other service was also degraded during intervention.')}</p>
+     ${postmortem()}`).join('')}
+    <h2>${t('Histórico do plantão','Shift history')}</h2><ol class="sreEvents">${timeline()}</ol>
+    <div class="lxActs"><button class="pop go" data-retry>${t('Repetir cenário','Replay scenario')}</button><button class="pop" data-new>${t('Novo plantão','New shift')}</button></div></section></section>`;
+   el('[data-retry]').onclick=()=>begin(seed,timed,plan);
+   el('[data-new]').onclick=()=>plan?beginAdaptive(seed,timed):begin(LAB.oncall.draw(seed),timed);
+   c.querySelectorAll('[data-postmortem]').forEach((form,i)=>bindPostmortem(form,run.steps[i]));
+   scrollTo(0,0);
+  }
+ }
+}
+
+/* ---------- missão integrada ---------- */
+function mission(c,id,assisted=false){
+ const x=LAB.checkout(id),s=LAB.session({task:x,seed:id,lang:LANG}),start=Date.now();
+ const index=missionIds.indexOf(id),other=missionIds[index+1],title=pick(LAB.missions[id]);
+ const probe=()=>{
+  const q=s.query(),client=q.get('Pod','shop','client');
+  return !!(client&&q.ready(client)&&s.K.fetch(client,'http://checkout').ok);
+ };
+ const snapshot=()=>({http:probe(),ready:s.query().endpoints('shop','checkout').length});
+ const before=snapshot(),key='k8s-mission-'+id,previous=read(key);
+ const questions=x.questions?x.questions.map(([pt,en,choices])=>[t(pt,en),Object.fromEntries(Object.entries(choices).map(([key,label])=>[key,pick(label)]))]):[
+  [t('Por que não há réplicas prontas?','Why are no replicas ready?'),{
+   scale:t('O Deployment pede zero réplicas','The Deployment requests zero replicas'),
+   image:t('A imagem não pode ser baixada','The image cannot be pulled'),
+   cpu:t('Os nodes não têm CPU livre','The nodes lack available CPU')}],
+  [t('Se corrigir só o Deployment, o que acontecerá?','What happens if you fix only the Deployment?'),{
+   dns:t('O HTTP volta a funcionar','HTTP works again'),
+   selector:t('O seletor continua sem encontrar Pods','The selector still matches no Pods'),
+   port:t('O Service envia tráfego à porta errada','The Service forwards traffic to the wrong port')}]
+ ];
+ const evidence=[...(x.evidence||[['Réplicas e Pods','Replicas and Pods','kubectl get deploy,pods -n shop --show-labels'],['Service','Service','kubectl describe svc checkout -n shop']]),
+  ['Testar HTTP','Test HTTP','kubectl exec -n shop client -- wget -qO- http://checkout']];
+ const commands=evidence.map(entry=>entry[2]),labels=evidence.map(pick);
+ const hint=x.hints?x.hints.map(pick):[t('Compare a imagem e o número de réplicas com o estado esperado. Confira o seletor e a porta de destino do Service.','Compare the image and replica count with the target state. Check the Service selector and target port.'),
+  t('Consulte o manifesto com `kubectl get deploy checkout -n shop -o yaml`. Use `kubectl edit` ou `kubectl patch` para corrigir os recursos.','Inspect the manifest with `kubectl get deploy checkout -n shop -o yaml`. Use `kubectl edit` or `kubectl patch` to repair the resources.')];
+ let help=0,attempts=0,diagnosis=null;
+ document.title=title+' · Kubernetes Visual';
+ c.innerHTML=`<section class="lx lxWork"><section class="card lxTask lxMission">
+  ${head(title,'',['#sim/lab',t('Provas práticas','Practice exams')])}
+  <p class="pmeta">${t('Missão integrada','Integrated mission')} · ${index+1}/${missionIds.length} · ${level(index)}</p>
+  <div class="lxText"><p>${inline(x.brief?t('Namespace `shop` · Deployment e Service `checkout`. ','Namespace `shop` · Deployment and Service `checkout`. ')+pick(x.brief):t('O Pod `client` não alcança `http://checkout` no namespace `shop`. Restaure o Deployment `checkout` com duas réplicas de `nginx:1.27` e o Service de mesmo nome na porta `80`.','Pod `client` cannot reach `http://checkout` in namespace `shop`. Restore Deployment `checkout` with two replicas of `nginx:1.27` and its namesake Service on port `80`.'))}</p></div>
+  ${previous?.completed?`<p class="pmeta">${t('Última conclusão','Last completion')} · ${clock(previous.seconds)} · ${previous.help?t('com ajuda','with help'):t('sem ajuda','without help')}</p>`:''}
+  <p class="lxGoal">${t('Antes da intervenção','Before repairs')} · HTTP ${before.http?t('disponível','available'):t('indisponível','down')} · ${before.ready} endpoints</p>
+  <h2>1. ${t('Investigue no terminal','Investigate in the terminal')}</h2>
+  <div class="lxActs">${labels.map((l,i)=>`<button class="pop" type="button" data-evidence="${i}">${l}</button>`).join('')}</div>
+  <form class="lxDiagnosis"><h2>2. ${t('Registre sua hipótese','Record your hypothesis')}</h2>
+  ${questions.map(([label,options],i)=>`<label>${label}<select required name="cause${i}"><option value="">${t('Escolha uma resposta','Choose an answer')}</option>${Object.entries(options).map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>`).join('')}
+  <div class="lxActs"><button class="pop go">${t('Registrar hipótese','Record hypothesis')}</button></div></form>
+  <h2>3. ${t('Corrija e valide','Repair and verify')}</h2>
+  <div class="lxActs"><button class="pop go" data-m="verify" disabled>${t('Verificar recuperação','Verify recovery')}</button>
+  <button class="pop" data-m="hint">${t('Dica','Hint')}</button><button class="pop" data-m="reset">${t('Recomeçar','Start over')}</button></div>
+  <div class="lxAdvice" aria-live="polite"></div><div class="lxOut" aria-live="polite" tabindex="-1"></div>
+  </section><section class="card lxTerm" aria-label="Terminal"></section></section>`;
+ const panel=c.querySelector('.lxMission'),form=panel.querySelector('form'),out=panel.querySelector('.lxOut');
+ const verify=panel.querySelector('[data-m=verify]'),tips=panel.querySelector('.lxAdvice');
+ term=mount(c.querySelector('.lxTerm'),s);
+ // Preserve no terminal os sinais originais mesmo se a pessoa corrigir antes de responder.
+ commands.forEach(line=>term.run(line));
+ form.onsubmit=e=>{
+  e.preventDefault();
+  diagnosis=[...form.querySelectorAll('select')].map(el=>{el.disabled=true;return el.value});
+  form.querySelector('.lxActs').remove();verify.disabled=false;verify.focus();
+ };
+ panel.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.evidence!==undefined){term.run(commands[b.dataset.evidence]);term.focus();return}
+  if(b.dataset.m==='reset'){term.close();mission(c,id,assisted);return}
+  if(b.dataset.m==='hint'){
+   assisted=true;help++;
+   tips.innerHTML=help<=hint.length?`<p class="lxHint">${inline(hint[help-1])}</p>`:solution(x);
+   b.textContent=help>hint.length?t('Solução exibida','Solution shown'):help===hint.length?t('Ver solução','Show solution'):t('Próxima dica','Next hint');
+   if(help>hint.length)b.disabled=true;
+  }
+  if(b.dataset.m!=='verify'||!diagnosis)return;
+  attempts++;
+  const g=s.grade(),after=snapshot(),ok=g.score===1&&after.http,seconds=Math.floor((Date.now()-start)/1000);
+  const http=v=>v?t('responde','responding'):t('sem resposta','unreachable');
+  out.innerHTML=`<p class="lxVerdict ${ok?'ok':'no'}"><b>${ok?t('Checkout recuperado','Checkout restored'):t('Recuperação incompleta','Recovery incomplete')}</b></p>
+   <p>HTTP · ${http(before.http)} → ${http(after.http)}<br>Endpoints · ${before.ready} → ${after.ready}</p>${results(x,g)}`;
+  if(ok){
+   verify.disabled=true;panel.querySelector('[data-m=hint]').disabled=true;
+   const correct=diagnosis.filter((v,i)=>v===x.diagnosis[i]).length;
+   write(key,{completed:true,seconds,attempts,correct,help:assisted});
+   out.innerHTML+=`<h3>${t('Relatório da missão','Mission report')}</h3>
+    <p>${clock(seconds)} · ${t('Verificações','Checks')} ${attempts} · ${assisted?t('com ajuda','with help'):t('sem ajuda','without help')}</p>
+    <p>${t('Diagnóstico','Diagnosis')} · ${correct}/2</p>
+    <ul class="lxRes">${questions.map(([,options],i)=>{const hit=diagnosis[i]===x.diagnosis[i];return `<li class="${hit?'ok':'no'}"><b>${hit?'✓':'✗'}</b>${options[x.diagnosis[i]]}</li>`}).join('')}</ul>
+    <p>${x.cause?pick(x.cause):id==='checkout'?t('A imagem inválida impedia a inicialização. Mesmo com os Pods prontos, o seletor antigo deixava o Service sem endpoints.','The invalid image blocked startup. Even with ready Pods, the old selector left the Service without endpoints.'):t('Com zero réplicas não havia Pods. Ao escalar, o Service ainda encaminhava tráfego à porta 8080, mas o nginx escuta na 80.','Zero replicas meant no Pods. After scaling, the Service still forwarded traffic to port 8080 while nginx listens on 80.')}</p>
+    <a class="pop go" href="#sim/lab${other?'/'+other:''}">${other?t('Próxima missão','Next mission'):t('Ver missões','View missions')} →</a>`;
+  }
+  out.focus();
+ };
+}
+
 /* ---------- treino ---------- */
 function practice(c,x){
- const list=LAB.tasks,next=list[(list.indexOf(x)+1)%list.length],start=Date.now();let help=0,english=true,s,solved=false;
+ const list=LAB.tasks,next=list[(list.indexOf(x)+1)%list.length],start=Date.now();let help=0,english=true,s,solved=false,checked=false;
  document.title=pick(x.title)+' · Kubernetes Visual';
  const les=L.find(l=>l.id===x.lesson);
  c.innerHTML=`<section class="lx lxWork"><section class="card lxTask" aria-labelledby="lx-t"><nav class="lxBack"><a href="#sim/lab">← ${t('Todas as tarefas','All tasks')}</a></nav>
   <p class="pmeta">${Object.keys(x.at).map(k=>`${k.toUpperCase()}: ${esc(domName(k,domain(x,k)))}`).join(' · ')}</p><h1 id="lx-t">${esc(pick(x.title))}</h1>
   <p class="lxGoal">${t(`Tempo de prova: ${x.minutes} min.`,`Exam pace: ${x.minutes} min.`)} ${LANG==='pt'?'<button type="button" class="lxLink" data-a="lang"></button>':''}</p>
   <div class="lxText"></div>
-  <div class="lxActs"><button type="button" class="pop go" data-a="check">${t('Conferir','Check')}</button><button type="button" class="pop" data-a="hint">${t('Dica','Hint')}</button><button type="button" class="pop" data-a="solve">${t('Ver solução','Show solution')}</button><button type="button" class="pop" data-a="reset">${t('Recomeçar','Start over')}</button></div>
+  <div class="lxActs"><button type="button" class="pop go" data-a="check" aria-describedby="lx-policy">${t('Conferir','Check')}</button><button type="button" class="pop" data-a="hint">${t('Dica','Hint')}</button><button type="button" class="pop" data-a="solve">${t('Ver solução','Show solution')}</button><button type="button" class="pop" data-a="reset">${t('Recomeçar','Start over')}</button></div>
+  <p class="lxGoal" id="lx-policy">${t('Após um comando, a primeira conferência incorreta conta como um erro no histórico. Recomeçar não soma outro erro.','After a command, the first failed check counts as one mistake in your history. Starting over won’t add another mistake.')}</p>
   <div class="lxOut" aria-live="polite"></div>
   <p class="lxRefs"><a href="${x.docs}" target="_blank" rel="noopener">${t('Documentação','Documentation')} ↗</a>${les?`<a href="#${les.id}-1">${t('Lição','Lesson')}: ${esc(les.title)}</a>`:''}</p></section>
   <section class="card lxTerm" aria-label="Terminal"></section></section>`;
@@ -167,6 +590,11 @@ function practice(c,x){
   if(a==='reset'){reset();out.innerHTML='';solved=false;term.focus()}
   if(a==='check'){
    const g=s.grade(),all=g.score===1;
+   // Uma abertura vale no máximo um erro, antes da primeira resolução.
+   if(!checked&&(all||s.past.length)){
+    checked=true;
+    if(!all)window.K8SEvidence?.record([['task:'+x.id,'erro']]);
+   }
    if(all&&!solved){solved=true;const p=progress(),old=p.done[x.id];p.done[x.id]=[Date.now(),old?Math.min(old[1],help?1:0):help?1:0,Math.round((Date.now()-start)/1000)];write(KEY,p);window.K8SEvidence?.record([['task:'+x.id,help?'assistido':'independente']])}
    out.innerHTML=`<p class="lxVerdict ${all?'ok':'no'}"><b>${all?t('Tarefa resolvida','Task solved')+(help?t(' · com ajuda',' · with help'):''):t(`${g.list.filter(i=>i.ok).length} de ${g.list.length} critérios`,`${g.list.filter(i=>i.ok).length} of ${g.list.length} criteria`)}</b></p>${all&&help?`<p>${t('Para resolver sem ajuda, abra a tarefa de novo outro dia.','To solve it without help, open the task again another day.')}</p>`:''}${results(x,g)}${all?`<a class="pop go" href="#sim/lab/${next.id}">${t('Próxima tarefa','Next task')}: ${esc(pick(next.title))}</a>`:''}`;
   }
@@ -174,18 +602,28 @@ function practice(c,x){
 }
 
 /* ---------- prova ---------- */
-/** Sorteia a prova: a quantidade por domínio segue o peso dele, e competências diferentes vêm primeiro. */
-function draw(cert,rnd=Math.random){
- const out=[];
- for(const [d,w] of window.CERTS[cert].weights){
-  const pool=LAB.tasks.filter(x=>domain(x,cert)===d).map(x=>[rnd(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),seen=new Set(),n=Math.max(1,Math.round(w/100*SIZE));
-  const order=[...pool.filter(x=>!seen.has(x.at[cert])&&seen.add(x.at[cert])),...pool];
-  out.push(...[...new Set(order)].slice(0,n));
+// Só os IDs da última prova concluída por certificação. O backup de notas não inclui o sorteio.
+const lastExamKey=cert=>'k8s-lab-last-'+cert;
+function draw(cert,rnd=Math.random,previous=[]){
+ const recent=new Set(Array.isArray(previous)?previous:[]);
+ const shuffle=list=>list.map(x=>[rnd(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+ // A ordenação estável preserva o sorteio entre tarefas com a mesma prioridade.
+ const out=[],seen=new Set();
+ function take(list,n){
+  const pool=shuffle(list).sort((a,b)=>recent.has(a.id)-recent.has(b.id));
+  // Primeiro uma por competência, mesmo se a única opção já caiu.
+  for(const x of pool){
+   if(!n)return;
+   if(seen.has(x.at[cert]))continue;
+   seen.add(x.at[cert]);out.push(x);n--;
+  }
+  if(n)out.push(...pool.filter(x=>!out.includes(x)).slice(0,n));
  }
- // Sobrou lugar porque algum domínio tem menos tarefas que a cota: completa com as que ficaram de fora.
- const rest=LAB.tasks.filter(x=>x.at[cert]&&!out.includes(x)).map(x=>[rnd(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
- out.push(...rest.slice(0,Math.max(0,SIZE-out.length)));
- return out.slice(0,SIZE).map(x=>[rnd(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1].id);
+ for(const [d,w] of window.CERTS[cert].weights)
+  take(LAB.tasks.filter(x=>domain(x,cert)===d),Math.max(1,Math.round(w/100*SIZE)));
+ // Completa vagas de arredondamento ou de domínios com poucas tarefas.
+ if(out.length<SIZE)take(LAB.tasks.filter(x=>x.at[cert]&&!out.includes(x)),SIZE-out.length);
+ return shuffle(out.slice(0,SIZE)).map(x=>x.id);
 }
 /** Peso de cada tarefa em pontos percentuais: o domínio vale o que o currículo diz, dividido pelos minutos das tarefas dele. */
 function weights(cert,ids){
@@ -205,14 +643,15 @@ function revive(run,id){
 }
 const left=run=>Math.max(0,LIMIT-((run.end||Date.now())-run.start)/1000);
 const OUTSIDE={
- cka:[['kubeadm','criar um cluster do zero e alta disponibilidade','building a cluster from scratch and high availability'],['extend','CRDs, Operators, CNI e CSI','CRDs, Operators, CNI and CSI'],['network','Gateway API','Gateway API']],
- ckad:[['images','construir imagens','building images'],['extend','CRDs e Operators','CRDs and Operators']],
- cks:[['isolamento','criptografia entre pods','Pod-to-Pod encryption'],['supply','SBOM, varredura e assinatura de imagens','SBOM, image scanning and signing'],['runtime','Falco','Falco']]};
+ cka:[['kubeadm','criar um cluster do zero e alta disponibilidade','building a cluster from scratch and high availability'],['extend','instalação de CRDs, Operators, CNI e CSI','installing CRDs, Operators, CNI and CSI'],['network','instalação de controladores da Gateway API','installing Gateway API controllers']],
+ ckad:[['images','construir imagens','building images'],['extend','instalação de CRDs e Operators','installing CRDs and Operators']],
+ cks:[['isolamento','criptografia entre pods','Pod-to-Pod encryption'],['supply','SBOM, execução de scanners e assinatura de imagens','SBOM, running scanners and signing images'],['runtime','instalação e regras do Falco','Falco installation and rules']]};
 function intro(c,cert){
  const live=read(RUN),n=Math.min(SIZE,count(cert)),up=cert.toUpperCase(),other=live&&!live.end&&live.cert!==cert?live.cert:null;
  document.title=up+' · '+t('Prova prática','Practice exam')+' · Kubernetes Visual';
  c.innerHTML=`<section class="lx lxIntro"><section class="card">${head(`${up}: ${t('prova prática','practice exam')}`,t(`${n} tarefas em 2 horas, num terminal, com os pesos do currículo oficial.`,`${n} tasks in 2 hours, in a terminal, with the weights of the official curriculum.`),['#sim/lab',t('Provas práticas','Practice exams')])}
   <ul class="lxRules"><li>${t('A prova é toda em inglês, como a oficial.','The whole exam is in English, like the real one.')}</li>
+  <li>${t('O sorteio prioriza competências diferentes e tenta evitar tarefas da última prova concluída desta certificação neste navegador.','The draw prioritizes different skills and tries to avoid tasks from the last exam you completed for this certification in this browser.')}</li>
   <li>${t('Cada tarefa tem o seu cluster. O que você faz numa não muda a outra.','Each task has its own cluster. What you do in one doesn’t change another.')}</li>
   <li>${t('Pule, marque e volte quando quiser. Não há dicas nem correção até o fim.','Skip, flag and come back whenever you like. There are no hints and no grading until the end.')}</li>
   <li>${t('Você pode consultar kubernetes.io/docs em outra aba.','You may use kubernetes.io/docs in another tab.')}</li>
@@ -221,7 +660,7 @@ function intro(c,cert){
   <ul class="lxRules">${OUTSIDE[cert].map(([id,pt,en])=>`<li><a href="#${id}-1">${esc(t(pt,en))}</a></li>`).join('')}</ul>
   ${other?`<p class="lxHint">${t(`Há uma prova ${other.toUpperCase()} em andamento. Começar esta apaga aquela.`,`A ${other.toUpperCase()} exam is in progress. Starting this one discards it.`)} <a href="#sim/exam/${other}">${t('Voltar a ela','Go back to it')}</a></p>`:''}
   <div class="lxActs"><button type="button" class="pop go" data-a="start">${t('Começar a prova','Start the exam')}</button></div></section></section>`;
- c.querySelector('[data-a=start]').onclick=()=>{const ids=draw(cert);write(RUN,{cert,start:Date.now(),ids,at:0,flags:[],open:{},log:{}});exam(c,cert);scrollTo(0,0)};
+ c.querySelector('[data-a=start]').onclick=()=>{const ids=draw(cert,Math.random,read(lastExamKey(cert)));write(RUN,{cert,start:Date.now(),ids,at:0,flags:[],open:{},log:{}});exam(c,cert);scrollTo(0,0)};
 }
 function exam(c,cert){
  clearInterval(timer);term?.close();term=null;
@@ -272,7 +711,9 @@ function finish(c,run){
  run.grade=run.grade||Object.fromEntries(run.ids.map(id=>{const x=task(id);if(!(run.log[id]||[]).length)return[id,none(x)];const g=revive(run,id).s.grade();return[id,{score:g.score,list:g.list.map(i=>({ok:i.ok}))}]}));
  write(RUN,run);
  const total=Math.round(run.ids.reduce((n,i)=>n+w[i]*run.grade[i].score,0)),p=progress(),cut=PASS[run.cert];
- if(!run.saved){run.saved=true;write(RUN,run);if(!p.best[run.cert]||total>p.best[run.cert][0]){p.best[run.cert]=[total,run.end];write(KEY,p)}
+ if(!run.saved){
+  write(lastExamKey(run.cert),run.ids);
+  run.saved=true;write(RUN,run);if(!p.best[run.cert]||total>p.best[run.cert][0]){p.best[run.cert]=[total,run.end];write(KEY,p)}
   // O que foi tentado na prova entra na prontidão e no histórico: certo sem ajuda ou errado.
   window.K8SEvidence?.record(run.ids.filter(id=>(run.log[id]||[]).length).map(id=>['task:'+id,run.grade[id].score===1?'independente':'erro']))}
  const doms=window.CERTS[run.cert].weights.map(([d,weight])=>{const ids=run.ids.filter(i=>domain(task(i),run.cert)===d),max=ids.reduce((n,i)=>n+w[i],0);return{d,weight,ids,pct:max?Math.round(100*ids.reduce((n,i)=>n+w[i]*run.grade[i].score,0)/max):null}}).filter(x=>x.ids.length);
@@ -291,7 +732,8 @@ function close(){clearInterval(timer);term?.close();term=null;const c=$('#cert')
 /** route: 'lab', 'lab/ID' ou 'exam/cka'. */
 function open(route){
  close();const c=$('#cert'),[kind,id]=route.split('/');
- if(kind==='exam')exam(c,id);else if(id&&task(id))practice(c,task(id));else home(c);
+ if(kind==='exam')exam(c,id);else if(id==='sre')oncall(c);else if(id==='missions'){home(c);const heading=c.querySelector('#lx-missions');heading.tabIndex=-1;heading.focus()}
+ else if(missionIds.includes(id))mission(c,id);else if(id&&task(id))practice(c,task(id));else home(c);
 }
 window.LABUI={open,close,draw,weights,suggest,unfinished};
 })();

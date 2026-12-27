@@ -161,7 +161,7 @@ Object.assign(LAB,{words,sequence,filter});
 /** O que as tarefas podem conferir. api só precisa de get e list, para as mesmas conferências valerem num cluster real. */
 LAB.query=function(api,{file=()=>null,host=()=>({}),disk=()=>null,up=()=>true,saved=()=>null,audit=()=>null,local=false}={}){
  const pod=ref=>{if(ref===null)return null;const [ns,name]=ref.split('/');return api.get('Pod',ns,name)||{metadata:{name,namespace:ns,labels:name==='dns'?{'k8s-app':'kube-dns'}:{app:name}},spec:{containers:[]}}};
- const q={local,get:(k,ns,n)=>api.get(k,ns,n),list:(k,ns)=>api.list(k,ns),host,disk,up,saved,audit,
+ const q={local,volumeFiles:api.volumeFiles,get:(k,ns,n)=>api.get(k,ns,n),list:(k,ns)=>api.list(k,ns),host,disk,up,saved,audit,
   sealed:(ns,n)=>api.sealed?.get(api.get('Secret',ns,n).metadata.uid),
   file:p=>{const t=file(p);if(t===null||t===undefined)throw new Error('no file');return t},
   secret:(ns,n)=>Object.fromEntries(Object.entries(api.get('Secret',ns,n).data||{}).map(([k,v])=>[k,LAB.unb64(v)])),
@@ -384,7 +384,7 @@ Anything not simulated says so. You may use https://kubernetes.io/docs, as in th
  const expandDoc=t=>{let s=t,i;while((i=s.search(/\$\(/))>=0){const j=nested(s,i);if(j<0)break;s=s.slice(0,i)+(one(s.slice(i+2,j)).txt||'')+s.slice(j+1)}return vars_(s)};
  const vars_=s=>s.replace(/\$\{?([A-Za-z_]\w*)\}?/g,(m,k)=>vars[k]??'');
  task?.world?.(C,env,H);H.sync();
- const setup=(task?.setup||[]).map(line=>({line,...exec(line)}));past.length=0;C.settle();shift=0;
+ const setup=(task?.setup||[]).map(line=>({line,...exec(line)}));past.length=0;C.settle();shift=0;task?.prepared?.(C);
  const query=()=>LAB.query(C,{file:p=>env.file(p),host:n=>C.hosts[n],disk:(n,p)=>H.file(n,p),up:()=>!C.down,saved:p=>H.saved(p),audit:e=>H.state['kube-apiserver'].ok&&H.audit?LAB.auditLevel(H.policy(),e):null});
  return{C,K,exec,env,past,setup,query,grade:()=>{C.settle();return LAB.grade(task,query())},prompt:()=>host==='base'?'$':`root@${host}:~#`,host:()=>host,setLang:l=>{L=l;K.setLang(l)}};
 };

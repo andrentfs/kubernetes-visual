@@ -4,6 +4,19 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Practical lab
+- SRE terminal shifts now cover 121 ordered pairs across 11 incident types. New cases include image pulls, crash loops, memory limits, readiness probes, ingress policies, storage claims, CoreDNS and a Service with two faults. Existing scenario IDs stay valid.
+- Optional adaptive training in SRE terminal shifts prioritizes recurring mistakes, revisits previously difficult topics and covers less practiced causes. The post-mortem explains each selection. All decisions run locally.
+- SRE terminal shifts keep up to 20 completed results in this browser. Compare your last run of the same scenario and mode, review first diagnoses and see practice suggestions for recurring mistakes. You can clear this history independently.
+- The SRE terminal shift report now offers an optional post-mortem for each incident. Review the technical cause, initial HTTP impact and a preventive action, or skip straight to the explanation. Your shift score stays the same.
+- SRE shifts now explain why both HTTP probes can pass while an alert remains open. The report preserves the first partial check for each alert without changing the score.
+- The SRE terminal shift now shows HTTP reachability, ready Pods, replicas and endpoints. Compare each alert with its latest reading and review up to 80 events in the shift report.
+- Practice → SRE terminal shift includes the original nine incident pairs. Recover checkout and then payments in one cluster, review your first diagnosis and the effect of your changes, and retry the same scenario. The optional ten-minute target does not affect scoring.
+- Practice → Integrated missions offers six checkout scenarios across three difficulty levels. Two outages share the same symptom. Four further missions cover CoreDNS, selective access with NetworkPolicy, HPA configuration and retrieving an order from the original volume. Record your diagnosis, repair the Deployment and Service in the terminal, then compare your prediction with the recovery report.
+- Four new tasks cover HTTPRoute configuration, writing a custom resource from a CRD, responding to a Falco alert and selecting an image from a scan report. The alert and report are simulated inputs.
+- CKA, CKAD and CKS practice exams now favor different skills and fewer repeat tasks. Each browser remembers the task IDs from the last completed exam for each certification. Progress backups exclude these IDs.
+- In practice, the first failed check after a command and before solving the task counts as one mistake in study history. Checking again or starting over adds no further mistakes until you reopen the task. Solving it still records your result.
+
 ### Incident lab
 - `kubectl top pods` and `kubectl top nodes` work in the incidents, with `--sort-by` and `-l`. Pods that are not running have no metrics, as in a cluster. In the Pending case, compare usage with requests: the nodes are almost idle and the pod still doesn't fit.
 
@@ -17,7 +30,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ### Practice exams
 - Take a 2-hour practice exam for CKA, CKAD or CKS in a terminal. Tasks are in English, weights follow the official curriculum and the report shows a score for each domain with links to the lessons.
-- Practice any of the 60 tasks on its own, with a hint, a solution, instant grading and a Portuguese translation. Grading looks at the cluster, so any correct path counts.
+- Practice any of the 64 tasks on its own, with a hint, a solution, instant grading and a Portuguese translation. Grading looks at the cluster, so any correct path counts.
 - Three new CKA tasks: fix CoreDNS after a bad edit, create a volume that waits for its Pod and keep its data, and split what is left on a node among replicas.
 - CoreDNS now reads its Corefile from the ConfigMap. A mistake stops name resolution in the cluster, and `kubectl logs` shows the CoreDNS message with the file and line.
 - A container that recovers keeps its restart count.

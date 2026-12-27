@@ -1470,3 +1470,54 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
  .lxTask{overflow:visible}.lx .lxTerm{height:min(70dvh,560px)}.lxScroll textarea{font-size:16px}
  .lxDoms li{grid-template-columns:minmax(0,1fr) 48px}.lxDoms .pbar{display:none}
 }
+
+/* Missão integrada */
+.lxDiagnosis label{display:block;font-size:14px;margin:10px 0;line-height:1.4}
+.lxDiagnosis select{display:block;width:100%;min-height:42px;margin-top:5px;padding:6px 9px;color:var(--ink);background:var(--paper);border:1px solid var(--line2);border-radius:8px;font:inherit}
+.lxMission .pop:disabled{opacity:.55;cursor:default;box-shadow:none}
+.lxMission .lxActs{margin-top:10px}
+.lxMission .lxOut:focus{outline-offset:3px}
+
+/* ADR-049 · Sondas e histórico do plantão */
+.sreFlow{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:5px;font-size:13px}
+.sreFlow b{padding:7px 6px;border:1.5px solid var(--ink);border-radius:6px;background:var(--paper2)}
+.sreFlow span{font-size:11px;text-align:center;line-height:1.2;overflow-wrap:anywhere;font-weight:650}
+.sreFlow i{position:relative;display:block;margin:5px 3px 6px 0;border-top:2px solid}
+.sreFlow i:after{content:"";position:absolute;right:-1px;top:-5px;width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:2px 2px 0 0}
+.sreFlow .idle{color:var(--muted)}.sreFlow .idle i{border-top-style:dashed}
+.sreFlow .down{color:var(--redink)}.sreFlow .up i{color:var(--green3)}
+.sreStatus{font-size:13px;margin:10px 0;line-height:1.5}
+.sreMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13px;font-variant-numeric:tabular-nums}
+.sreMetrics section{border:1px solid var(--line2);border-radius:9px;padding:10px}
+.sreMetrics section>b,.sreMetrics section>div{display:flex;justify-content:space-between;align-items:center;gap:4px;line-height:1.6;flex-wrap:wrap}
+.sreMetrics section>b span{font-size:12px;color:var(--muted)}
+.sreMetrics .srePods{margin:7px 0 9px}
+.srePods i{flex:1;height:8px;border:1px dashed var(--line2);border-radius:3px}
+.srePods .up,.srePods .down{background:var(--green);border:1px solid var(--ink)}.srePods .down{background:var(--red)}
+.sreHistory{margin-top:10px;font-size:14px}
+.sreHistory summary{cursor:pointer;font-weight:650;padding:7px 0}
+.sreShiftPanel{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.sreShiftList{padding-inline-start:1.5em;font-size:13px}
+.sreShiftList li{padding:7px 0;border-bottom:1px solid var(--line)}
+.sreShiftList time,.sreShiftList span{display:block}
+.sreShiftPanel [data-history-status]:empty{display:none}
+.sreCompare{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;table-layout:fixed}
+.sreCompare caption{text-align:left;margin:10px 0;color:var(--muted)}
+.sreCompare td,.sreCompare th{border-bottom:1px solid var(--line);text-align:left;padding:6px 2px;overflow-wrap:anywhere}
+.sreCompare tbody th{font-weight:500}
+.sreEvents{list-style:none;padding:0;margin:12px 0;max-height:260px;overflow:auto;font-size:13px;line-height:1.45}
+.sreEvents li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.sreEvents time{font:12px/1.6 "JetBrains Mono",monospace;color:var(--muted);white-space:nowrap}
+[data-postmortem]{margin:16px 0 24px}
+[data-postmortem] fieldset{min-inline-size:0;margin:0 0 12px;padding:8px 12px;border:1px solid var(--line2);border-radius:9px}
+[data-postmortem] legend{max-inline-size:100%;padding:0 4px;font-weight:650;overflow-wrap:anywhere}
+.sreChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+@media(max-width:600px){.sreChoices{grid-template-columns:1fr;font-size:14px;line-height:1.35}}
+[data-postmortem] label{display:flex;align-items:baseline;gap:8px;padding:5px 0;cursor:pointer}
+[data-postmortem] input[type="radio"]{flex:none;margin:0}
+[data-postmortem] label span{min-inline-size:0;overflow-wrap:anywhere}
+[data-postmortem] [data-review]{margin-top:12px;padding:12px;border:1px solid var(--line2);border-radius:9px}
+[data-postmortem] [data-review] li+li{margin-top:8px}
+@media(max-width:420px),(min-width:901px) and (max-width:1100px){
+ .sreFlow{font-size:12px;gap:3px}.sreFlow b{padding:6px 3px}.sreMetrics{gap:5px;font-size:12px}.sreMetrics section{padding:6px}
+}

@@ -30,14 +30,20 @@ const KINDS=[
  ['endpoints','Endpoints','v1',1,'ep','endpoint'],
  ['endpointslices','EndpointSlice','discovery.k8s.io/v1',1,'endpointslice'],
  ['priorityclasses','PriorityClass','scheduling.k8s.io/v1',0,'pc priorityclass'],['runtimeclasses','RuntimeClass','node.k8s.io/v1',0,'runtimeclass'],
-].map(([plural,kind,apiVersion,namespaced,names])=>{
+].map(typeOf);
+// Tipos da Gateway API: vêm de CRDs, então só existem na sessão que chama C.installGatewayAPI().
+const CRDS=[
+ ['gatewayclasses','GatewayClass','gateway.networking.k8s.io/v1',0,'gc gatewayclass'],['gateways','Gateway','gateway.networking.k8s.io/v1',1,'gtw gateway'],
+ ['httproutes','HTTPRoute','gateway.networking.k8s.io/v1',1,'httproute'],
+].map(x=>({...typeOf(x),crd:true}));
+function typeOf([plural,kind,apiVersion,namespaced,names]){
  const group=apiVersion.includes('/')?apiVersion.split('/')[0]:'';
  return{plural,kind,apiVersion,group,namespaced:!!namespaced,names:names.split(' '),full:group?plural+'.'+group:plural,one:kind.toLowerCase()+(group?'.'+group:'')};
-});
-const byKind=Object.fromEntries(KINDS.map(k=>[k.kind,k]));
+}
+const byKind=Object.fromEntries([...KINDS,...CRDS].map(k=>[k.kind,k]));
 function kindOf(word){
  const w=word.toLowerCase(),[name,...rest]=w.split('.'),group=rest.join('.').replace(/^v\d\w*\./,'');
- return KINDS.find(k=>(k.plural===name||k.names.includes(name))&&(!group||group===k.group));
+ return [...KINDS,...CRDS].find(k=>(k.plural===name||k.names.includes(name))&&(!group||group===k.group));
 }
 class ApiError extends Error{constructor(reason,message){super(message);this.reason=reason}}
 const notFound=(k,name)=>new ApiError('NotFound',`${k.full} "${name}" not found`);
@@ -73,11 +79,14 @@ const LABMSG="a lowercase RFC 1123 label must consist of lower case alphanumeric
 const GO={s:'string',i:'int32',b:'bool'};
 /** Compara com o esquema: devolve [campos desconhecidos] e lança no primeiro tipo errado. */
 function strict(kind,obj){
- const S=LAB.schema,unknown=[];
+ const crd=byKind[kind]?.crd,S=crd?{...LAB.schema,...GATEWAY}:LAB.schema,unknown=[];
+ // Num CRD, o tipo errado é erro de validação do objeto, com o caminho do campo.
+ const wrong=(v,path,want)=>{if(crd)throw invalid(byKind[kind],obj.metadata?.name||'',`${path}: Invalid value: "${type(v)}": ${path} in body must be of type ${want}: "${type(v)}"`)};
  const type=v=>v===null?'null':Array.isArray(v)?'array':typeof v==='object'?'object':typeof v==='boolean'?'bool':typeof v;
  function walk(v,t,path,owner){
   if(v===null||v===undefined||t==='o')return;
   if(t[0]==='['){
+   if(!Array.isArray(v))wrong(v,path,'array');
    if(!Array.isArray(v))throw new ApiError('Type',`json: cannot unmarshal ${type(v)} into Go struct field ${owner} of type []${GO[t.slice(1)]||'v1.'+t.slice(1)}`);
    return v.forEach((x,i)=>walk(x,t.slice(1),`${path}[${i}]`,owner));
   }
@@ -88,9 +97,11 @@ function strict(kind,obj){
   if(t==='q'||t==='x')return;
   if(GO[t]||t==='n'){
    const ok=t==='s'?typeof v==='string':t==='b'?typeof v==='boolean':typeof v==='number'&&(t==='n'||Number.isInteger(v));
+   if(!ok)wrong(v,path,{s:'string',b:'boolean',i:'integer'}[t]||'number');
    if(!ok)throw new ApiError('Type',`json: cannot unmarshal ${type(v)} into Go struct field ${owner} of type ${GO[t]||'float64'}`);
    return;
   }
+  if(type(v)!=='object')wrong(v,path,'object');
   if(type(v)!=='object')throw new ApiError('Type',`json: cannot unmarshal ${type(v)} into Go struct field ${owner} of type v1.${t}`);
   for(const [k,x] of Object.entries(v)){
    const next=path?path+'.'+k:k;
@@ -100,6 +111,107 @@ function strict(kind,obj){
  if(S?.[kind])walk(obj,kind,'',kind);
  return unknown;
 }
+
+/* ---------- Gateway API ---------- */
+// Campos do canal standard v1.4.0. Os marcados com 'o' são aceitos e guardados, mas o laboratório não simula o efeito deles.
+const GATEWAY={
+ GatewayClass:{apiVersion:'s',kind:'s',metadata:'ObjectMeta',spec:'GatewayClassSpec',status:'o'},
+ GatewayClassSpec:{controllerName:'s',description:'s',parametersRef:'o'},
+ Gateway:{apiVersion:'s',kind:'s',metadata:'ObjectMeta',spec:'GatewaySpec',status:'o'},
+ GatewaySpec:{addresses:'o',gatewayClassName:'s',infrastructure:'o',listeners:'[GatewayListener'},
+ GatewayListener:{allowedRoutes:'GatewayAllowedRoutes',hostname:'s',name:'s',port:'i',protocol:'s',tls:'o'},
+ GatewayAllowedRoutes:{kinds:'o',namespaces:'GatewayRouteNamespaces'},
+ GatewayRouteNamespaces:{from:'s',selector:'LabelSelector'},
+ HTTPRoute:{apiVersion:'s',kind:'s',metadata:'ObjectMeta',spec:'HTTPRouteSpec',status:'o'},
+ HTTPRouteSpec:{hostnames:'[s',parentRefs:'[HTTPRouteParent',rules:'[HTTPRouteRule'},
+ HTTPRouteParent:{group:'s',kind:'s',name:'s',namespace:'s',port:'i',sectionName:'s'},
+ HTTPRouteRule:{backendRefs:'[HTTPRouteBackend',filters:'o',matches:'[HTTPRouteMatch',name:'s',timeouts:'o'},
+ HTTPRouteBackend:{filters:'o',group:'s',kind:'s',name:'s',namespace:'s',port:'i',weight:'i'},
+ HTTPRouteMatch:{headers:'o',method:'s',path:'HTTPRoutePath',queryParams:'o'},
+ HTTPRoutePath:{type:'s',value:'s'},
+};
+const GW_GROUP='gateway.networking.k8s.io',GW_CONTROLLER='gateway.nginx.org/nginx-gateway-controller';
+function gatewayDefaults(k,s){
+ if(k.kind==='Gateway')for(const l of s.listeners||[]){set(l,'allowedRoutes',{});set(l.allowedRoutes,'namespaces',{});set(l.allowedRoutes.namespaces,'from','Same')}
+ if(k.kind!=='HTTPRoute')return;
+ for(const p of s.parentRefs||[]){set(p,'group',GW_GROUP);set(p,'kind','Gateway')}
+ set(s,'rules',[{}]);
+ for(const r of s.rules){
+  set(r,'matches',[{path:{}}]);
+  for(const m of r.matches){set(m,'path',{});set(m.path,'type','PathPrefix');set(m.path,'value','/')}
+  for(const b of r.backendRefs||[]){set(b,'group','');set(b,'kind','Service');set(b,'weight',1)}
+ }
+}
+function checkGateway(k,s,out){
+ const need=(o,at,...fields)=>{for(const f of fields)if(o[f]===undefined||o[f]===null)out.push(`${at}.${f}: Required value`)};
+ const among=(v,at,list)=>{if(v!==undefined&&!list.includes(v))out.push(`${at}: Unsupported value: "${v}": supported values: ${list.map(x=>`"${x}"`).join(', ')}`)};
+ const port=(v,at)=>{if(v<1)out.push(`${at}: Invalid value: ${v}: ${at} in body should be greater than or equal to 1`);if(v>65535)out.push(`${at}: Invalid value: ${v}: ${at} in body should be less than or equal to 65535`)};
+ const HOST='^(\\*\\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$',host=(v,at)=>{if(v!==undefined&&!SUBDOMAIN.test(v.replace(/^\*\./,'')))out.push(`${at}: Invalid value: "${v}": ${at} in body should match '${HOST}'`)};
+ if(k.kind==='GatewayClass')need(s,'spec','controllerName');
+ if(k.kind==='Gateway'){
+  need(s,'spec','gatewayClassName','listeners');
+  (s.listeners||[]).forEach((l,i)=>{const at=`spec.listeners[${i}]`;need(l,at,'name','port','protocol');port(l.port,at+'.port');host(l.hostname,at+'.hostname');among(l.allowedRoutes.namespaces.from,at+'.allowedRoutes.namespaces.from',['All','Selector','Same'])});
+ }
+ if(k.kind!=='HTTPRoute')return;
+ const rules=[];
+ (s.parentRefs||[]).forEach((p,i)=>{need(p,`spec.parentRefs[${i}]`,'name');port(p.port,`spec.parentRefs[${i}].port`)});
+ (s.hostnames||[]).forEach((h,i)=>host(h,`spec.hostnames[${i}]`));
+ s.rules.forEach((r,i)=>{
+  r.matches.forEach((m,j)=>{
+   const at=`spec.rules[${i}].matches[${j}]`;among(m.path.type,at+'.path.type',['Exact','PathPrefix','RegularExpression']);
+   among(m.method,at+'.method',['GET','HEAD','POST','PUT','DELETE','CONNECT','OPTIONS','TRACE','PATCH']);
+   if(m.path.type!=='RegularExpression'&&!m.path.value.startsWith('/'))rules.push(`${at}.path: Invalid value: "object": value must be an absolute path and start with '/' when type one of ['Exact', 'PathPrefix']`);
+  });
+  (r.backendRefs||[]).forEach((b,j)=>{
+   const at=`spec.rules[${i}].backendRefs[${j}]`;need(b,at,'name');port(b.port,at+'.port');
+   if(b.group===''&&b.kind==='Service'&&b.port===undefined)rules.push(`${at}: Invalid value: "object": Must have port for Service reference`);
+  });
+ });
+ // As regras CEL só rodam quando a estrutura está certa.
+ if(!out.length)out.push(...rules);
+}
+/** Um nome de host atende ao outro? *.example.com cobre qualquer nome abaixo, mas não o próprio example.com. */
+const hostCovers=(a,b)=>a===b||a.startsWith('*.')&&b.endsWith(a.slice(1))&&b.length>a.length-1;
+/** Listeners do Gateway que aceitam a rota por esse parentRef, ou o motivo da recusa. api só precisa de get e list. */
+function gatewayAttach(api,route,ref,gw){
+ let ls=(gw.spec.listeners||[]).filter(l=>(!ref.sectionName||l.name===ref.sectionName)&&(!ref.port||l.port===ref.port));
+ if(!ls.length)return{reason:'NoMatchingParent'};
+ const ns=route.metadata.namespace;
+ ls=ls.filter(l=>{
+  const kinds=l.allowedRoutes?.kinds,n=l.allowedRoutes?.namespaces,from=n?.from||'Same';
+  return ['HTTP','HTTPS'].includes(l.protocol)&&(!kinds?.length||kinds.some(x=>x.kind==='HTTPRoute'))&&(from==='All'||from==='Same'&&ns===gw.metadata.namespace||from==='Selector'&&matches(n.selector,api.get('Namespace','',ns)?.metadata.labels));
+ });
+ if(!ls.length)return{reason:'NotAllowedByListeners'};
+ const hosts=route.spec.hostnames||[];
+ ls=ls.filter(l=>!l.hostname||!hosts.length||hosts.some(h=>hostCovers(l.hostname,h)||hostCovers(h,l.hostname)));
+ return ls.length?{reason:'Accepted',listeners:ls}:{reason:'NoMatchingListenerHostname'};
+}
+const toGateway=(route,ref,gw)=>(ref.group??GW_GROUP)===GW_GROUP&&(ref.kind||'Gateway')==='Gateway'&&ref.name===gw.metadata.name&&(ref.namespace||route.metadata.namespace)===gw.metadata.namespace;
+/**
+ * Para onde vai um GET sem cabeçalhos especiais que chega ao Gateway na porta dada. Sai da spec, e não do status, para valer num cluster real.
+ * Devolve {route, backends:[{namespace,name,port}], filters} ou null quando nenhuma regra atende.
+ */
+function httpRoute(api,ns,name,host,path,port=80){
+ const gw=api.get('Gateway',ns,name);if(!gw)return null;
+ const found=[];
+ for(const n of api.list('Namespace'))for(const route of api.list('HTTPRoute',n.metadata.name)){
+  const open=(route.spec.parentRefs||[]).filter(r=>toGateway(route,r,gw)).flatMap(r=>gatewayAttach(api,route,r,gw).listeners||[]).filter(l=>l.port===port&&(!l.hostname||hostCovers(l.hostname,host)));
+  if(!open.length)continue;
+  const hosts=route.spec.hostnames?.length?route.spec.hostnames.filter(h=>hostCovers(h,host)):[''];if(!hosts.length)continue;
+  const near=Math.max(...hosts.map(h=>h===host?1e4:h.length));
+  (route.spec.rules||[]).forEach((rule,i)=>{for(const m of rule.matches?.length?rule.matches:[{}]){
+   if(m.headers?.length||m.queryParams?.length||m.method&&m.method!=='GET')continue;
+   const type=m.path?.type||'PathPrefix',value=m.path?.value||'/',base=value.replace(/\/+$/,'');
+   if(type==='Exact'?path!==value:type==='PathPrefix'?path!==base&&!path.startsWith(base+'/'):true)continue;
+   found.push({route,rule,i,rank:[near,type==='Exact'?1:0,base.length,m.method?1:0]});
+  }});
+ }
+ const id=r=>r.metadata.creationTimestamp+' '+r.metadata.namespace+'/'+r.metadata.name;
+ found.sort((a,b)=>{for(let i=0;i<4;i++)if(a.rank[i]!==b.rank[i])return b.rank[i]-a.rank[i];const x=id(a.route),y=id(b.route);return x<y?-1:x>y?1:a.i-b.i});
+ const hit=found[0];if(!hit)return null;
+ return{route:hit.route.metadata.namespace+'/'+hit.route.metadata.name,filters:hit.rule.filters||[],backends:(hit.rule.backendRefs||[]).filter(b=>b.weight!==0).map(b=>({namespace:b.namespace||hit.route.metadata.namespace,name:b.name,port:b.port}))};
+}
+
 function checkPodSpec(spec,at,out){
  if(!spec?.containers?.length)out.push(`${at}.containers: Required value`);
  const names=new Set(),vols=new Set((spec?.volumes||[]).map(v=>v.name));
@@ -127,6 +239,7 @@ function validate(k,o,old){
  if(!name&&!o.metadata?.generateName)throw invalid(k,'','metadata.name: Required value: name or generateName is required');
  const plain=['Service','Namespace'].includes(k.kind),rbac=k.group.startsWith('rbac');
  if(!rbac&&!(plain?DNSLABEL:SUBDOMAIN).test(name))out.push(`metadata.name: Invalid value: "${name}": `+(plain?LABMSG:SUBMSG));
+ if(k.crd)checkGateway(k,s,out);
  if(k.kind==='Pod')checkPodSpec(s,'spec',out);
  if(['Deployment','ReplicaSet','StatefulSet','DaemonSet'].includes(k.kind)){
   if(!s.selector)out.push('spec.selector: Required value');
@@ -217,6 +330,7 @@ function podDefaults(s){
 }
 function defaults(k,o){
  const s=o.spec=o.spec===undefined&&!['ConfigMap','Secret','ServiceAccount','StorageClass','PriorityClass'].includes(k.kind)&&!k.group.startsWith('rbac')?{}:o.spec;
+ if(k.crd)gatewayDefaults(k,s);
  if(k.kind==='Pod')podDefaults(s);
  if(s?.template){set(s.template,'metadata',{});if(s.template.spec)podDefaults(s.template.spec)}
  if(k.kind==='Deployment'){
@@ -409,6 +523,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
  const GEN='deprecated.daemonset.template.generation';
  C.create=(input,{dry=false,system=false}={})=>{
   const o=clone(input),k=byKind[o.kind];
+  if(k.crd&&!C.gatewayAPI)throw new ApiError('NotFound','the server could not find the requested resource');
   o.metadata=o.metadata||{};
   if(k.namespaced)set(o.metadata,'namespace','default');else delete o.metadata.namespace;
   if(o.metadata.generateName&&!o.metadata.name)o.metadata.name=o.metadata.generateName+rand(5);
@@ -426,7 +541,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   if(k.kind==='Job'){const u=mint();o.metadata.uid=u;if(!o.spec.selector){o.spec.selector={matchLabels:{'batch.kubernetes.io/controller-uid':u}};const l=(o.spec.template.metadata.labels=o.spec.template.metadata.labels||{});Object.assign(l,{'batch.kubernetes.io/controller-uid':u,'batch.kubernetes.io/job-name':m.name,'controller-uid':u,'job-name':m.name});m.labels={...l,...m.labels}}}
   if(k.kind==='Namespace'){m.labels={'kubernetes.io/metadata.name':m.name,...m.labels}}
   set(m,'creationTimestamp',iso(now()));set(m,'uid',mint());m.resourceVersion=String(++rv);
-  if(['Deployment','ReplicaSet','StatefulSet','DaemonSet','Ingress','NetworkPolicy','PodDisruptionBudget','Job','CronJob','Pod'].includes(k.kind))m.generation=1;
+  if(['Deployment','ReplicaSet','StatefulSet','DaemonSet','Ingress','NetworkPolicy','PodDisruptionBudget','Job','CronJob','Pod'].includes(k.kind)||k.crd)m.generation=1;
   if(dry){if(k.kind==='Pod')o.status={phase:'Pending',qosClass:qos(o.spec)};return o}
   store.set(key(k.kind,ns,m.name),o);seal(o);
   if(k.kind==='Namespace'){
@@ -621,7 +736,8 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   const lack=(a.env||[]).find(n=>!env.vars[n]);
   if(proc.run&&!c.command?.length&&lack)return crash(1,a.fail||[`${lack} is not set`]);
   if(sc.readOnlyRootFilesystem&&proc.run&&!c.command?.length){const lock=(a.writes||[]).find(w=>!writable(p,c,w));if(lock)return crash(1,a.log==='nginx'?[`nginx: [emerg] mkdir() "${lock}/client_temp" failed (30: Read-only file system)`]:[`cannot write to ${lock}: Read-only file system`])}
-  if(a.memory&&qty(c.resources?.limits?.memory)&&qty(c.resources.limits.memory)<qty(a.memory))return crash(137,proc.log||a.lines||[],'OOMKilled');
+  const memory=C.imageMemory?.[a.repo]??a.memory;
+  if(memory&&qty(c.resources?.limits?.memory)&&qty(c.resources.limits.memory)<qty(memory))return crash(137,proc.log||a.lines||[],'OOMKilled');
   if(!proc.run)return crash(proc.exit,proc.log);
   const log=[...(proc.log||[]),...(typeof a.lines==='function'?a.lines(env.vars):a.lines||[]),...(a.log==='nginx'&&!c.command?.length?['/docker-entrypoint.sh: Configuration complete; ready for start up']:[])];
   const live=c.livenessProbe&&probe(p,c,c.livenessProbe,a),up=c.startupProbe&&probe(p,c,c.startupProbe,a),rd=c.readinessProbe&&probe(p,c,c.readinessProbe,a);
@@ -917,13 +1033,50 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   bindClaims();
   for(const p of all('Pod')){if(!p.spec.nodeName&&!schedule(p))continue;run(p)}
  }
+ /** CRDs da Gateway API, um controller e a GatewayClass nginx, como uma instalação deixa no cluster. */
+ C.installGatewayAPI=()=>{
+  C.gatewayAPI=true;
+  if(!raw('GatewayClass','','nginx'))C.create({apiVersion:GW_GROUP+'/v1',kind:'GatewayClass',metadata:{name:'nginx'},spec:{controllerName:GW_CONTROLLER}},{system:true});
+ };
+ function gateways(){
+  const cond=(o,old,type,status,reason,message)=>{const was=old?.find(c=>c.type===type);return{lastTransitionTime:was?.status===status?was.lastTransitionTime:iso(now()),message,observedGeneration:o.metadata.generation,reason,status,type}};
+  const ours=n=>raw('GatewayClass','',n)?.spec.controllerName===GW_CONTROLLER,wait=(o,old,...types)=>types.map(t=>({...cond(o,old,t,'Unknown','Pending','Waiting for controller'),observedGeneration:undefined})).map(c=>clone(c));
+  for(const c of all('GatewayClass')){const old=c.status?.conditions;c.status={conditions:c.spec.controllerName===GW_CONTROLLER?[cond(c,old,'Accepted','True','Accepted','The GatewayClass is accepted')]:wait(c,old,'Accepted')}}
+  const attached={};
+  for(const r of all('HTTPRoute')){
+   const parents=[];
+   for(const ref of r.spec.parentRefs||[]){
+    const gw=raw('Gateway',ref.namespace||r.metadata.namespace,ref.name);
+    // Sem um Gateway deste controller, ninguém escreve o status.
+    if(!gw||!toGateway(r,ref,gw)||!ours(gw.spec.gatewayClassName))continue;
+    const old=r.status?.parents?.find(p=>same(p.parentRef,ref))?.conditions,hit=gatewayAttach(C,r,ref,gw);
+    for(const l of hit.listeners||[]){const id=gw.metadata.uid+'/'+l.name;(attached[id]=attached[id]||new Set()).add(r.metadata.uid)}
+    const text={Accepted:'The Route is accepted',NoMatchingParent:'No listener matches the parentRef',NotAllowedByListeners:'The Route is not allowed by any listener',NoMatchingListenerHostname:'The Route hostnames do not match any listener hostname'}[hit.reason];
+    let bad=null;
+    for(const b of r.spec.rules.flatMap(x=>x.backendRefs||[])){
+     const ns=b.namespace||r.metadata.namespace,svc=raw('Service',ns,b.name);
+     bad=b.group||b.kind!=='Service'?['InvalidKind',`Unsupported backend kind "${b.kind}"`]:ns!==r.metadata.namespace?['RefNotPermitted',`Backend ref to Service ${ns}/${b.name} not permitted by any ReferenceGrant`]:!svc?['BackendNotFound',`Service "${b.name}" not found`]:!(svc.spec.ports||[]).some(p=>p.port===b.port)?['BackendNotFound',`Service "${b.name}" has no port ${b.port}`]:null;
+     if(bad)break;
+    }
+    parents.push({conditions:[cond(r,old,'Accepted',hit.listeners?'True':'False',hit.reason,text),bad?cond(r,old,'ResolvedRefs','False',...bad):cond(r,old,'ResolvedRefs','True','ResolvedRefs','All references are resolved')],controllerName:GW_CONTROLLER,parentRef:clone(ref)});
+   }
+   if(parents.length)r.status={parents};else delete r.status;
+  }
+  let ip=0;
+  for(const g of all('Gateway')){
+   ip++;const old=g.status?.conditions;
+   if(!ours(g.spec.gatewayClassName)){g.status={conditions:wait(g,old,'Accepted','Programmed')};continue}
+   g.status={addresses:g.status?.addresses||[{type:'IPAddress',value:'172.18.0.'+(199+ip)}],conditions:[cond(g,old,'Accepted','True','Accepted','The Gateway is accepted'),cond(g,old,'Programmed','True','Programmed','The Gateway is programmed')],
+    listeners:g.spec.listeners.map(l=>{const o=g.status?.listeners?.find(x=>x.name===l.name)?.conditions;return{attachedRoutes:attached[g.metadata.uid+'/'+l.name]?.size||0,conditions:[cond(g,o,'Accepted','True','Accepted','The Listener is accepted'),cond(g,o,'Programmed','True','Programmed','The Listener is programmed')],name:l.name,supportedKinds:[{group:GW_GROUP,kind:'HTTPRoute'}]}})};
+  }
+ }
  let busy=false;
  C.settle=()=>{
   if(busy)return;busy=true;
   try{
    for(let i=0;i<12;i++){
     const before=JSON.stringify([...store.values()].filter(o=>o.kind!=='Event').map(o=>[o.metadata.uid,o.metadata.annotations,o.spec,o.status&&{...o.status,conditions:o.status.conditions?.map(c=>[c.type,c.status,c.reason])}]));
-    nodes();pump();if(C.off.manager)break;
+    nodes();pump();if(C.gatewayAPI)gateways();if(C.off.manager)break;
     for(const o of all('Deployment'))deployment(o);
     for(const o of all('ReplicaSet'))replicaSet(o);
     for(const o of all('StatefulSet'))statefulSet(o);
@@ -1042,6 +1195,6 @@ function wild(pattern,text){
 /** Uma ajuda de comando lista o subcomando no começo de uma linha recuada. */
 const listed=(help,word)=>!!word&&help.split('\n').some(l=>l.startsWith(' ')&&l.trim().split(/\s+/)[0]===word);
 const bytes=s=>unescape(encodeURIComponent(s));
-Object.assign(LAB,{cluster,can,reach,rules,hash,wild,listed,KINDS,byKind,kindOf,ApiError,strict,qty,showQty,matches,has,clone,same,sortKeys,image,podSecurity,
+Object.assign(LAB,{cluster,can,reach,rules,hash,wild,listed,httpRoute,KINDS,CRDS,byKind,kindOf,ApiError,strict,qty,showQty,matches,has,clone,same,sortKeys,image,podSecurity,
  b64:s=>btoa(bytes(s)),unb64:s=>{try{const b=atob(s);try{return decodeURIComponent(escape(b))}catch{return b}}catch{return s}}});
 })();

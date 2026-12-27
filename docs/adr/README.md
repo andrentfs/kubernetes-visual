@@ -4,6 +4,16 @@ Revisão local de 14/12/2026 · [Roteiro para experimentar as mudanças](../VALI
 
 O índice resume o estado observado no repositório. A última coluna aponta para a implementação, configuração ou teste que permite conferir cada decisão. O estado de uma publicação anterior e a eficácia pedagógica exigem verificações próprias. Os números 027 a 032 estão reservados conforme a ADR-033.
 
+## Debates entre modelos
+
+- [27/12/2026 · Ampliação do plantão SRE](ADR-054-incidentes-plantao.md) — como preservar os cenários anteriores e verificar falhas de Pods, rede, armazenamento e serviços.
+- [27/12/2026 · Treino adaptativo](ADR-053-treino-adaptativo.md) — como escolher o próximo par de incidentes e explicar a recomendação.
+- [27/12/2026 · Histórico de desempenho](ADR-052-historico-plantao.md) — quais plantões comparar e quando sugerir reforço.
+- [27/12/2026 · Post-mortem interativo](ADR-051-post-mortem-plantao.md) — como revisar impacto, causa técnica e prevenção sem alterar a nota.
+- [27/12/2026 · Recuperação parcial](ADR-050-recuperacao-parcial.md) — por que o HTTP pode voltar antes da recuperação completa e como dividir o trabalho entre modelos.
+- [27/12/2026 · Observabilidade do plantão](ADR-049-observabilidade-plantao.md) — como revisar intervenções sem copiar comandos para o relatório.
+- [27/12/2026 · Do treino individual ao plantão SRE](ADR-048-debates-laboratorio.md) — cinco debates sobre sorteio, histórico de erros, limites da simulação, missões e avaliação do plantão.
+
 ## Fechamento do ciclo local
 
 - **001–009, 011–026 e 040** · Entregas presentes no repositório. As decisões de publicação das ADRs 001, 005 e 021 são regidas pela 024. As ADRs 011 e 023 ainda pedem observação de alunos para aferir o aprendizado.
@@ -56,4 +66,11 @@ Para avaliar os pilotos, use o [roteiro de validação](../VALIDACAO-LOCAL.md). 
 | [044 O node, o Helm e o Kustomize](ADR-044-node-side-of-the-lab.md) | 17 tarefas novas: etcd, kubeadm, manifestos do control plane, auditoria, criptografia, Helm e Kustomize. O resultado conta na prontidão, e as páginas das certificações levam às tarefas. | [lab-host.test.mjs](../../tests/unit/lab-host.test.mjs) |
 | [045 Conceitos e dificuldades](ADR-045-concepts-and-misconceptions.md) | Etapa 1 presente: três correções de conteúdo e de registro. As etapas 2 a 5 aguardam aprovação. | [recall.test.mjs](../../tests/unit/recall.test.mjs) · [lab.spec.mjs](../../tests/e2e/lab.spec.mjs) |
 | [046 Compartilhamento](ADR-046-share-images.md) | Uma imagem por lição e idioma, botão Compartilhar e link que abre no passo. Falta conferir a prévia nos aplicativos depois de publicar. | [og-cards.mjs](../../scripts/og-cards.mjs) · [share-link.spec.mjs](../../tests/e2e/share-link.spec.mjs) |
-| [047 O que falta da CKA](ADR-047-cka-gaps.md) | Bloco 1 presente: CoreDNS, volume que espera o Pod e divisão do node. Faltam os CRDs no cluster simulado e as tarefas de CNI, operator e Gateway API. | [tasks.js](../../data/lab/tasks.js) · [lab.test.mjs](../../tests/unit/lab.test.mjs) |
+| [047 O que falta da CKA](ADR-047-cka-gaps.md) | Bloco 1 presente: CoreDNS, volume que espera o Pod e divisão do node. A ADR-048 acrescenta leitura de CRD e HTTPRoute. Registro dinâmico de CRDs, CNI e Operators continuam em aberto. | [tasks.js](../../data/lab/tasks.js) · [lab.test.mjs](../../tests/unit/lab.test.mjs) |
+| [048 Debates do laboratório](ADR-048-debates-laboratorio.md) | Critérios de avaliação, 64 tarefas, seis missões e nove pares de incidentes no terminal. | [oncall.js](../../js/lab/oncall.js) · [lab.test.mjs](../../tests/unit/lab.test.mjs) |
+| [049 Observabilidade do plantão](ADR-049-observabilidade-plantao.md) | Fluxo HTTP, comparação por alerta e até 80 eventos por plantão. | [oncall.js](../../js/lab/oncall.js) · [lab.spec.mjs](../../tests/e2e/lab.spec.mjs) |
+| [050 Recuperação parcial](ADR-050-recuperacao-parcial.md) | Primeira verificação com HTTP disponível e requisitos pendentes por alerta. | [Motor](../../js/lab/oncall.js) · [Testes](../../tests/e2e/lab.spec.mjs) |
+| [051 Post-mortem interativo](ADR-051-post-mortem-plantao.md) | Revisão opcional por incidente com marcos preservados e análise das escolhas. | [Motor](../../js/lab/oncall.js) · [Interface](../../js/lab/ui.js) · [Testes](../../tests/e2e/lab.spec.mjs) |
+| [052 Histórico de desempenho](ADR-052-historico-plantao.md) | Últimos 20 plantões completos, comparação por cenário e modo e reforço por causa. | [Motor](../../js/lab/oncall.js) · [Interface](../../js/lab/ui.js) · [Testes](../../tests/e2e/lab.spec.mjs) |
+| [053 Treino adaptativo](ADR-053-treino-adaptativo.md) | Reforço, revisão espaçada e prática de causas menos frequentes. | [Motor](../../js/lab/oncall.js) · [Interface](../../js/lab/ui.js) · [Testes](../../tests/unit/lab.test.mjs) |
+| [054 Incidentes do plantão](ADR-054-incidentes-plantao.md) | 11 tipos de incidente, 121 pares ordenados e diagnóstico de falhas simultâneas no Service. | [Motor](../../js/lab/oncall.js) · [Testes](../../tests/unit/lab.test.mjs) |
