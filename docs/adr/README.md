@@ -6,6 +6,14 @@ O índice resume o estado observado no repositório. A última coluna aponta par
 
 ## Debates entre modelos
 
+- [27/12/2026 · Políticas percentuais e seleção no HPA](ADR-062-selecao-politicas-hpa.md) — escolha entre Pods e Percent por direção.
+- [27/12/2026 · Velocidade de escala do HPA](ADR-061-velocidade-hpa.md) — limites de subida e descida com base comum de 60 segundos.
+- [27/12/2026 · Estabilização do HPA](ADR-060-estabilizacao-hpa.md) — dois picos e a redução de réplicas em uma janela móvel.
+- [27/12/2026 · Comparação de capacidade no pico](ADR-059-comparacao-pico.md) — entrada, resolução e teste isolado de outros requests.
+- [27/12/2026 · Capacidade e HPA no terminal](ADR-058-capacidade-hpa.md) — métrica ausente, pico de CPU e agendamento por memória.
+- [27/12/2026 · Plantão dinâmico](ADR-057-plantao-dinamico.md) — pressão de memória e acesso intermitente em rodadas controladas pelo aluno.
+- [27/12/2026 · Revisão guiada dos incidentes](ADR-056-revisao-guiada.md) — comparação de leituras e estratégias de referência após o plantão.
+- [27/12/2026 · Central de operações SRE](ADR-055-central-operacoes-sre.md) — como relacionar intervenções e disponibilidade sem antecipar o diagnóstico.
 - [27/12/2026 · Ampliação do plantão SRE](ADR-054-incidentes-plantao.md) — como preservar os cenários anteriores e verificar falhas de Pods, rede, armazenamento e serviços.
 - [27/12/2026 · Treino adaptativo](ADR-053-treino-adaptativo.md) — como escolher o próximo par de incidentes e explicar a recomendação.
 - [27/12/2026 · Histórico de desempenho](ADR-052-historico-plantao.md) — quais plantões comparar e quando sugerir reforço.
@@ -74,3 +82,11 @@ Para avaliar os pilotos, use o [roteiro de validação](../VALIDACAO-LOCAL.md). 
 | [052 Histórico de desempenho](ADR-052-historico-plantao.md) | Últimos 20 plantões completos, comparação por cenário e modo e reforço por causa. | [Motor](../../js/lab/oncall.js) · [Interface](../../js/lab/ui.js) · [Testes](../../tests/e2e/lab.spec.mjs) |
 | [053 Treino adaptativo](ADR-053-treino-adaptativo.md) | Reforço, revisão espaçada e prática de causas menos frequentes. | [Motor](../../js/lab/oncall.js) · [Interface](../../js/lab/ui.js) · [Testes](../../tests/unit/lab.test.mjs) |
 | [054 Incidentes do plantão](ADR-054-incidentes-plantao.md) | 11 tipos de incidente, 121 pares ordenados e diagnóstico de falhas simultâneas no Service. | [Motor](../../js/lab/oncall.js) · [Testes](../../tests/unit/lab.test.mjs) |
+| [055 Central de operações SRE](ADR-055-central-operacoes-sre.md) | Topologia interativa, sondas por evento e investigação opcional. | [Motor](../../js/lab/oncall.js) · [Painel](../../js/lab/ui.js) · [Testes](../../tests/e2e/lab.spec.mjs) |
+| [056 Revisão guiada](ADR-056-revisao-guiada.md) | Marcos, comparação por etapa e referências opcionais para os 11 tipos de incidente. | [Eventos disponíveis](../../js/lab/oncall.js) · [Controle existente](../../js/lab/ui.js) |
+| [057 Plantão dinâmico](ADR-057-plantao-dinamico.md) | Cenário opcional com duas rodadas por alerta, carga progressiva e exceção temporária de rede. | [Motor](../../js/lab/oncall.js) · [Testes](../../tests/unit/lab.test.mjs) |
+| [058 Capacidade e HPA](ADR-058-capacidade-hpa.md) | Dimensionamento de CPU e memória em três fases de carga. | [Motor](../../js/lab/capacity.js) · [Testes](../../tests/unit/lab.test.mjs) |
+| [059 Comparação de capacidade no pico](ADR-059-comparacao-pico.md) | Relatório de entrada e conclusão do pico com simulação isolada. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
+| [060 Estabilização do HPA](ADR-060-estabilizacao-hpa.md) | Demonstração opcional da redução de réplicas com relógio manual. | [Motor](../../js/lab/capacity.js) · [Testes](../../tests/unit/lab.test.mjs) |
+| [061 Velocidade de escala do HPA](ADR-061-velocidade-hpa.md) | Políticas por número de Pods e inversão de carga. | [Motor](../../js/lab/capacity.js) · [Testes](../../tests/unit/lab.test.mjs) |
+| [062 Seleção de políticas no HPA](ADR-062-selecao-politicas-hpa.md) | Max, Min e Disabled com limites em Pods e percentual. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |

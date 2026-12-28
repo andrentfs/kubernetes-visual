@@ -6,7 +6,7 @@ import { loadSite, ROOT } from '../tools/load.mjs';
 import { CORPUS, MANIFESTS, corefiles, normalize } from '../tools/lab-corpus.mjs';
 
 const FILES = ['js/term/jsonpath.js', 'js/term/query.js', 'js/term/shell.js', 'assets/vendor/js-yaml/js-yaml.umd.min.js', 'data/lab/schema.js', 'data/lab/explain.js', 'data/lab/help.js','data/lab/host.js',
-  'data/lab/tasks.js', 'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/kustomize.js', 'js/lab/host.js', 'js/lab/helm.js', 'js/lab/session.js', 'js/lab/vim.js', 'js/lab/oncall.js', 'js/lab/ui.js'];
+  'data/lab/tasks.js', 'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/kustomize.js', 'js/lab/host.js', 'js/lab/helm.js', 'js/lab/session.js', 'js/lab/vim.js', 'js/lab/oncall.js','js/lab/capacity.js', 'js/lab/ui.js'];
 const w = loadSite(['i18n/labels.js', 'i18n/pt.js', 'i18n/en.js', 'data/certs.js', ...FILES]), LAB = w.K8SLAB;
 const official = JSON.parse(readFileSync(ROOT + '/tests/unit/lab-official.json', 'utf8'));
 const TASKS = [...LAB.tasks], plain = x => JSON.parse(JSON.stringify(x));
@@ -608,5 +608,384 @@ test('ADR-054 · excluir a sonda ou a montagem não cumpre a meta mesmo com HTTP
     assert.ok(!result.err,result.txt);
     assert.ok(run.sample().every(r=>r.http));
     assert.equal(run.verify(fault),false);
+  }
+});
+
+test('ADR-055 · leituras independentes por evento, inclusive sem origem e após descarte',()=>{
+  const run=LAB.oncall.start(0);
+  const command=line=>run.observe(line,run.session.exec(line));
+  const probes=e=>plain(e.rows.map(r=>r.http));
+  command('k scale deploy checkout -n shop --replicas=1');
+  command('k scale deploy checkout -n shop --replicas=2');
+  assert.ok(run.verify('scale'));
+  assert.deepEqual(probes(run.events[0]),[false,null]);
+  assert.equal(run.events[1].rows[0].availablePods,1);
+  assert.deepEqual(probes(run.events.at(-2)),[true,true]);
+  assert.deepEqual(probes(run.events.at(-1)),[true,false]);
+  assert.equal(run.events.at(-1).phase,1);
+  for(let i=0;i<80;i++)run.sample('save');
+  assert.equal(run.events.length,80);
+  assert.deepEqual(probes(run.events[0]),[true,false]);
+  assert.deepEqual(Object.keys(run.events[0].rows[0]).sort(),['availablePods','endpoints','http','name','pods','ready']);
+});
+
+test('ADR-055 · investigação separada de treino guiado e independente do sorteio adaptativo',()=>{
+  const {history,previous}=LAB.oncall;
+  const plainShift={at:100,seed:2,timed:true,seconds:21,points:6,hits:[true,true]};
+  const investigation={...plainShift,investigation:true};
+  const adaptive={...investigation,adaptive:true};
+  const records=history([plainShift,investigation,adaptive,{...plainShift,investigation:'true'}]);
+  assert.equal(records.length,3);
+  for(const entry of [plainShift,investigation,adaptive])assert.deepEqual(plain(previous(records,entry)),entry);
+  assert.ok(!previous([plainShift],investigation));
+});
+
+test('ADR-056 · um caminho de investigação, reparo e confirmação por causa em PT e EN',()=>{
+  const {pairs,reference}=LAB.oncall;
+  const causes=new Set(pairs.flat());
+  assert.equal(causes.size,11);
+  for(const lang of ['pt','en']){
+    const seen=new Set();
+    for(const fault of causes){
+      const steps=plain(reference(fault,lang));
+      assert.equal(steps.length,3,fault);
+      assert.ok(steps.every(text=>typeof text==='string'&&text.trim().length>10),fault);
+      assert.notDeepEqual(steps,plain(reference(fault,lang==='pt'?'en':'pt')));
+      seen.add(steps.join(' '));
+    }
+    assert.equal(seen.size,causes.size);
+    assert.deepEqual(plain(reference('unknown',lang)),[]);
+  }
+});
+
+const dynamicLimit=limit=>`k patch deploy checkout -n shop --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/resources/limits/memory","value":"${limit}Mi"}]'`;
+function dynamicCommand(run,line){
+  const result=run.session.exec(line);
+  assert.ok(!result.err,line+' '+result.txt);
+  run.observe(line,result);
+  return result.txt;
+}
+test('ADR-057 · o relógio e as consultas não avançam a carga, o pico exige uma correção real',()=>{
+  let now=0;
+  const run=LAB.oncall.startDynamic('pt',()=>now);
+  const cmd=line=>dynamicCommand(run,line);
+  const ready=()=>run.sample()[0].availablePods;
+  assert.equal(ready(),2);
+  assert.ok(run.steps[0].initial.every(row=>row.http===true));
+  assert.ok(LAB.oncall.review(run.steps[0],{impact:'risk'}).impact);
+  now=900000;
+  cmd('k get pods -n shop');
+  assert.equal(run.round,0);
+  assert.equal(run.verify('port'),false);
+  assert.equal(run.steps[0].answer,null);
+  assert.equal(run.advance()[0].availablePods,1);
+  assert.equal(run.load.rps,80);
+  assert.match(cmd('k top pods -n shop'),/14Mi/);
+  assert.equal(run.advance()[0].availablePods,0);
+  assert.equal(run.load.memory,24);
+  assert.ok(run.session.query().pods('shop',{app:'checkout'}).every(p=>p.status.containerStatuses[0].lastState.terminated.reason==='OOMKilled'));
+  const count=run.events.length;
+  run.advance();
+  assert.equal(run.events.length,count);
+  assert.equal(run.verify('oom'),false);
+  cmd(dynamicLimit(32));
+  assert.equal(ready(),2);
+  assert.ok(run.verify('oom'));
+  assert.equal(run.steps[0].protected,true);
+  assert.equal(run.round,0);
+  assert.equal(run.load.rps,120);
+  assert.equal(run.sample()[1].http,false);
+  assert.equal(run.advance()[1].http,true);
+  assert.equal(run.verify('port'),false);
+  assert.equal(run.advance()[1].http,false);
+  assert.equal(run.verify('policy'),false);
+  cmd('k delete networkpolicy block-payments -n shop');
+  assert.ok(run.verify('policy'));
+  assert.equal(run.steps[1].protected,true);
+  assert.equal(run.steps[1].answer,'policy');
+  assert.equal(run.phase,2);
+  const end=plain(run.events);
+  run.advance();
+  assert.deepEqual(plain(run.events),end);
+  assert.deepEqual(plain(run.events.filter(e=>e.type==='round').map(e=>[e.phase,e.load.round,e.load.rps,e.load.memory])),
+    [[0,1,80,14],[0,2,120,24],[1,1,120,24],[1,2,120,24]]);
+  assert.equal(run.events[0].load.memory,8);
+});
+
+test('ADR-057 · correções antecipadas resistem às rodadas e o impacto colateral é registrado',()=>{
+  const run=LAB.oncall.startDynamic('en');
+  const cmd=line=>dynamicCommand(run,line);
+  cmd(dynamicLimit(32));
+  for(let i=0;i<2;i++)assert.equal(run.advance()[0].availablePods,2);
+  assert.equal(run.verify('oom'),true);
+  cmd('k delete netpol block-payments -n shop');
+  assert.equal(run.advance()[1].http,true);
+  cmd('k scale deploy checkout -n shop --replicas=1');
+  cmd('k scale deploy checkout -n shop --replicas=2');
+  assert.equal(run.advance()[1].http,true);
+  assert.equal(run.verify('policy'),true);
+  assert.equal(run.steps[1].protected,false);
+  const normal=LAB.oncall.start(0);
+  assert.ok(!normal.events.some(e=>e.load));
+  assert.equal(LAB.oncall.pairs.length,121);
+});
+
+function capacityExec(run,command){
+  const result=run.session.exec('k '+command+' -n shop');
+  assert.ok(!result.err,command+' '+result.txt);
+  return result.txt;
+}
+const capacityResources=(cpu,memory=256,limit=512,cpuLimit=1000)=>
+  'set resources deploy checkout --requests=cpu='+cpu+'m,memory='+memory+'Mi --limits=cpu='+cpuLimit+'m,memory='+limit+'Mi';
+
+test('ADR-058 · CPU desconhecida, agendamento por requests, pico e redução automática',()=>{
+  const run=LAB.capacity.start(),cmd=line=>capacityExec(run,line);
+  assert.equal(run.read().utilization,null);
+  assert.match(cmd('get hpa'),/<unknown>\/60%/);
+  assert.equal(run.advance(),true);
+  assert.equal(run.advance(),false);
+  cmd('set resources deploy checkout --requests=cpu=500m --limits=cpu=1');
+  const peak=run.read();
+  assert.equal(peak.desired,4);
+  assert.equal(peak.ready,2);
+  assert.equal(peak.pending,2);
+  assert.equal(peak.utilization,120);
+  assert.match(cmd('get pods'),/Pending/);
+  assert.match(cmd('get events'),/Insufficient memory/);
+  assert.equal(run.advance(),false);
+  cmd(capacityResources(500));
+  assert.equal(run.read().pending,0);
+  assert.equal(run.read().ready,4);
+  assert.match(cmd('top pods'),/300m\s+192Mi/);
+  assert.match(cmd('get hpa'),/60%\/60%/);
+  assert.equal(run.advance(),true);
+  assert.equal(run.read().ready,2);
+  assert.equal(run.read().utilization,30);
+  assert.equal(run.advance(),true);
+  assert.equal(run.phase,3);
+  assert.equal(run.advance(),false);
+  assert.deepEqual(plain(run.history.map(row=>[row.demand,row.ready])),[[300,2],[1200,4],[300,2]]);
+});
+
+test('ADR-058 · soluções alternativas e limites que impedem falsos acertos',()=>{
+  for(const [cpu,expected] of [[400,5],[750,3],[350,6]]){
+    const run=LAB.capacity.start();
+    capacityExec(run,capacityResources(cpu));
+    assert.equal(run.advance(),true);
+    assert.equal(run.read().desired,expected);
+    assert.equal(run.read().ok,true);
+    assert.equal(run.advance(),true);
+    assert.equal(run.advance(),true);
+  }
+  const run=LAB.capacity.start(),cmd=line=>capacityExec(run,line);
+  run.advance();
+  cmd(capacityResources(100,256,512,100));
+  assert.equal(run.read().desired,6);
+  assert.match(cmd('top pods'),/100m/);
+  assert.equal(run.advance(),false);
+  cmd(capacityResources(500,128,128));
+  assert.equal(run.read().ready,0);
+  assert.ok(run.session.query().pods('shop',{app:'checkout'}).every(p=>p.status.containerStatuses[0].lastState.terminated.reason==='OOMKilled'));
+  assert.equal(run.advance(),false);
+  cmd(capacityResources(500,128,512));
+  assert.equal(run.read().ready,4);
+  assert.equal(run.advance(),false);
+  cmd(capacityResources(500));
+  cmd('delete hpa checkout');
+  assert.equal(run.read().checks.hpa,false);
+  assert.equal(run.advance(),false);
+  cmd('delete deploy checkout');
+  assert.equal(run.read().ok,false);
+});
+
+test('ADR-059 · captura a entrada após o HPA e preserva o pico resolvido ao experimentar',()=>{
+  const run=LAB.capacity.start();
+  assert.equal(run.peakEntry,null);
+  assert.equal(run.experiment(500,256),null);
+  capacityExec(run,'set resources deploy checkout --requests=cpu=500m --limits=cpu=1');
+  run.advance();
+  assert.equal(run.peakEntry.demand,1200);
+  assert.equal(run.peakEntry.pending,2);
+  assert.equal(run.advance(),false);
+  capacityExec(run,capacityResources(500,256,3072));
+  assert.equal(run.advance(),true);
+  assert.equal(run.peakEntry.pending,2);
+  assert.equal(run.history[1].pending,0);
+  capacityExec(run,capacityResources(500,256,512,600));
+  assert.equal(run.advance(),true);
+  const state=()=>plain([run.phase,run.peakEntry,run.history,run.read(),run.session.C.dump()]);
+  const before=state();
+  const fit=run.experiment(500,256);
+  assert.deepEqual(plain(fit),plain(run.history[1]));
+  assert.equal(run.experiment(500,3072).pending,2);
+  assert.equal(run.experiment(750,256).ready,3);
+  const saturated=run.experiment(100,256);
+  assert.equal(saturated.ready,6);
+  assert.equal(saturated.checks.available,true);
+  assert.equal(saturated.checks.load,false);
+  assert.equal(run.experiment(500,128).checks.resources,false);
+  for(const pair of [[0,256],[-1,256],[500,0],[500,3073],[1001,256],[500.1,256],[500,NaN],['500',256],[Infinity,256]]){
+    assert.equal(run.experiment(...pair),null);
+  }
+  assert.deepEqual(state(),before);
+});
+
+test('ADR-059 · entrada sem métrica e ajuste preventivo são estados distintos',()=>{
+  const unknown=LAB.capacity.start();
+  unknown.advance();
+  assert.equal(unknown.peakEntry.utilization,null);
+  const run=LAB.capacity.start();
+  capacityExec(run,capacityResources(400));
+  run.advance();
+  assert.equal(run.peakEntry.ok,true);
+  assert.equal(run.peakEntry.ready,5);
+  run.advance();
+  assert.deepEqual(run.peakEntry,run.history[1]);
+});
+
+test('ADR-060 · o pico menor não prolonga a retenção de quatro réplicas',()=>{
+  const demo=LAB.capacity.stabilization();
+  for(let t=0;t<=540;t+=15){
+    const s=t===0?demo.read():demo.step(15);
+    assert.equal(s.seconds,t);
+    assert.equal(s.demand,t===0?1200:t===240?900:300);
+    assert.equal(s.raw,t===0?4:t===240?3:2);
+    assert.equal(s.applied,t<300?4:t<540?3:2);
+    assert.equal(s.source,t<300?0:t<540?240:540);
+    assert.equal(s.expires,s.source+300);
+    assert.equal(s.done,t===540);
+  }
+  assert.deepEqual(plain(demo.read().history),[
+    {seconds:0,demand:1200,raw:4,applied:4},
+    {seconds:15,demand:300,raw:2,applied:4},
+    {seconds:240,demand:900,raw:3,applied:4},
+    {seconds:255,demand:300,raw:2,applied:4},
+    {seconds:300,demand:300,raw:2,applied:3},
+    {seconds:540,demand:300,raw:2,applied:2}
+  ]);
+});
+
+test('ADR-060 · saltos incluem amostras intermediárias e o relógio é isolado',()=>{
+  const demo=LAB.capacity.stabilization(),other=LAB.capacity.stabilization();
+  const original=plain(other.read());
+  const snapshot=demo.read();
+  snapshot.history[0].raw=100;
+  snapshot.history.length=0;
+  for(const bad of [-15,0,45,300,NaN,'60',undefined])assert.deepEqual(plain(demo.step(bad)),original);
+  demo.step(15);
+  for(let n=0;n<5;n++)demo.step(60);
+  assert.equal(demo.read().seconds,315);
+  assert.equal(demo.read().applied,3);
+  assert.equal(demo.read().source,240);
+  for(let n=0;n<4;n++)demo.step(60);
+  const end=demo.read();
+  assert.equal(end.seconds,540);
+  assert.deepEqual(demo.step(60),end);
+  assert.deepEqual(plain(other.read()),original);
+  for(let n=0;n<36;n++)other.step(15);
+  assert.deepEqual(other.read(),end);
+});
+
+test('ADR-061 · velocidade por janela de 60 s e inversão com subida recente',()=>{
+  const demo=LAB.capacity.velocity();
+  assert.equal(demo.read().applied,4);
+  for(let i=0;i<3;i++)assert.equal(demo.step(15).applied,4);
+  assert.equal(demo.step(15).applied,6);
+  while(!demo.read().done)demo.step(60);
+  assert.deepEqual(plain(demo.read().history.map(s=>[s.seconds,s.raw,s.base,s.applied])),[
+    [0,6,2,4],[60,6,4,6],[240,2,6,5],[300,2,5,4],[360,2,4,3],[420,2,3,2]
+  ]);
+  const early=LAB.capacity.velocity(2,1,75);
+  assert.equal(early.step(60).applied,6);
+  const drop=early.step(15);
+  assert.equal(drop.base,4);
+  assert.equal(drop.applied,3);
+  assert.equal(early.step(60).applied,2);
+  assert.equal(demo.read().seconds,420);
+});
+
+test('ADR-061 · todas as 18 configurações, passos intermediários e isolamento',()=>{
+  for(const up of [1,2,4])for(const down of [1,2,4])for(const drop of [75,240]){
+    const slow=LAB.capacity.velocity(up,down,drop),fast=LAB.capacity.velocity(up,down,drop);
+    const first=slow.read();
+    first.history[0].base=999;
+    assert.equal(slow.read().history[0].base,2);
+    assert.equal(slow.step(45).seconds,0);
+    const applied=[];
+    for(let t=0;t<=drop+180;t+=15){
+      const s=t===0?slow.read():slow.step(15);
+      assert.equal(s.seconds,t);
+      assert.equal(s.base,applied.at(-4)??2);
+      assert.equal(s.raw,t<drop?6:2);
+      assert.equal(s.applied,t<drop?Math.min(6,s.base+up):Math.max(2,Math.min(applied.at(-1),s.base-down)));
+      applied.push(s.applied);
+    }
+    for(let i=0;i<8;i++)fast.step(60);
+    assert.deepEqual(fast.read(),slow.read());
+    assert.equal(fast.read().done,true);
+    assert.equal(fast.read().applied,2);
+  }
+  for(const args of [[0],[3],[1,5],[1,1,0],['2']])assert.throws(()=>LAB.capacity.velocity(...args),{name:'RangeError'});
+});
+
+test('ADR-062 · empate, arredondamento na subida e teto de réplicas',()=>{
+  const demo=LAB.capacity.velocity(1,1,240,{up:{percent:50}});
+  assert.equal(demo.read().winner,'tie');
+  assert.equal(demo.read().applied,3);
+  const odd=demo.step(60);
+  assert.equal(odd.base,3);
+  assert.equal(odd.percentDelta,2);
+  assert.equal(odd.winner,'Percent');
+  assert.equal(odd.applied,5);
+  const capped=demo.step(60);
+  assert.equal(capped.selectedDelta,3);
+  assert.equal(capped.applied,6);
+  assert.equal(demo.step(15).winner,null);
+  const slow=LAB.capacity.velocity(1,1,240,{up:{percent:50,select:'Min'}});
+  assert.equal(slow.step(60).applied,4);
+  assert.equal(slow.step(60).winner,'Pods');
+});
+
+test('ADR-062 · Max reduz mais que Min e Disabled preserva a escala atual',()=>{
+  const atDrop=select=>{
+    const demo=LAB.capacity.velocity(2,1,240,{down:{percent:50,select}});
+    for(let i=0;i<4;i++)demo.step(60);
+    return demo;
+  };
+  const max=atDrop('Max'),min=atDrop('Min');
+  assert.equal(max.read().applied,3);
+  assert.equal(max.read().winner,'Percent');
+  assert.equal(min.read().applied,5);
+  assert.equal(min.read().winner,'Pods');
+  assert.equal(min.step(60).percentDelta,3);
+  assert.equal(max.step(60).applied,2);
+  const off=LAB.capacity.velocity(2,1,75,{down:{percent:50,select:'Disabled'}});
+  off.step(60);
+  const held=off.step(15);
+  assert.equal(held.base,4);
+  assert.equal(held.applied,6);
+  assert.equal(held.winner,'Disabled');
+  assert.equal(held.percentDelta,null);
+  assert.equal(held.podsDelta,null);
+  assert.equal(off.step(60).applied,6);
+  const flat=LAB.capacity.velocity(2,1,75,{up:{select:'Disabled'}});
+  assert.equal(flat.read().applied,2);
+  flat.step(60);
+  assert.equal(flat.step(15).direction,null);
+});
+
+test('ADR-062 · políticas exportadas, validação e isolamento das opções',()=>{
+  const options={up:{percent:25,select:'Min'},down:{select:'Disabled'}};
+  const demo=LAB.capacity.velocity(4,1,75,options);
+  assert.deepEqual(plain(demo.behavior),{
+    scaleUp:{stabilizationWindowSeconds:0,selectPolicy:'Min',policies:[
+      {type:'Pods',value:4,periodSeconds:60},{type:'Percent',value:25,periodSeconds:60}]},
+    scaleDown:{stabilizationWindowSeconds:0,selectPolicy:'Disabled',policies:[{type:'Pods',value:1,periodSeconds:60}]}
+  });
+  options.up.percent=100;
+  demo.behavior.scaleUp.policies[1].value=100;
+  assert.equal(demo.step(60).applied,4);
+  for(const down of [{percent:-1},{percent:10},{percent:'50'},{select:'min'},{select:null}]){
+    assert.throws(()=>LAB.capacity.velocity(1,1,75,{down}),{name:'RangeError'});
   }
 });

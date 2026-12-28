@@ -1480,7 +1480,6 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 
 /* ADR-049 · Sondas e histórico do plantão */
 .sreFlow{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:5px;font-size:13px}
-.sreFlow b{padding:7px 6px;border:1.5px solid var(--ink);border-radius:6px;background:var(--paper2)}
 .sreFlow span{font-size:11px;text-align:center;line-height:1.2;overflow-wrap:anywhere;font-weight:650}
 .sreFlow i{position:relative;display:block;margin:5px 3px 6px 0;border-top:2px solid}
 .sreFlow i:after{content:"";position:absolute;right:-1px;top:-5px;width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:2px 2px 0 0}
@@ -1494,8 +1493,8 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 .sreMetrics .srePods{margin:7px 0 9px}
 .srePods i{flex:1;height:8px;border:1px dashed var(--line2);border-radius:3px}
 .srePods .up,.srePods .down{background:var(--green);border:1px solid var(--ink)}.srePods .down{background:var(--red)}
-.sreHistory{margin-top:10px;font-size:14px}
-.sreHistory summary{cursor:pointer;font-weight:650;padding:7px 0}
+.sreHistory,.sreGoals{margin-top:10px;font-size:14px}
+.sreHistory summary,.sreGoals summary{cursor:pointer;font-weight:650;padding:7px 0}
 .sreShiftPanel{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .sreShiftList{padding-inline-start:1.5em;font-size:13px}
 .sreShiftList li{padding:7px 0;border-bottom:1px solid var(--line)}
@@ -1519,5 +1518,84 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 [data-postmortem] [data-review]{margin-top:12px;padding:12px;border:1px solid var(--line2);border-radius:9px}
 [data-postmortem] [data-review] li+li{margin-top:8px}
 @media(max-width:420px),(min-width:901px) and (max-width:1100px){
- .sreFlow{font-size:12px;gap:3px}.sreFlow b{padding:6px 3px}.sreMetrics{gap:5px;font-size:12px}.sreMetrics section{padding:6px}
+ .sreFlow{font-size:12px;gap:3px}.sreMetrics{gap:5px;font-size:12px}.sreMetrics section{padding:6px}
 }
+
+/* ADR-055 · Central do plantão */
+[data-probes],.sreChart{min-width:0;padding:10px;border:1px solid var(--line2);border-radius:9px}
+.sreFlow{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto}
+.sreFlow button{min-height:36px;padding:4px 6px;border:1px solid var(--line2);border-radius:6px;background:var(--paper2);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.sreFlow button[aria-pressed="true"]{border-color:var(--k8s);box-shadow:inset 0 0 0 1px var(--k8s)}
+.sreFlow button:focus-visible,.sreChart input:focus-visible{outline:2px solid var(--k8s);outline-offset:2px}
+.sreMetrics section:only-child,.sreMetrics section:not([hidden]):has(+ [hidden]),.sreMetrics section[hidden]+section{grid-column:1/-1}
+[data-node-detail="client"]{font-size:13px;margin:6px 0}
+.lxIntro label:has([data-investigation]){display:block;margin-top:6px}
+.sreChart{margin:10px 0;font-size:13px}
+.sreChart h3{margin:0 0 6px;font-size:14px}
+.sreChart [data-event-plot]{overflow-x:auto}
+.sreChartRow{display:grid;min-width:calc(80px + var(--event-width));grid-template-columns:76px 1fr;align-items:center;gap:4px;line-height:1.1}
+.sreChartRow>span{position:sticky;left:0;background:var(--card);font-size:11px;padding:3px 0}
+.sreChartMarks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);text-align:center;font-size:11px}
+.sreChartMarks span{white-space:nowrap;min-height:17px;display:grid;place-items:center}
+.sreChartMarks .selected{background:var(--paper2);box-shadow:inset 0 -2px var(--k8s)}
+.sreChart .up{color:light-dark(#31752c,#87cd7d)}
+.sreChart .down{color:var(--redink)}
+.sreChart .idle{color:var(--muted)}
+.sreChartKey{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0}
+.sreChart label{display:grid;gap:2px}
+.sreChart input{width:100%;margin:0;min-height:32px;accent-color:var(--k8s)}
+.sreChart [data-event-detail]{line-height:1.4;overflow-wrap:anywhere}
+
+.sreReplayControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sreReplayControls button{min-height:32px;white-space:normal;text-align:left}
+.sreReplayControls button[aria-disabled=true]{opacity:.6;cursor:default}
+.sreReplayControls button:focus-visible{outline:2px solid var(--k8s);outline-offset:2px}
+.sreReplayControls label{display:flex;flex:1 1 100%;align-items:center;gap:8px;min-height:32px}
+.sreReplayControls input[type=checkbox]{width:auto;min-height:0}
+[data-reference]{margin-top:12px;border-top:1px solid var(--line2);padding-top:10px}
+[data-reference] summary{font-weight:650;cursor:pointer}
+[data-reference] ol{padding-left:1.6em;line-height:1.5}
+
+.sreLoad{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;padding:10px;border:1px solid var(--line2);border-radius:9px;font-size:13px;font-variant-numeric:tabular-nums}
+
+.lxCapacityWork{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px;margin-top:16px;align-items:start}
+.lxCapacityWork .lxTerm{height:min(65dvh,560px)}
+[data-capacity-panel]{min-width:0;padding:12px;border:1px solid var(--line2);border-radius:9px;overflow-wrap:anywhere}
+.lxCapacityMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.lxCapacityMetrics div{min-width:0;padding:6px 8px;border:1px solid var(--line2);border-radius:6px;overflow-wrap:anywhere}
+.lxCapacityMetrics dd{margin:2px 0 0;font-weight:700}
+.lxCapacityMetrics meter{width:100%;height:12px;display:block}
+[data-capacity-forecast] input{display:block;width:6em;max-width:100%;min-height:36px;margin-top:6px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line2);border-radius:6px;padding:4px 6px}
+[data-capacity-next]:disabled{opacity:.65;cursor:default}
+[data-capacity-next],[data-capacity-retry]{min-height:44px;white-space:normal}
+[data-capacity-panel] :focus-visible,[data-capacity-report] :focus-visible{outline:2px solid var(--k8s);outline-offset:2px}
+.lxStability{min-width:0;margin:16px 0;padding:10px;border:1px solid var(--line2);border-radius:9px;overflow-wrap:anywhere}
+.lxStability summary{min-height:28px;cursor:pointer;font-weight:700}
+.lxStability .lxActs{display:flex;flex-wrap:wrap;gap:8px}
+.lxStability button{min-height:44px}
+.lxStability button:disabled{opacity:.65;cursor:default}
+.lxStability table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.78rem;font-variant-numeric:tabular-nums}
+.lxStability caption{text-align:left;font-weight:700;margin-bottom:4px}
+.lxStability th,.lxStability td{padding:4px 2px;text-align:left;border-bottom:1px solid var(--line2)}
+.lxPeakReport{min-width:0;overflow-wrap:anywhere}
+.lxPeakGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lxPeakCard{min-width:0;padding:8px;border:1px solid var(--line2);border-radius:6px;font-size:13px}
+.lxPeakCard p,.lxPeakCard dl{margin:0}
+.lxPeakCard dl div{margin-top:5px}
+.lxPeakCard dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.lxPeakForm{margin:14px 0}
+.lxPeakForm label{display:block;min-width:0;font-size:13px}
+.lxPeakForm input{display:block;width:100%;box-sizing:border-box;min-height:36px;margin:4px 0;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line2);border-radius:6px;padding:4px 6px}
+[data-peak-prediction]{max-width:8em}
+[data-peak-submit]{min-height:44px;white-space:normal}
+[data-peak-error]{color:var(--redink)}
+[data-peak-error]:empty{margin:0}
+@media(max-width:900px){.lxCapacityWork{grid-template-columns:minmax(0,1fr)}}
+
+.lxVelocityControls{display:flex;flex-wrap:wrap;gap:8px}
+.lxVelocityControls label{display:grid;gap:4px;min-width:0;max-width:100%;flex:1 1 135px}
+.lxVelocityControls select{width:100%;min-width:0;min-height:44px;padding:6px 8px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:inherit;font:inherit}
+.lxVelocityAdvanced{margin-top:12px;min-width:0}
+.lxVelocityPolicy{min-width:0;margin:8px 0 0;padding:8px;border:1px solid var(--line2);border-radius:6px}
+.lxVelocityYaml{margin-top:12px;min-width:0}
+.lxVelocityYaml pre{max-width:100%;overflow:auto;font-size:.78rem}

@@ -7,6 +7,7 @@
 const LAB=window.K8SLAB=window.K8SLAB||{};
 const clone=o=>o===undefined?undefined:JSON.parse(JSON.stringify(o));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const cpuDemandReplicas=(demand,request,target)=>Math.ceil(demand*100/(request*target));
 
 /* ---------- tipos ---------- */
 // [plural, kind, grupo/versão, tem namespace, apelidos]
@@ -736,7 +737,7 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
   const lack=(a.env||[]).find(n=>!env.vars[n]);
   if(proc.run&&!c.command?.length&&lack)return crash(1,a.fail||[`${lack} is not set`]);
   if(sc.readOnlyRootFilesystem&&proc.run&&!c.command?.length){const lock=(a.writes||[]).find(w=>!writable(p,c,w));if(lock)return crash(1,a.log==='nginx'?[`nginx: [emerg] mkdir() "${lock}/client_temp" failed (30: Read-only file system)`]:[`cannot write to ${lock}: Read-only file system`])}
-  const memory=C.imageMemory?.[a.repo]??a.memory;
+  const memory=C.memoryForPod?.(p,c)??C.imageMemory?.[a.repo]??a.memory;
   if(memory&&qty(c.resources?.limits?.memory)&&qty(c.resources.limits.memory)<qty(memory))return crash(137,proc.log||a.lines||[],'OOMKilled');
   if(!proc.run)return crash(proc.exit,proc.log);
   const log=[...(proc.log||[]),...(typeof a.lines==='function'?a.lines(env.vars):a.lines||[]),...(a.log==='nginx'&&!c.command?.length?['/docker-entrypoint.sh: Configuration complete; ready for start up']:[])];
@@ -1002,9 +1003,28 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
  function hpa(h){
   const o=target(h),t=iso(now());
   if(!o){h.status={conditions:[{lastTransitionTime:t,message:`the HPA controller was unable to get the target's current scale: ${kindOf(h.spec.scaleTargetRef.kind)?.full} "${h.spec.scaleTargetRef.name}" not found`,reason:'FailedGetScale',status:'False',type:'AbleToScale'}],currentMetrics:null,desiredReplicas:0};return}
-  const n=o.spec.replicas,fit=Math.min(h.spec.maxReplicas,Math.max(h.spec.minReplicas,n));
-  if(fit!==n){o.spec.replicas=fit;C.event(h,'Normal','SuccessfulRescale',`New size: ${fit}; reason: ${n<fit?'Current number of replicas below Spec.MinReplicas':'Current number of replicas above Spec.MaxReplicas'}`,'horizontal-pod-autoscaler');(o.kind==='Deployment'?deployment:statefulSet)(o)}
-  h.status={currentReplicas:fit,desiredReplicas:fit,currentMetrics:C.cpuOf(o)===null?null:[{type:'Resource',resource:{name:'cpu',current:{averageUtilization:C.cpuOf(o),averageValue:'1m'}}}]};
+  // ADR-058: só o exercício de capacidade fornece demanda agregada em millicores.
+  const demand=C.hpaDemand?.(h,o),n=o.spec.replicas;
+  let desired=n;
+  if(Number.isFinite(demand)){
+   const metric=h.spec.metrics?.find(m=>m.type==='Resource'&&m.resource?.name==='cpu')?.resource.target;
+   const template=o.spec.template,request=total(template,'requests','cpu')*1000;
+   if(metric?.type==='Utilization'&&metric.averageUtilization>0&&request>0&&
+      template.spec.containers.every(c=>qty(c.resources?.requests?.cpu)>0)){
+    desired=cpuDemandReplicas(demand,request,metric.averageUtilization);
+   }
+  }
+  const fit=Math.min(h.spec.maxReplicas,Math.max(h.spec.minReplicas,desired));
+  if(fit!==n){
+   const reason=Number.isFinite(demand)?'Simulated CPU demand':n<fit?'Current number of replicas below Spec.MinReplicas':'Current number of replicas above Spec.MaxReplicas';
+   o.spec.replicas=fit;
+   C.event(h,'Normal','SuccessfulRescale',`New size: ${fit}; reason: ${reason}`,'horizontal-pod-autoscaler');
+   (o.kind==='Deployment'?deployment:statefulSet)(o);
+  }
+  const utilization=C.cpuOf(o);
+  const averageValue=Number.isFinite(demand)&&utilization!==null?
+   Math.round(total(o.spec.template,'requests','cpu')*10*utilization)+'m':'1m';
+  h.status={currentReplicas:fit,desiredReplicas:fit,currentMetrics:utilization===null?null:[{type:'Resource',resource:{name:'cpu',current:{averageUtilization:utilization,averageValue}}}]};
  }
  /** Uso médio de CPU sobre o request, em %. Sem request, o HPA não tem com o que comparar. */
  C.cpuOf=o=>{const pods=all('Pod',o.metadata.namespace).filter(p=>matches(o.spec.selector,p.metadata.labels)&&p.status?.phase==='Running');if(!pods.length||pods.some(p=>p.spec.containers.some(c=>!c.resources?.requests?.cpu)))return null;return Math.round(100*pods.reduce((n,p)=>n+C.use(p).cpu/1000/total(p,'requests','cpu'),0)/pods.length)};
@@ -1195,6 +1215,6 @@ function wild(pattern,text){
 /** Uma ajuda de comando lista o subcomando no começo de uma linha recuada. */
 const listed=(help,word)=>!!word&&help.split('\n').some(l=>l.startsWith(' ')&&l.trim().split(/\s+/)[0]===word);
 const bytes=s=>unescape(encodeURIComponent(s));
-Object.assign(LAB,{cluster,can,reach,rules,hash,wild,listed,httpRoute,KINDS,CRDS,byKind,kindOf,ApiError,strict,qty,showQty,matches,has,clone,same,sortKeys,image,podSecurity,
+Object.assign(LAB,{cluster,cpuDemandReplicas,can,reach,rules,hash,wild,listed,httpRoute,KINDS,CRDS,byKind,kindOf,ApiError,strict,qty,showQty,matches,has,clone,same,sortKeys,image,podSecurity,
  b64:s=>btoa(bytes(s)),unb64:s=>{try{const b=atob(s);try{return decodeURIComponent(escape(b))}catch{return b}}catch{return s}}});
 })();

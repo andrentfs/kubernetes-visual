@@ -5,6 +5,14 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Practical lab
+- Advanced HPA policies let learners compare Pods and Percent limits, choose Max, Min or Disabled separately for each direction, and inspect the selected change and matching YAML.
+- In the capacity report, choose separate HPA scale-up and scale-down limits, try an early traffic drop and inspect the matching behavior YAML. The demo disables stabilization to isolate scaling speed.
+- The capacity report now includes an optional HPA stabilization demo. Step through two traffic peaks and see why a smaller peak keeps three replicas after the recommendation for four expires.
+- The capacity report compares peak entry with the resolved peak. Try different CPU and memory requests under the same limits in a fresh simulation without changing the completed attempt.
+- Capacity and HPA in the terminal lets learners diagnose missing CPU requests, resolve Pending Pods during a traffic peak and verify scale-down. The report compares an optional prediction with the observed replica count.
+- Dynamic shift adds a separate two-stage drill. Advance traffic and memory demand manually, then keep access working after a temporary network exception expires. The report records load by round without changing local training history.
+- The SRE shift report now lets you jump between milestones, compare readings within each alert and optionally explore a repair strategy after reviewing or skipping that alert’s post-mortem.
+- In SRE terminal shifts, select a node to inspect the HTTP path and scrub through the last 80 recorded events. Optional investigation mode hides guided hints while keeping raw measurements available.
 - SRE terminal shifts now cover 121 ordered pairs across 11 incident types. New cases include image pulls, crash loops, memory limits, readiness probes, ingress policies, storage claims, CoreDNS and a Service with two faults. Existing scenario IDs stay valid.
 - Optional adaptive training in SRE terminal shifts prioritizes recurring mistakes, revisits previously difficult topics and covers less practiced causes. The post-mortem explains each selection. All decisions run locally.
 - SRE terminal shifts keep up to 20 completed results in this browser. Compare your last run of the same scenario and mode, review first diagnoses and see practice suggestions for recurring mistakes. You can clear this history independently.

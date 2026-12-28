@@ -190,7 +190,9 @@ function oncall(c){
  const hitLabel=t('Acertos no primeiro diagnóstico','Correct first diagnoses');
  const scoreLabel=t('Nota','Score'),timeLabel=t('Tempo (inclui pausas)','Time (includes breaks)');
  const mode=timed=>timed?t('Com meta de tempo','Timed target'):t('Sem meta de tempo','No time target');
+ const dynamicLabel=t('Plantão dinâmico','Dynamic shift');
  const adaptiveLabel=t('Treino adaptativo','Adaptive training');
+ const investigationLabel=t('Modo investigação','Investigation mode');
  const adaptiveReasons={
   reinforce:[t('Reforço de uma habilidade.','Reinforcing a skill.'),t('O primeiro diagnóstico falhou em pelo menos dois dos três últimos plantões em que essa causa apareceu.','The first diagnosis was incorrect in at least two of the last three shifts featuring this cause.')],
   review:[t('Revisão de uma habilidade.','Reviewing a skill.'),t('Essa causa já precisou de reforço. Você acertou nas duas últimas vezes em que ela apareceu e ela ficou ausente dos dois últimos plantões.','This cause previously needed reinforcement. You diagnosed it correctly the last two times it appeared, and it was absent from the last two shifts.')],
@@ -218,7 +220,7 @@ function oncall(c){
    <p>${t(`Até ${api.historyLimit} plantões neste navegador, fora do backup.`,`Up to ${api.historyLimit} shifts in this browser, excluded from backups.`)}</p>
    ${entries.length?`<details class="sreHistory"><summary>${t('Ver plantões','View shifts')} (${entries.length})</summary>
     <ol class="sreShiftList">${entries.map(entry=>`<li><time datetime="${new Date(entry.at).toISOString()}">${esc(date.format(entry.at))}</time>
-     <span>SRE-${entry.seed+1} · ${mode(entry.timed)}${entry.adaptive?' · '+adaptiveLabel:''}</span>
+     <span>SRE-${entry.seed+1} · ${mode(entry.timed)}${entry.investigation?' · '+investigationLabel:''}${entry.adaptive?' · '+adaptiveLabel:''}</span>
      <span>${scoreLabel} ${entry.points}/6 · ${timeLabel} ${clock(entry.seconds)} · ${hitLabel} ${hits(entry)}/2</span></li>`).join('')}</ol></details>`:
     `<p>${t('Ainda não há plantões registrados.','No shifts recorded yet.')}</p>`}
    <button class="pop" type="button" data-clear-history${entries.length?'':' disabled'}>${t('Limpar histórico','Clear history')}</button>
@@ -265,31 +267,47 @@ function oncall(c){
   <li>${t('A avaliação considera a causa, a recuperação e se o outro serviço continuou saudável após cada comando.','Assessment covers root cause, recovery and whether the other service stayed healthy after each command.')}</li>
   <li>${t('O prazo é opcional e não afeta a nota. Sair ou recarregar encerra a sessão.','The optional deadline does not affect your score. Leaving or reloading ends the session.')}</li></ul>
   <label><input type="checkbox" data-limit checked> ${t('Meta de 10 minutos','10-minute target')}</label>
-  <p>${t('O treino adaptativo usa o histórico local para escolher o cenário. O total de acertos e as sugestões de reforço incluem os dois tipos de plantão. As comparações de desempenho são feitas dentro de cada tipo.','Adaptive training uses local history to choose the scenario. Total correct diagnoses and practice suggestions include both shift types. Performance comparisons stay within each type.')}</p>
-  <div class="lxActs"><button class="pop go" data-start>${t('Iniciar plantão','Start shift')}</button><button class="pop" data-adaptive>${adaptiveLabel}</button></div>
+  <label><input type="checkbox" data-investigation> ${investigationLabel}</label>
+  <p>${t('O treino adaptativo usa o histórico local para escolher o cenário. O total de acertos e as sugestões de reforço incluem plantões normais e adaptativos. As comparações de desempenho são feitas dentro de cada tipo.','Adaptive training uses local history to choose the scenario. Total correct diagnoses and practice suggestions include normal and adaptive shifts. Performance comparisons stay within each type.')}</p>
+  <p>${t('No plantão dinâmico, só você avança o cenário. Investigue e intervenha a qualquer momento. Verifique a recuperação após duas rodadas por alerta. O resultado não entra no histórico local nem nas comparações.','Only you advance the dynamic shift. Investigate and intervene at any time. Verify recovery after two rounds per alert. Results stay out of local history and comparisons.')}</p>
+  <div class="lxActs"><button class="pop go" data-start>${t('Iniciar plantão','Start shift')}</button><button class="pop" data-adaptive>${adaptiveLabel}</button><button class="pop" data-dynamic>${dynamicLabel}</button></div>
+  <p><a data-capacity href="#sim/lab/capacity">${t('Exercício de capacidade e HPA','Capacity and HPA exercise')}</a></p>
   <section class="sreShiftPanel" data-shift-history></section></section></section>`;
  renderHistory();
- c.querySelector('[data-start]').onclick=()=>begin(LAB.oncall.draw(read(key)),c.querySelector('[data-limit]').checked);
- c.querySelector('[data-adaptive]').onclick=()=>beginAdaptive(read(key),c.querySelector('[data-limit]').checked);
- function beginAdaptive(last,timed){
+ c.querySelector('[data-start]').onclick=()=>begin(LAB.oncall.draw(read(key)),c.querySelector('[data-limit]').checked,c.querySelector('[data-investigation]').checked);
+ c.querySelector('[data-adaptive]').onclick=()=>beginAdaptive(read(key),c.querySelector('[data-limit]').checked,c.querySelector('[data-investigation]').checked);
+ c.querySelector('[data-dynamic]').onclick=()=>begin(null,c.querySelector('[data-limit]').checked,c.querySelector('[data-investigation]').checked,null,true);
+ function beginAdaptive(last,timed,investigation){
   const entries=records(),plan=api.adapt(entries,last);
   if(!entries.length)plan.reason='initial';
-  begin(plan.seed,timed,plan);
+  begin(plan.seed,timed,investigation,plan);
  }
- function begin(seed,timed,plan){
+ function begin(seed,timed,investigation,plan,dynamic=false){
   close();
-  const run=LAB.oncall.start(seed,LANG),code=plan?adaptiveLabel:'SRE-'+(seed+1);
-  write(key,seed);
+  const run=dynamic?LAB.oncall.startDynamic(LANG):LAB.oncall.start(seed,LANG);
+  const code=dynamic?dynamicLabel:plan?adaptiveLabel:'SRE-'+(seed+1);
+  if(!dynamic)write(key,seed);
+  const memoryTarget=dynamic?
+   t('memória suficiente para o pico de 24 MiB no checkout','enough memory for the 24 MiB checkout peak'):
+   t('memória suficiente para 8Mi de consumo','enough memory for 8Mi of usage');
   c.innerHTML=`<section class="lx lxWork"><section class="card lxTask lxMission">
    ${head(title,'',back)}
-   <div class="lxGoal">${code}<span class="lxClock" role="timer"></span></div>
+   <div class="lxGoal">${investigation?investigationLabel:code}<span class="lxClock" role="timer"></span></div>
+   <h2 data-alert aria-live="polite"></h2>
+   ${dynamic?`<section class="sreLoad" data-load aria-label="${t('Carga simulada','Simulated load')}">
+    <span data-load-reading role="status"></span>
+    <button class="pop" type="button" data-advance>${t('Avançar rodada','Advance round')}</button>
+   </section>`:''}
+   <div data-probes></div>
+   <div data-chart-slot></div>
+   <details class="sreGoals"><summary>${t('Metas da missão','Mission targets')}</summary>
    <div class="lxText"><p>${inline(t('Namespace `shop`. Cada Deployment deve manter duas réplicas de `nginx:1.27`. Cada Service deve selecionar `app` igual ao próprio nome e encaminhar TCP 80 para 80.','Namespace `shop`. Each Deployment needs two replicas of `nginx:1.27`. Each Service must select `app` matching its name and forward TCP 80 to 80.'))}</p></div>
-   <p>${inline(t('Mantenha o comando padrão da imagem, memória suficiente para 8Mi de consumo e o tráfego de entrada do fluxo HTTP. Quando configurados, preserve a sonda HTTP GET em `/` na porta 80 e o PVC `NAME-data` montado em `/data` (NAME é o nome do Deployment). O CoreDNS em `kube-system` deve ter duas réplicas.','Keep the default image command, enough memory for 8Mi of usage, and ingress for the HTTP flow. Where configured, preserve the HTTP GET probe at `/` on port 80 and the `NAME-data` PVC mounted at `/data` (NAME is the Deployment name). CoreDNS in `kube-system` needs two replicas.'))}</p>
-   <p>${inline(t('Use `kubectl get events -n shop` e confira a seção Events de `kubectl describe pod NOME -n shop`.','Run `kubectl get events -n shop` and check the Events section of `kubectl describe pod NAME -n shop`.'))}</p>
-   <h2 data-alert aria-live="polite"></h2><div data-probes></div>
+   <p>${inline(t('Mantenha o comando padrão da imagem, {memory} e o tráfego de entrada do fluxo HTTP. Quando configurados, preserve a sonda HTTP GET em `/` na porta 80 e o PVC `NAME-data` montado em `/data` (NAME é o nome do Deployment). O CoreDNS em `kube-system` deve ter duas réplicas.','Keep the default image command, {memory}, and ingress for the HTTP flow. Where configured, preserve the HTTP GET probe at `/` on port 80 and the `NAME-data` PVC mounted at `/data` (NAME is the Deployment name). CoreDNS in `kube-system` needs two replicas.').replace('{memory}',memoryTarget))}</p>
+   </details>
+   ${investigation?'':`<p>${inline(t('Use `kubectl get events -n shop` e confira a seção Events de `kubectl describe pod NOME -n shop`.','Run `kubectl get events -n shop` and check the Events section of `kubectl describe pod NAME -n shop`.'))}</p>`}
    <details class="sreHistory"><summary>${t('Histórico do plantão','Shift history')} · <span data-event-count></span></summary>
     <div data-comparison></div><ol data-events class="sreEvents"></ol></details>
-   <div class="lxActs"><button class="pop" data-inspect>${t('Inspecionar recursos','Inspect resources')}</button></div>
+   ${investigation?'':`<div class="lxActs"><button class="pop" data-inspect>${t('Inspecionar recursos','Inspect resources')}</button></div>`}
    <form class="lxDiagnosis"><label>${t('Causa inicial','Initial cause')}<select required><option value="">${t('Selecione a causa','Select a cause')}</option>
    ${Object.entries(causes).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
    <div class="lxActs"><button class="pop go" data-verify>${t('Verificar recuperação','Verify recovery')}</button></div></form>
@@ -299,6 +317,26 @@ function oncall(c){
   const el=q=>c.querySelector(q),select=el('select'),feedback=el('[data-feedback]'),time=el('.lxClock');
   let partialRows=null;
   let reported=false;
+  let activeNode=null;
+  let chartEvents=[];
+  const nodes=['client','checkout','payments'];
+  const probePanel=el('[data-probes]');
+  probePanel.innerHTML=`<div class="sreFlow">${nodes.map((name,i)=>
+   `${i?'<span data-hop><span></span><i aria-hidden="true"></i></span>':''}<button type="button" data-node="${name}" aria-pressed="false" aria-controls="sre-node-${name}">${name}</button>`).join('')}</div>
+   <p class="sreStatus" role="status"></p>
+   <p id="sre-node-client" data-node-detail="client" hidden></p>
+   <div class="sreMetrics">${nodes.slice(1).map(name=>`<section id="sre-node-${name}" data-node-detail="${name}"></section>`).join('')}</div>`;
+  function showNode(){
+   probePanel.querySelectorAll('[data-node]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.node===activeNode));
+   probePanel.querySelectorAll('[data-node-detail]').forEach(detail=>{
+    const name=detail.dataset.nodeDetail;
+    detail.hidden=name==='client'?activeNode!==name:activeNode!==null&&activeNode!==name;
+   });
+  }
+  probePanel.querySelectorAll('[data-node]').forEach(button=>button.onclick=()=>{
+   activeNode=activeNode===button.dataset.node?null:button.dataset.node;
+   showNode();
+  });
   function clearPartial(){
    if(!partialRows)return;
    partialRows=null;
@@ -320,18 +358,164 @@ function oncall(c){
    time.textContent=timed?(remaining<0?'+':'')+clock(Math.abs(remaining)):clock(seconds);
   }
   const metricNames={http:'HTTP',ready:t('Réplicas','Replicas'),availablePods:t('Pods prontos','Ready Pods'),pods:'Pods',endpoints:'Endpoints',healthy:t('Estado alvo','Target state')};
-  const eventNames={alert:t('Alerta','Alert'),sample:t('Intervenção','Intervention'),error:t('Erro no terminal','Terminal error'),pending:t('Verificação pendente','Check incomplete'),recovered:t('Recuperação confirmada','Recovery confirmed')};
+  const roundLabel=t('Rodada','Round'),trafficLabel=t('Tráfego','Traffic'),memoryLabel=t('Pico de memória do checkout','Checkout memory peak');
+  const loadText=({round,rps,memory})=>`${roundLabel} ${round}/2 · ${trafficLabel} ${rps} req/s · ${memoryLabel} ${memory} MiB`;
+  const eventNames={round:roundLabel,alert:t('Alerta','Alert'),sample:t('Intervenção','Intervention'),error:t('Erro no terminal','Terminal error'),pending:t('Verificação pendente','Check incomplete'),recovered:t('Recuperação confirmada','Recovery confirmed')};
   const status=v=>v===null?t('sem origem','no source'):v?'OK':t('falha','failed');
   const value=(key,v)=>key==='http'?status(v):key==='healthy'?(v?'✓':'×'):v;
-  function timeline(){
-   const notice=run.truncated?`<li>${t('Exibindo apenas os 80 eventos mais recentes.','Only the latest 80 events are shown.')}</li>`:'';
-
-   return notice+run.events.slice().reverse().map(evt=>{
-    const changes=evt.changes.map(d=>`${d.name} · ${metricNames[d.key]} ${value(d.key,d.from)} → ${value(d.key,d.to)}`);
-    const action=evt.action==='save'?t('editor','editor'):evt.action;
+  const truncateNotice=()=>t('Exibindo apenas os 80 eventos mais recentes.','Only the latest 80 events are shown.');
+  function eventLabel(evt,reveal){
+   const alert=eventNames.alert+' '+(evt.phase+1);
+   if(evt.type==='round')return `${roundLabel} ${evt.load.round}/2 · ${alert}`;
+   if(evt.type==='alert')return reveal?alert+' · '+run.steps[evt.phase].name:alert;
+   return eventNames[evt.type]+' · '+alert;
+  }
+  function eventChanges(evt,reveal){
+   return evt.changes.filter(d=>reveal||d.key!=='healthy')
+    .map(d=>`${d.name} · ${metricNames[d.key]} ${value(d.key,d.from)} → ${value(d.key,d.to)}`);
+  }
+  function eventAction(evt){
+   const operations=['scale','patch','apply','replace','edit','delete','create','rollout','set','label'];
+   return evt.action==='save'?t('editor','editor'):operations.includes(evt.action)?evt.action:'';
+  }
+  function timeline(reveal=!investigation){
+   const notice=run.truncated?'<li>'+truncateNotice()+'</li>':'';
+   return notice+run.events.slice(-80).reverse().map(evt=>{
+    const changes=eventChanges(evt,reveal),action=eventAction(evt);
+    if(evt.load)changes.unshift(loadText(evt.load));
     const note=changes.length?changes.join('<br>'):evt.type==='sample'?t('Sem mudança nas métricas','No metric change'):'';
-    return `<li><time>${clock(evt.at)}</time><div><b>${eventNames[evt.type]} · ${evt.type==='alert'?run.steps[evt.phase].name:eventNames.alert+' '+(evt.phase+1)}</b>${action?' · '+action:''}${note?'<br>'+note:''}</div></li>`;
+    return `<li><time>${clock(evt.at)}</time><div><b>${eventLabel(evt,reveal)}</b>${action?' · '+action:''}${note?'<br>'+note:''}</div></li>`;
    }).join('');
+  }
+  function chartMarkup(replay=false){
+   return `<section class="sreChart" data-sre-chart ${replay?'data-replay':''} aria-label="${replay?t('Revisão guiada','Guided review'):dynamic?t('Histórico de HTTP e carga','HTTP and load history'):t('Histórico HTTP','HTTP history')}">
+    <h3>${dynamic?t('HTTP e carga por evento','HTTP and load by event'):t('HTTP por evento','HTTP by event')}</h3>
+    <div data-event-plot aria-hidden="true"></div>
+    <p class="sreChartKey"><span class="up">● ${status(true)}</span> <span class="down">× ${status(false)}</span>
+     <span class="idle">– ${status(null)}</span> <span>◆ ${eventNames.alert}</span>${dynamic?` <span>◇ ${roundLabel}</span>`:''}</p>
+    <p data-event-truncated hidden></p>
+    <label>${t('Selecionar evento','Select event')} <input type="range" min="1" max="1" value="1" step="1" data-event-index></label>
+    <div data-event-detail aria-live="polite"></div>
+    ${replay?`<div class="sreReplayControls">
+     <button class="pop" type="button" data-prev-marker>${t('Marco anterior','Previous marker')}</button>
+     <button class="pop" type="button" data-next-marker>${t('Próximo marco','Next marker')}</button>
+     <label><input type="checkbox" data-baseline> ${t('Comparar com o início do alerta','Compare with the start of the alert')}</label>
+    </div>
+    <div aria-live="polite"><p data-replay-reference></p><p data-reflection></p></div>
+    <table class="sreCompare" data-replay-diff>
+     <caption>${t('Leituras da mesma etapa','Readings from the same stage')}</caption>
+     <thead><tr><th scope="col">${t('Serviço e métrica','Service and metric')}</th>
+      <th scope="col" data-reference-heading></th><th scope="col">${t('Evento selecionado','Selected event')}</th></tr></thead>
+     <tbody></tbody>
+    </table>`:''}
+   </section>`;
+  }
+  const replayMetrics=['http','ready','availablePods','pods','endpoints'];
+  function bindReplay(chart,range,events){
+   const previous=chart.querySelector('[data-prev-marker]');
+   const next=chart.querySelector('[data-next-marker]');
+   const baseline=chart.querySelector('[data-baseline]');
+   const table=chart.querySelector('[data-replay-diff]');
+   const markers=events.map((evt,i)=>(
+    ['alert','round','pending','recovered'].includes(evt.type)||evt.changes.some(d=>replayMetrics.includes(d.key))
+   )?i:-1).filter(i=>i>=0);
+   const selected=()=>Number(range.value)-1;
+   const jump=i=>{
+    if(i===undefined)return;
+    range.value=i+1;
+    range.oninput();
+   };
+   previous.onclick=()=>jump(markers.findLast(i=>i<selected()));
+   next.onclick=()=>jump(markers.find(i=>i>selected()));
+   baseline.onchange=()=>range.oninput();
+   return evt=>{
+    const index=selected();
+    const earlier=events[index-1];
+    const prior=earlier?.phase===evt.phase?earlier:null;
+    const gap=run.truncated&&index===0&&evt.type!=='alert';
+    const initial=baseline.checked||!prior;
+    const reference=initial?run.steps[evt.phase].initial:prior.rows;
+    const alertStart=t('Início do alerta','Start of alert');
+    const httpReturned=prior&&evt.rows.every(row=>row.http===true)&&prior.rows.some(row=>row.http!==true);
+    previous.setAttribute('aria-disabled',!markers.some(i=>i<index));
+    next.setAttribute('aria-disabled',!markers.some(i=>i>index));
+    table.querySelector('[data-reference-heading]').textContent=initial?alertStart:t('Evento anterior','Previous event');
+    chart.querySelector('[data-replay-reference]').textContent=[
+     gap?t('Há uma lacuna no histórico antes deste evento.','There is a gap in the history before this event.'):'',
+     initial?alertStart+' · '+clock(run.steps[evt.phase].started):t('Evento anterior','Previous event')+' · '+clock(prior.at),
+     evt.type==='recovered'?eventNames.recovered:
+      httpReturned?t('Os dois saltos HTTP voltaram a responder nesta leitura.','Both HTTP hops responded again in this reading.'):
+       evt.rows.every(row=>row.http===true)?t('Os dois saltos HTTP responderam nesta leitura.','Both HTTP hops responded in this reading.'):''
+    ].filter(Boolean).join(' · ');
+    chart.querySelector('[data-reflection]').textContent=evt.type==='alert'?
+     t('O que esta primeira leitura permite verificar?','What can you verify from this first reading?'):
+     evt.type==='recovered'?
+      t('Que evidência esta verificação acrescenta às leituras anteriores?','What evidence does this check add to the earlier readings?'):
+      evt.type==='pending'&&evt.rows.every(row=>row.http===true)?
+       t('O HTTP responde. Quais metas ainda precisam ser verificadas?','HTTP responds. Which targets still need checking?'):
+      evt.changes.some(d=>d.key==='endpoints')?
+       t('O que a mudança nos endpoints permite concluir? O que o HTTP ainda precisa confirmar?','What can you conclude from the change in endpoints? What does HTTP still need to confirm?'):
+       t('O que mudou entre as leituras? O que ainda precisa ser verificado?','What changed between the readings? What still needs to be checked?');
+    table.tBodies[0].innerHTML=evt.rows.map(row=>{
+     const before=reference.find(reading=>reading.name===row.name);
+     return replayMetrics.map(key=>{
+      const from=value(key,before[key]),to=value(key,row[key]);
+      return `<tr><th scope="row">${row.name} · ${metricNames[key]}</th><td>${from}</td><td>${from===to?to:`<strong>${to}</strong>`}</td></tr>`;
+     }).join('');
+    }).join('');
+   };
+  }
+  function updateChart(reveal=!investigation){
+   const chart=el('[data-sre-chart]'),range=chart.querySelector('[data-event-index]');
+   const events=run.events.slice(-80);
+   const plot=chart.querySelector('[data-event-plot]');
+   const changed=events.length!==chartEvents.length||events.some((evt,i)=>evt!==chartEvents[i]);
+   if(changed||!range.oninput){
+    chartEvents=events;
+    range.max=Math.max(1,events.length);
+    range.value=range.max;
+    range.disabled=events.length===0;
+    const marks=(render)=>`<div class="sreChartMarks">${events.map(render).join('')}</div>`;
+    const lane=(name,service)=>`<div class="sreChartRow"><span>${name}</span>${marks(evt=>{
+     const http=evt.rows?.find(row=>row.name===service)?.http??null;
+     return `<span class="${http===null?'idle':http?'up':'down'}">${http===null?'–':http?'●':'×'}</span>`;
+    })}</div>`;
+    const loadLane=(label,key)=>`<div class="sreChartRow"><span>${label}</span>${marks(evt=>`<span>${evt.load?.[key]??''}</span>`)}</div>`;
+    plot.style.setProperty('--event-width',Math.max(1,events.length)*(dynamic?30:17)+'px');
+    plot.innerHTML=`<div class="sreChartRow"><span>${eventNames.alert}</span>
+     ${marks(evt=>`<span>${evt.type==='alert'?'◆':evt.type==='round'?'◇':''}</span>`)}</div>
+     ${lane('client → checkout','checkout')}${lane('checkout → payments','payments')}
+     ${dynamic?loadLane(t('Tráfego (req/s)','Traffic (req/s)'),'rps')+loadLane(t('Pico (MiB)','Peak (MiB)'),'memory'):''}
+     <div class="sreChartRow"><span>${t('Evento','Event')}</span>${marks((evt,i)=>`<span>${i===0||i===events.length-1?i+1:''}</span>`)}</div>`;
+   }
+   const notice=chart.querySelector('[data-event-truncated]');
+   notice.hidden=!run.truncated;
+   notice.textContent=run.truncated?truncateNotice():'';
+   const updateReplay=chart.hasAttribute('data-replay')?bindReplay(chart,range,events):null;
+   range.oninput=()=>{
+    const evt=events[Number(range.value)-1];
+    if(!evt)return;
+    const label=`${range.value}/${events.length} · ${clock(evt.at)} · ${eventLabel(evt,reveal)}`;
+    range.setAttribute('aria-valuetext',label);
+    chart.querySelectorAll('.sreChartMarks').forEach(row=>{
+     Array.from(row.children).forEach((mark,i)=>mark.classList.toggle('selected',i===Number(range.value)-1));
+    });
+    const selected=plot.querySelector('.selected');
+    if(selected){
+     const mark=selected.getBoundingClientRect(),viewport=plot.getBoundingClientRect();
+     if(mark.right>viewport.right)plot.scrollLeft+=mark.right-viewport.right;
+     const left=plot.querySelector('.sreChartRow>span').getBoundingClientRect().right;
+     if(mark.left<left)plot.scrollLeft-=left-mark.left;
+    }
+    const readings=evt.rows.map(row=>`${row.name} · HTTP ${status(row.http)}`);
+    if(evt.load)readings.push(loadText(evt.load));
+    const changes=eventChanges(evt,reveal),action=eventAction(evt);
+    if(evt.type==='sample'&&!changes.length)changes.push(t('Sem mudança nas métricas','No metric change'));
+    chart.querySelector('[data-event-detail]').innerHTML=`<b>${label}</b>${action?' · '+action:''}<br>${readings.join(' · ')}
+     ${changes.length?'<br>'+changes.join('<br>'):''}`;
+    updateReplay?.(evt);
+   };
+   if(changed||!chart.querySelector('[data-event-detail]').textContent.trim())range.oninput();
   }
   function compare(s){
    return `<table class="sreCompare"><caption>${t('Do alerta à última medição','Alert to latest reading')}</caption>
@@ -345,14 +529,32 @@ function oncall(c){
    if(partialRows&&rows.some((row,i)=>Object.keys(row).some(key=>row[key]!==partialRows[i][key])))clearPartial();
    const flow=rows.every(r=>r.http)?t('Fluxo HTTP disponível','HTTP flow available'):t('Fluxo HTTP interrompido','HTTP flow interrupted');
    const step=run.steps[run.phase];
-   el('[data-alert]').textContent=t('Alerta ','Alert ')+(run.phase+1)+'/2 · '+step.name;
-   el('[data-probes]').innerHTML=`<div class="sreFlow"><b>client</b>${rows.map(r=>
-    `<span class="${r.http===null?'idle':r.http?'up':'down'}">${status(r.http)}<i aria-hidden="true"></i></span><b>${r.name}</b>`).join('')}</div>
-    <p class="sreStatus" role="status">${flow} · ${rows.filter(r=>r.healthy).length}/2 ${t('serviços no alvo','services on target')}</p>
-    <div class="sreMetrics">${rows.map(r=>`<section><b>${r.name} <span>${r.healthy?'✓':t('revisar','review')}</span></b>
+   if(dynamic){
+    const reading=el('[data-load-reading]'),text=loadText(run.load);
+    if(reading.textContent!==text)reading.textContent=text;
+    el('[data-advance]').disabled=run.round===2;
+    el('[data-verify]').disabled=run.round!==2;
+   }
+   el('[data-alert]').textContent=t('Alerta ','Alert ')+(run.phase+1)+'/2'+(investigation?'':' · '+step.name);
+   probePanel.querySelectorAll('[data-hop]').forEach((hop,i)=>{
+    const http=rows[i].http;
+    hop.className=http===null?'idle':http?'up':'down';
+    hop.firstElementChild.textContent=status(http);
+   });
+   const summary=flow+(investigation?'':' · '+rows.filter(r=>r.healthy).length+'/2 '+t('serviços no alvo','services on target'));
+   const statusLine=probePanel.querySelector('.sreStatus');
+   if(statusLine.textContent!==summary)statusLine.textContent=summary;
+   const checkout=status(rows[0].http);
+   probePanel.querySelector('[data-node-detail="client"]').textContent=
+    t(`Origem da sonda no namespace shop. HTTP para checkout · ${checkout}.`,`Probe source in the shop namespace. HTTP to checkout · ${checkout}.`);
+   rows.forEach((r,i)=>{
+    probePanel.querySelector('[data-node-detail="'+r.name+'"]').innerHTML=`<b>${r.name} ${investigation?'':`<span>${r.healthy?'✓':t('revisar','review')}</span>`}</b>
+     <div>${i===0?'client':'checkout'} → ${r.name} <b>${status(r.http)}</b></div>
      <div class="srePods" aria-hidden="true">${Array.from({length:Math.min(10,Math.max(2,r.pods))},(_,i)=>`<i class="${i<r.availablePods?'up':i<r.pods?'down':''}"></i>`).join('')}</div>
      <div>${metricNames.availablePods} <b>${r.availablePods}/${r.pods}</b></div>
-     <div>${metricNames.ready} <b>${r.ready}/2</b></div><div>Endpoints <b>${r.endpoints}</b></div></section>`).join('')}</div>`;
+     <div>${metricNames.ready} <b>${r.ready}/2</b></div><div>Endpoints <b>${r.endpoints}</b></div>`;
+   });
+   updateChart();
    el('[data-comparison]').innerHTML=compare(step);
    el('[data-events]').innerHTML=timeline();
    el('[data-event-count]').textContent=run.events.length;
@@ -360,22 +562,26 @@ function oncall(c){
   function stage(){
    clearPartial();
    select.value='';select.disabled=false;
-   feedback.textContent=run.phase?t('Checkout recuperado. Um novo alerta chegou no mesmo cluster.','Checkout restored. A new alert arrived in the same cluster.'):'';
+   feedback.textContent=run.phase&&!investigation?t('Checkout recuperado. Um novo alerta chegou no mesmo cluster.','Checkout restored. A new alert arrived in the same cluster.'):'';
    refresh();
   }
   term=mount(el('.lxTerm'),run.session,{onRun:(line,r)=>refresh(run.observe(line,r)),onSave:()=>refresh(run.sample('save'))});
-  el('[data-inspect]').onclick=()=>{
+  if(!investigation)el('[data-inspect]').onclick=()=>{
    term.run('kubectl get deployments,pods -n shop --show-labels');
    term.run('kubectl describe service '+run.steps[run.phase].name+' -n shop');
    term.focus();
   };
+  if(dynamic)el('[data-advance]').onclick=()=>refresh(run.advance());
   el('.lxDiagnosis').onsubmit=e=>{
    e.preventDefault();
+   if(dynamic&&run.round!==2)return;
    if(!run.verify(select.value)){
     select.disabled=true;
     clearPartial();
     const rows=run.steps[run.phase].last;
-    if(run.isPartial(rows)){
+    if(investigation){
+     feedback.textContent=t('Hipótese registrada.','Hypothesis recorded.');
+    }else if(run.isPartial(rows)){
      partialRows=rows;
      feedback.setAttribute('data-partial','');
      feedback.textContent=t('HTTP disponível nos dois serviços. O alerta continua aberto.','HTTP is available on both services. The alert remains open.')+' '+partialFacts(rows);
@@ -387,6 +593,7 @@ function oncall(c){
    if(run.phase===2)report();else stage();
   };
   el('[data-end]').onclick=report;
+  el('[data-chart-slot]').innerHTML=chartMarkup();
   stage();tick();timer=setInterval(tick,1000);scrollTo(0,0);
   const questions={
    cause:[t('Qual foi a causa técnica?','What was the technical cause?'),causes],
@@ -410,11 +617,13 @@ function oncall(c){
   combined:t('Valide em conjunto a correspondência dos rótulos e o acesso HTTP pela porta de destino.','Validate both label matching and HTTP access through the target port.')
    }]
   };
-  function postmortem(){
+  function postmortem(step){
    return `<form data-postmortem>
     <h3>${t('Post-mortem opcional','Optional postmortem')}</h3>
     ${Object.entries(questions).map(([name,[prompt,options]])=>`<fieldset><legend>${prompt}</legend>
-     <div class="sreChoices">${Object.entries(options).map(([key,label])=>`<label><input type="radio" name="${name}" value="${key}" required><span>${label}</span></label>`).join('')}</div>
+     <div class="sreChoices">${Object.entries(name==='impact'&&dynamic&&step.fault==='oom'?{...options,
+      risk:t('Os dois saltos responderam no início, com risco de falha sob carga maior.','Both hops initially responded, with a risk of failure under higher load.')
+     }:options).map(([key,label])=>`<label><input type="radio" name="${name}" value="${key}" required><span>${label}</span></label>`).join('')}</div>
      </fieldset>`).join('')}
     <div class="lxActs"><button class="pop go" type="submit">${t('Revisar respostas','Review answers')}</button>
      <button class="pop" type="button" data-skip>${t('Pular e ver análise','Skip and view analysis')}</button></div>
@@ -426,21 +635,46 @@ function oncall(c){
    function reveal(answers){
     const result=answers?LAB.oncall.review(step,answers):null;
     const evidence=step.initial.map(row=>`${row.name} · HTTP ${status(row.http)} · ${metricNames.ready} ${row.ready}/2 · Endpoints ${row.endpoints}`).join('<br>');
+    const dynamicOom=dynamic&&step.fault==='oom';
+    const dynamicPolicy=dynamic&&step.fault==='policy';
+    const lesson=dynamicOom?
+     t('O checkout respondeu sob carga inicial. O pico previsto de 24 MiB supera o limite inicial de 10 MiB.','Checkout responded under initial load. The expected peak of 24 MiB exceeds the initial 10 MiB limit.'):
+     dynamicPolicy?
+      t('A política block-payments bloqueia a entrada. A exceção da rodada 1 expira na rodada 2. Confira se o acesso continua funcionando.','The block-payments policy blocks ingress. The round 1 exception expires in round 2. Check that access still works.'):
+      lessons[step.fault].replaceAll('NAME',step.name);
     const finding={
      cause:`${t('Causa confirmada','Confirmed cause')} · ${causes[step.fault]}`,
-     impact:evidence,
+     impact:[evidence,dynamicOom||dynamicPolicy?lesson:''].filter(Boolean).join('<br>'),
      prevention:questions.prevention[1][step.fault]
     };
     panel.innerHTML=`<h4>${t('Análise do alerta','Alert analysis')}</h4>
      <ul>${Object.entries(questions).map(([name,[prompt]])=>`<li><b>${prompt}</b>
       ${result?` ${result[name]?t('Correto','Correct'):t('Revise sua resposta','Review your answer')}`:''}<br>${finding[name]}</li>`).join('')}</ul>
      <p>${t('Hipótese original','Original hypothesis')} · ${causes[step.answer]||'—'} ${step.answer?(step.answer===step.fault?'✓':'✗'):''} · ${step.checks} ${t('verificações','checks')}</p>
-     <p>${lessons[step.fault].replaceAll('NAME',step.name)}</p>
+     ${dynamicOom||dynamicPolicy?'':`<p>${lesson}</p>`}
      ${plan?.focus===step.fault?`<p><b>${adaptiveLabel} · ${causes[plan.focus]}</b><br>${adaptiveReasons[plan.reason][1]}</p>`:''}`;
+    const guide=document.createElement('details');
+    guide.dataset.reference='';
+    guide.innerHTML=`<summary>${t('Ver um caminho possível','Show one possible approach')} · ${step.name}</summary>`;
+    guide.ontoggle=()=>{
+     if(!guide.open||guide.querySelector('ol'))return;
+     const labels=[t('Investigar','Investigate'),t('Corrigir','Repair'),t('Confirmar','Confirm')];
+     const steps=LAB.oncall.reference(step.fault,LANG);
+     if(dynamicOom){
+      steps[0]=t('Compare o limite de memória com a demanda de cada rodada. Procure OOMKilled se houver reinícios.','Compare the memory limit with demand each round. Look for OOMKilled if containers restarted.');
+      steps[1]=t('Ajuste o limite de memória para suportar o pico de 24 MiB no checkout.','Adjust the memory limit to support the 24 MiB checkout peak.');
+     }
+     if(dynamicOom||dynamicPolicy){
+      steps[2]=t('Avance até a rodada 2 e confirme duas réplicas disponíveis e os dois saltos HTTP.','Advance to round 2 and confirm two available replicas and both HTTP hops.');
+     }
+     guide.insertAdjacentHTML('beforeend',`<ol>${steps.map((text,i)=>`<li><b>${labels[i]}</b> · ${esc(text)}</li>`).join('')}</ol>
+      <p>${t('Que leituras sustentam a sua estratégia? Outras sequências também podem funcionar.','Which readings support your approach? Other sequences may work too.')}</p>`);
+    };
+    panel.append(guide);
     panel.hidden=false;
     panel.focus();
    }
-   form.onchange=()=>{panel.hidden=true};
+   form.onchange=()=>{panel.hidden=true;panel.replaceChildren()};
    form.onsubmit=e=>{
     e.preventDefault();
     if(form.reportValidity())reveal(Object.fromEntries(new FormData(form)));
@@ -453,14 +687,17 @@ function oncall(c){
    close();
    const seconds=run.elapsed(),complete=run.phase===2;
    const points=run.steps.reduce((n,s)=>n+(s.answer===s.fault)+(s.at!==null)+(s.protected&&s.at!==null),0);
-   const comparison=complete?saveComparison({at:Date.now(),seed,timed,seconds,points,hits:run.steps.map(s=>s.answer===s.fault),
-    ...(plan?{adaptive:true}:{})}):'';
+   const comparison=complete&&!dynamic?saveComparison({at:Date.now(),seed,timed,seconds,points,hits:run.steps.map(s=>s.answer===s.fault),
+    ...(plan?{adaptive:true}:{}),...(investigation?{investigation:true}:{})}):'';
    c.innerHTML=`<section class="lx lxReport"><section class="card">${head(t('Relatório do plantão','Shift report'),code,back)}
     <p class="lxScore ${complete?'ok':'no'}"><b>${points}/6</b> ${complete?t('Fluxo recuperado','Flow restored'):t('Plantão incompleto','Incomplete shift')}</p>
     <p>${clock(seconds)} ${timed?'· '+t('Meta de 10 minutos','10-minute target'):''}</p>
     <p>${t('Um ponto por diagnóstico correto, um por recuperação e um por recuperar sem degradar o outro serviço.','One point for a correct diagnosis, one for recovery and one for recovery without degrading the other service.')}</p>
     ${plan?`<p data-adaptive-reason>${adaptiveReasons[plan.reason][0]}</p>`:''}
     ${comparison}
+    <h2>${t('Revisão guiada','Guided review')}</h2>
+    <p>${t('Percorra os marcos ou use o controle para ver cada evento. A revisão não executa comandos.','Jump between milestones or use the slider to inspect each event. Reviewing events does not run commands.')}</p>
+    ${chartMarkup(true)}
     ${run.steps.filter(s=>s.started!==undefined).map(s=>`<h2>${s.name} · ${s.at===null?t('pendente','pending'):clock(s.at)}</h2>
      <ol class="sreEvents"><li><time>${clock(s.started)}</time> ${eventNames.alert}</li>
      ${s.partial?`<li><time>${clock(s.partial.at)}</time> ${t('Primeira verificação parcial','First partial check')}</li>`:''}
@@ -468,11 +705,17 @@ function oncall(c){
      ${compare(s)}
      ${s.partial?`<p data-partial><time>${clock(s.partial.at)}</time> · ${t('Na primeira verificação parcial, o HTTP respondeu nos dois serviços.','At the first partial check, both services responded over HTTP.')} ${partialFacts(s.partial.rows)}</p>`:''}
      <p>${s.protected?t('Outro serviço preservado.','Other service preserved.'):t('O outro serviço também sofreu degradação durante a intervenção.','The other service was also degraded during intervention.')}</p>
-     ${postmortem()}`).join('')}
-    <h2>${t('Histórico do plantão','Shift history')}</h2><ol class="sreEvents">${timeline()}</ol>
-    <div class="lxActs"><button class="pop go" data-retry>${t('Repetir cenário','Replay scenario')}</button><button class="pop" data-new>${t('Novo plantão','New shift')}</button></div></section></section>`;
-   el('[data-retry]').onclick=()=>begin(seed,timed,plan);
-   el('[data-new]').onclick=()=>plan?beginAdaptive(seed,timed):begin(LAB.oncall.draw(seed),timed);
+     ${postmortem(s)}`).join('')}
+    <h2>${t('Histórico do plantão','Shift history')}</h2><ol class="sreEvents">${timeline(true)}</ol>
+    <div class="lxActs"><button class="pop go" data-retry>${t('Repetir cenário','Replay scenario')}</button><button class="pop" data-new>${dynamic?t('Novo plantão normal','New normal shift'):t('Novo plantão','New shift')}</button></div></section></section>`;
+   el('[data-retry]').onclick=()=>begin(seed,timed,investigation,plan,dynamic);
+   el('[data-new]').onclick=()=>plan?beginAdaptive(seed,timed,investigation):begin(LAB.oncall.draw(dynamic?read(key):seed),timed,investigation);
+   const reportHeading=el('h1');
+   if(reportHeading){
+    reportHeading.tabIndex=-1;
+    reportHeading.focus({preventScroll:true});
+   }
+   updateChart(true);
    c.querySelectorAll('[data-postmortem]').forEach((form,i)=>bindPostmortem(form,run.steps[i]));
    scrollTo(0,0);
   }
@@ -730,10 +973,409 @@ function finish(c,run){
 
 function close(){clearInterval(timer);term?.close();term=null;const c=$('#cert');if(c)c.onclick=null}
 /** route: 'lab', 'lab/ID' ou 'exam/cka'. */
+function capacity(c){
+ const title=t('Capacidade e HPA','Capacity and HPA'),back=['#sim/lab/sre',t('Plantão SRE no terminal','SRE terminal shift')];
+ const phases=[t('Carga inicial','Initial load'),t('Pico de carga','Peak load'),t('Retorno à carga inicial','Return to initial load')];
+ const nextLabels=[t('Iniciar pico','Start peak'),t('Reduzir carga','Reduce load'),t('Ver relatório','View report')];
+ const criteria={
+  hpa:t('Preserve o HPA checkout com alvo de CPU de 60%, mínimo de 2 e máximo de 6 réplicas.','Keep the checkout HPA at 60% CPU with a minimum of 2 and a maximum of 6 replicas.'),
+  resources:t('Defina requests e limits positivos de CPU e memória. Cada limit deve ser pelo menos igual ao request. O request de memória deve cobrir o consumo de 192 MiB por Pod.','Set positive CPU and memory requests and limits. Each limit must be at least its request. The memory request must cover the 192 MiB consumed per Pod.'),
+  available:t('Conclua o rollout com nginx:1.27 no node-1. Todas as réplicas desejadas devem estar prontas, sem Pods em Pending. Confira os requests e o alocável do nó.','Complete the rollout with nginx:1.27 on node-1. All desired replicas must be ready, with zero Pending Pods. Check requests against the node’s allocatable resources.')
+ };
+ const loadGoals=[
+  t('Estabilize a carga inicial em 2 réplicas desejadas e prontas.','Stabilize initial load at 2 desired and ready replicas.'),
+  t('No pico, fique acima de 2 réplicas prontas. Tanto réplicas prontas × request de CPU × 60% quanto réplicas prontas × limit de CPU devem cobrir a demanda.','At peak, have more than 2 ready replicas. Both ready replicas × CPU request × 60% and ready replicas × CPU limit must cover demand.'),
+  t('Volte a 2 réplicas desejadas e prontas.','Return to 2 desired and ready replicas.')
+ ];
+ const value=(n,unit='')=>n==null?t('Desconhecido','Unknown'):n+unit;
+ const metric=(label,n,unit)=>`<div><dt>${label}</dt><dd>${value(n,unit)}</dd></div>`;
+ const pods=[
+  ['desired',t('Desejadas','Desired')],['ready',t('Prontas','Ready')],['pending','Pending']
+ ];
+ const metrics=s=>`<dl class="lxCapacityMetrics">
+  ${pods.map(([key,label])=>`<div><dt>${label}</dt><dd>${value(s[key])}</dd>
+   ${s[key]==null?'':`<meter aria-label="${label}" min="0" max="${Math.max(6,s.desired??0,s.ready??0,s.pending??0)}" value="${s[key]}"></meter>`}</div>`).join('')}
+  ${metric(t('Demanda total','Total demand'),s.demand,' mCPU')}
+  ${metric(t('Uso de CPU no HPA','HPA CPU utilization'),s.utilization,'%')}
+  ${metric(t('Alvo de CPU no HPA','HPA CPU target'),s.target,'%')}
+  ${metric('CPU request / Pod',s.requestCpu,' mCPU')}
+  ${metric('CPU limit / Pod',s.limitCpu,' mCPU')}
+  ${metric(t('Request de memória / Pod','Memory request / Pod'),s.requestMi,' MiB')}
+  ${metric(t('Limit de memória / Pod','Memory limit / Pod'),s.limitMi,' MiB')}
+  ${metric(t('CPU alocável no node-1','Allocatable CPU on node-1'),s.nodeCpu,' mCPU')}
+  ${metric(t('Memória alocável no node-1','Allocatable memory on node-1'),s.nodeMi,' MiB')}
+ </dl>`;
+ const checks=s=>`<ul class="lxRules">${Object.entries({...criteria,load:loadGoals[s.phase]}).map(([key,label])=>
+  `<li><b>${s.checks[key]?t('Cumprido','Met'):t('Pendente','Unmet')}</b> · ${label}</li>`).join('')}</ul>`;
+ const peakMetrics=s=>`<dl>
+  ${metric('CPU request',s.requestCpu,' mCPU')}
+  ${metric(t('Request de memória','Memory request'),s.requestMi,' MiB')}
+  ${pods.map(([key,label])=>metric(label,s[key])).join('')}
+  ${metric(t('Utilização de CPU','CPU utilization'),s.utilization,'%')}
+ </dl>`;
+ const peakCard=(s,label,marker='')=>`<div class="lxPeakCard" ${marker}><p><b>${label}</b></p>${peakMetrics(s)}</div>`;
+
+ const stabilityLabels=[
+  t('Tempo','Time'),t('Demanda','Demand'),t('Recomendação instantânea','Instant recommendation'),t('Réplicas aplicadas','Applied replicas')
+ ];
+
+ function stabilityReport(){
+  return `<details class="lxStability" data-stability>
+   <summary>${t('Estabilização do HPA','HPA stabilization')}</summary>
+   <p>${t('Neste exemplo fixo, o request é de 500 mCPU por Pod, o alvo de CPU é 60% e o HPA permite de 2 a 6 réplicas. O último pico de 1200 mCPU ocorre em 0 s. A demanda cai para 300 mCPU em 15 s, sobe para 900 mCPU apenas em 240 s e volta a 300 mCPU.','In this fixed example, the request is 500 mCPU per Pod, the CPU target is 60%, and the HPA allows 2 to 6 replicas. The last 1200 mCPU peak occurs at 0 s. Demand drops to 300 mCPU at 15 s, rises to 900 mCPU only at 240 s, then returns to 300 mCPU.')}</p>
+   <p><strong>${t('Antes de avançar, quantas réplicas você espera em 300 s?','Before advancing, how many replicas do you expect at 300 s?')}</strong></p>
+   <div role="status" aria-live="polite" aria-atomic="true">
+    <dl class="lxCapacityMetrics">
+     <div><dt>${stabilityLabels[0]}</dt><dd data-stability-time></dd></div>
+     <div><dt>${stabilityLabels[1]}</dt><dd data-stability-demand></dd></div>
+     <div><dt>${stabilityLabels[2]}</dt><dd data-stability-raw></dd></div>
+     <div><dt>${stabilityLabels[3]}</dt><dd data-stability-applied></dd></div>
+    </dl>
+    <p data-stability-source></p>
+   </div>
+   <div class="lxActs">
+    <button type="button" class="pop go" data-stability-step="15">+15 s</button>
+    <button type="button" class="pop go" data-stability-step="60">+60 s</button>
+    <button type="button" class="pop" data-stability-reset>${t('Reiniciar','Reset')}</button>
+   </div>
+   <p>${t('Para reduzir a escala, o HPA usa o maior valor recomendado na janela móvel de 300 s. Cada amostra expira 300 s após seu próprio registro. Um pico menor entra na janela com seu próprio prazo, sem reiniciar o prazo do pico anterior. Recomendações acima da escala atual são aplicadas imediatamente neste exemplo.','To scale down, the HPA uses the highest recommendation in the rolling 300 s window. Each sample expires 300 s after it was recorded. A smaller peak enters the window with its own expiry without restarting the previous peak’s timer. Recommendations above the current scale are applied immediately in this example.')}</p>
+   <table>
+    <caption>${t('Histórico de mudanças','Change history')}</caption>
+    <thead><tr>${[stabilityLabels[0],stabilityLabels[1],t('Instantânea','Instant'),t('Aplicadas','Applied')].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead>
+    <tbody data-stability-history></tbody>
+   </table>
+  </details>`;
+ }
+
+ function bindStability(el){
+  const details=el('[data-stability]');
+  const steps=details.querySelectorAll('[data-stability-step]');
+  const time=details.querySelector('[data-stability-time]'),demand=details.querySelector('[data-stability-demand]');
+  const raw=details.querySelector('[data-stability-raw]'),applied=details.querySelector('[data-stability-applied]');
+  const source=details.querySelector('[data-stability-source]'),history=details.querySelector('[data-stability-history]');
+  let simulation;
+  function render(state){
+   time.textContent=value(state.seconds,' s');
+   demand.textContent=value(state.demand,' mCPU');
+   raw.textContent=value(state.raw);
+   applied.textContent=value(state.applied);
+   source.textContent=state.done?
+    t('Aos 540 s, a recomendação de 3 réplicas saiu da janela. Restam apenas recomendações de 2 réplicas.','At 540 s, the recommendation for 3 replicas expired. Only recommendations for 2 replicas remain.'):
+    t(`A amostra de ${state.source} s mantém ${state.applied} réplicas até o instante ${state.expires} s. Faltam ${state.expires-state.seconds} s.`,`The sample at ${state.source} s holds ${state.applied} replicas until ${state.expires} s. ${state.expires-state.seconds} s remaining.`);
+   history.innerHTML=state.history.map(row=>`<tr><th scope="row">${row.seconds} s</th><td>${row.demand} mCPU</td><td>${row.raw}</td><td>${row.applied}</td></tr>`).join('');
+   for(const step of steps)step.disabled=state.done;
+  }
+  function reset(){
+   simulation=LAB.capacity.stabilization();
+   render(simulation.read());
+  }
+  details.addEventListener('toggle',()=>{if(details.open&&!simulation)reset()});
+  for(const step of steps)step.onclick=()=>render(simulation.step(Number(step.dataset.stabilityStep)));
+  details.querySelector('[data-stability-reset]').onclick=reset;
+ }
+
+ function velocityReport(){
+  const policy=(label,attribute,selected)=>`<label>${label}
+   <select ${attribute}>${[1,2,4].map(n=>`<option value="${n}"${n===selected?' selected':''}>${n} ${n===1?'Pod':'Pods'} / 60 s</option>`).join('')}</select>
+  </label>`;
+  const advancedPolicy=(direction,label)=>`<fieldset class="lxVelocityPolicy">
+   <legend>${label}</legend>
+   <div class="lxVelocityControls">
+    <label>${t('Política Percent','Percent policy')}
+     <select data-velocity-${direction}-percent>
+      <option value="0">${t('Só Pods','Pods only')}</option>
+      ${[25,50,100].map(n=>`<option value="${n}">${n}% / 60 s</option>`).join('')}
+     </select>
+    </label>
+    <label>selectPolicy
+     <select data-velocity-${direction}-select>
+      <option value="Max">${t('Max (maior mudança)','Max (largest change)')}</option>
+      <option value="Min">${t('Min (menor mudança)','Min (smallest change)')}</option>
+      <option value="Disabled">${t('Disabled (bloqueia)','Disabled (blocks scaling)')}</option>
+     </select>
+    </label>
+   </div>
+  </fieldset>`;
+  return `<details class="lxStability" data-velocity>
+   <summary>${t('Velocidade de escala do HPA','HPA scaling speed')}</summary>
+   <p>${t('O cenário começa com 2 Pods. O request é de 500 mCPU por Pod, o alvo de CPU é de 60% e o HPA permite de 2 a 6 réplicas. A demanda começa em 1800 mCPU aos 0 s e cai para 300 mCPU. As duas janelas de estabilização são de 0 s.','The scenario starts with 2 Pods. The request is 500 mCPU per Pod, the CPU target is 60%, and the HPA allows 2 to 6 replicas. Demand starts at 1800 mCPU at 0 s and drops to 300 mCPU. Both stabilization windows are 0 s.')}</p>
+   <div class="lxVelocityControls">
+    ${policy(t('Limite de aumento (scaleUp)','Scale-up limit (scaleUp)'),'data-velocity-up',2)}
+    ${policy(t('Limite de redução (scaleDown)','Scale-down limit (scaleDown)'),'data-velocity-down',1)}
+    <label>${t('Queda da demanda','Demand drop')}
+     <select data-velocity-drop><option value="240">240 s</option><option value="75">75 s</option></select>
+    </label>
+   </div>
+   <details class="lxVelocityAdvanced" data-velocity-advanced>
+    <summary>${t('Políticas avançadas (Percent e selectPolicy)','Advanced policies (Percent and selectPolicy)')}</summary>
+    <p>${t('A variação percentual usa a base no início da janela e é arredondada para cima. Disabled bloqueia apenas a direção configurada. Alterar qualquer opção reinicia esta simulação.','The percentage change uses the base at the start of the window and rounds up. Disabled blocks only the configured direction. Changing any option resets this simulation.')}</p>
+    ${advancedPolicy('up',t('Aumento (scaleUp)','Scale up (scaleUp)'))}
+    ${advancedPolicy('down',t('Redução (scaleDown)','Scale down (scaleDown)'))}
+   </details>
+   <p><strong>${t('Antes de avançar, quantas réplicas você espera logo após a queda? Como o momento da queda altera sua previsão?','Before advancing, how many replicas do you expect right after the drop? How does the timing of the drop change your prediction?')}</strong></p>
+   <div role="status" aria-atomic="true">
+    <dl class="lxCapacityMetrics">
+     <div><dt>${stabilityLabels[0]}</dt><dd data-velocity-time></dd></div>
+     <div><dt>${stabilityLabels[1]}</dt><dd data-velocity-demand></dd></div>
+     <div><dt>${stabilityLabels[2]}</dt><dd data-velocity-raw></dd></div>
+     <div><dt>${t('Base no início da janela','Base at window start')}</dt><dd data-velocity-base></dd></div>
+     <div><dt>${stabilityLabels[3]}</dt><dd data-velocity-applied></dd></div>
+    </dl>
+    <p data-velocity-status></p>
+    <p data-velocity-decision hidden></p>
+   </div>
+   <div class="lxActs">
+    <button type="button" class="pop go" data-velocity-step="15">+15 s</button>
+    <button type="button" class="pop go" data-velocity-step="60">+60 s</button>
+    <button type="button" class="pop" data-velocity-reset>${t('Reiniciar','Reset')}</button>
+   </div>
+   <details><summary>${t('Como calcular a base da janela?','How do you calculate the window base?')}</summary>
+   <p>${t('Para encontrar a base comum às duas direções, subtraia das réplicas atuais as adicionadas nos últimos 60 s e some as removidas no mesmo período. Com queda aos 75 s e limites de +2/−1, o HPA passa de 6 para 3 réplicas. A base é 4, pois 2 réplicas foram adicionadas aos 60 s, e a política permite reduzir 1 a partir dessa base.','To find the shared base, subtract replicas added in the last 60 s from the current count and add back replicas removed in the same period. With a drop at 75 s and +2/−1 limits, the HPA goes from 6 to 3 replicas. The base is 4 because 2 replicas were added at 60 s, and the policy allows a reduction of 1 from that base.')}</p></details>
+   <table>
+    <caption>${t('Histórico de mudanças','Change history')}</caption>
+    <thead><tr>${[stabilityLabels[0],stabilityLabels[1],t('Instantânea','Instant'),'Base',t('Aplicadas','Applied')].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead>
+    <tbody data-velocity-history></tbody>
+   </table>
+   <details class="lxVelocityYaml">
+    <summary>${t('Políticas em YAML','Policies in YAML')}</summary>
+    <pre><code data-velocity-yaml></code></pre>
+   </details>
+  </details>`;
+ }
+
+ function bindVelocity(el){
+  const details=el('[data-velocity]');
+  const fields=Object.fromEntries(
+   ['up','down','drop','up-percent','down-percent','up-select','down-select',
+    'time','demand','raw','base','applied','status','decision','history','yaml']
+    .map(name=>[name,details.querySelector(`[data-velocity-${name}]`)])
+  );
+  const steps=details.querySelectorAll('[data-velocity-step]');
+  let simulation,advanced;
+
+  function decision(state){
+   const {direction,base,podsDelta,percentDelta,selectedDelta,selection,winner,applied}=state;
+   if(!direction)return t('A recomendação já coincide com a escala atual.','The recommendation already matches the current scale.');
+   const label=direction==='up'?'scaleUp':'scaleDown';
+   if(selection==='Disabled'){
+    return t(`${label} bloqueado por Disabled. A escala permanece em ${applied} réplicas.`,
+     `${label} is blocked by Disabled. Scaling stays at ${applied} replicas.`);
+   }
+   const sign=direction==='up'?'+':'−';
+   const candidates=`Pods ${sign}${podsDelta}`+(percentDelta===null?'':`, Percent ${sign}${percentDelta}`);
+   const result=winner==='tie'?t('empate','tie'):winner;
+   const limit=direction==='up'?base+selectedDelta:base-selectedDelta;
+   return t(`${label}, base ${base} (${candidates}). ${selection} escolhe ${sign}${selectedDelta} (${result}). O limite bruto é ${limit}. O HPA aplica ${applied} réplicas dentro da faixa de 2 a 6.`,
+    `${label}, base ${base} (${candidates}). ${selection} selects ${sign}${selectedDelta} (${result}). The raw limit is ${limit}. The HPA applies ${applied} replicas within the 2–6 range.`);
+  }
+
+  function render(state){
+   fields.time.textContent=value(state.seconds,' s');
+   fields.demand.textContent=value(state.demand,' mCPU');
+   fields.raw.textContent=value(state.raw);
+   fields.base.textContent=value(state.base);
+   fields.applied.textContent=value(state.applied);
+   const difference=state.applied-state.raw;
+   fields.status.textContent=difference<0?
+    t(`Déficit frente à meta de réplicas: ${-difference}.`,`Replica shortfall relative to target: ${-difference}.`):
+    difference>0?
+     t(`Excesso frente à meta de réplicas: ${difference}.`,`Replica surplus relative to target: ${difference}.`):
+     t('As réplicas aplicadas atingem a meta.','Applied replicas match the target.');
+   fields.decision.hidden=!advanced;
+   fields.decision.textContent=advanced?decision(state):'';
+   fields.history.innerHTML=state.history.map(row=>`<tr><th scope="row">${row.seconds} s</th><td>${row.demand} mCPU</td><td>${row.raw}</td><td>${row.base}</td><td>${row.applied}</td></tr>`).join('');
+   for(const step of steps)step.disabled=state.done;
+  }
+
+  function reset(){
+   const up=Number(fields.up.value),down=Number(fields.down.value),drop=Number(fields.drop.value);
+   const options=Object.fromEntries(['up','down'].map(direction=>[direction,{
+    percent:Number(fields[`${direction}-percent`].value),
+    select:fields[`${direction}-select`].value
+   }]));
+   advanced=Object.values(options).some(({percent,select})=>percent!==0||select!=='Max');
+   simulation=LAB.capacity.velocity(up,down,drop,options);
+   fields.yaml.textContent=globalThis.jsyaml.dump({behavior:simulation.behavior});
+   render(simulation.read());
+  }
+
+  details.addEventListener('toggle',()=>{if(details.open&&!simulation)reset()});
+  for(const select of details.querySelectorAll('select'))select.onchange=reset;
+  for(const step of steps)step.onclick=()=>{
+   if(!simulation)reset();
+   render(simulation.step(Number(step.dataset.velocityStep)));
+  };
+  details.querySelector('[data-velocity-reset]').onclick=reset;
+ }
+
+ function peakReport(entry,peak){
+  return `<section class="lxPeakReport" aria-labelledby="capacity-peak-comparison">
+   <h2 id="capacity-peak-comparison">${t('Como o pico foi resolvido','How the peak was resolved')}</h2>
+   <div class="lxPeakGrid">
+    ${peakCard(entry,t('Entrada do pico','At peak entry'),'data-peak-entry')}
+    ${peakCard(peak,t('Pico resolvido','Resolved peak'),'data-peak-resolved')}
+   </div>
+   ${entry.ok?`<p>${t('A entrada do pico já cumpria as metas. O dimensionamento feito antes do pico foi preventivo.','Peak entry already met the targets. Sizing before the peak was preventive.')}</p>`:''}
+   <form class="lxPeakForm" novalidate aria-labelledby="capacity-peak-experiment">
+    <h3 id="capacity-peak-experiment">${t('Teste opcional de requests','Optional request experiment')}</h3>
+    <p id="capacity-peak-scenario">${t('O teste usa o cenário inicial padrão com demanda de 1200 mCPU, sem as outras mudanças da sua tentativa. Os limits do pico resolvido ficam fixos.','The test uses the default starting scenario at 1200 mCPU, without the other changes from your attempt. Limits are fixed at their resolved peak values.')}</p>
+    <div class="lxPeakGrid">
+     <label>CPU request (mCPU)
+      <input data-peak-cpu type="number" inputmode="numeric" required min="1" max="${peak.limitCpu}" step="1" value="${peak.requestCpu}" aria-describedby="capacity-peak-cpu-limit">
+      <small id="capacity-peak-cpu-limit">CPU limit ${value(peak.limitCpu,' mCPU')}</small>
+     </label>
+     <label>${t('Request de memória (MiB)','Memory request (MiB)')}
+      <input data-peak-memory type="number" inputmode="numeric" required min="1" max="${peak.limitMi}" step="1" value="${peak.requestMi}" aria-describedby="capacity-peak-memory-limit">
+      <small id="capacity-peak-memory-limit">${t('Limit de memória','Memory limit')} ${value(peak.limitMi,' MiB')}</small>
+     </label>
+     <label>${t('Previsão opcional de réplicas desejadas (2–6)','Optional prediction of desired replicas (2–6)')}
+      <input data-peak-prediction type="number" inputmode="numeric" min="2" max="6" step="1">
+     </label>
+    </div>
+    <p data-peak-error id="capacity-peak-error" role="alert"></p>
+    <button class="pop go" data-peak-submit>${t('Simular requests','Simulate requests')}</button>
+   </form>
+   <div data-peak-result aria-live="polite" aria-atomic="true"></div>
+  </section>`;
+ }
+
+ function bindPeakExperiment(el,run,peak){
+  const cpu=el('[data-peak-cpu]'),memory=el('[data-peak-memory]'),forecast=el('[data-peak-prediction]');
+  const form=cpu.form,error=el('[data-peak-error]'),result=el('[data-peak-result]');
+  const inputs=[cpu,memory,forecast];
+  function clear(){
+   error.textContent='';
+   result.replaceChildren();
+   for(const input of inputs){
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-errormessage');
+   }
+  }
+  function invalid(input,message){
+   input.setAttribute('aria-invalid','true');
+   input.setAttribute('aria-errormessage',error.id);
+   error.textContent=message;
+   input.focus();
+  }
+  form.oninput=clear;
+  form.onsubmit=event=>{
+   event.preventDefault();
+   clear();
+   const requestError=t('Informe requests inteiros de CPU e memória, de 1 até o limit correspondente.','Enter whole CPU and memory requests from 1 up to their respective limits.');
+   for(const input of [cpu,memory]){
+    if(!input.validity.valid){invalid(input,requestError);return}
+   }
+   if(!forecast.validity.valid){
+    invalid(forecast,t('Informe uma previsão inteira de 2 a 6 ou deixe o campo em branco.','Enter a whole-number prediction from 2 to 6 or leave it blank.'));
+    return;
+   }
+   const s=run.experiment(cpu.valueAsNumber,memory.valueAsNumber);
+   if(!s){invalid(cpu,requestError);return}
+   const outcome=(ok,label)=>`<li><b>${ok?t('Cumprido','Met'):t('Pendente','Unmet')}</b> · ${label}</li>`;
+   result.innerHTML=`<h3>${t('Resultado da simulação','Simulation result')}</h3>
+    <div class="lxPeakGrid">
+     ${peakCard(peak,t('Pico real','Actual peak'))}
+     ${peakCard(s,t('Pico simulado','Simulated peak'))}
+    </div>
+    ${forecast.value?`<p>${t('Sua previsão','Your prediction')} <b>${forecast.valueAsNumber}</b> · ${t('Desejadas na simulação','Desired in the simulation')} <b>${value(s.desired)}</b></p>`:''}
+    <ul class="lxRules">
+     ${outcome(s.checks.available,t('Disponibilidade das réplicas desejadas','Availability of desired replicas'))}
+     ${outcome(s.ready*s.requestCpu*0.6>=s.demand,t('Meta de CPU de 60%','60% CPU target'))}
+     ${outcome(s.requestMi>=192,t('Request de memória cobre o consumo de 192 MiB por Pod','Memory request covers the 192 MiB consumed per Pod'))}
+     ${outcome(s.ready>2,t('Mais de 2 réplicas prontas','More than 2 ready replicas'))}
+    </ul>`;
+  };
+ }
+
+ function begin(){
+  close();
+  const run=LAB.capacity.start(LANG);
+  let prediction='';
+  c.innerHTML=`<section class="lx lxCapacity"><section class="card">
+   ${head(title,t('Dimensione checkout no namespace shop para uma carga de 300 → 1200 → 300 mCPU.','Size checkout in the shop namespace for a load of 300 → 1200 → 300 mCPU.'),back)}
+   <p>${t('Escala horizontal muda o número de Pods. O HPA usa o request de CPU como referência. Ajuste vertical muda a CPU e a memória por Pod. O agendador usa os requests para decidir se os Pods cabem no node-1.','Horizontal scaling changes the number of Pods. The HPA uses the CPU request as its reference. Vertical tuning changes CPU and memory per Pod. The scheduler uses requests to determine whether Pods fit on node-1.')}</p>
+   <details><summary>${t('Dicas de investigação','Investigation hints')}</summary>
+    <ul class="lxRules">
+     <li><code>kubectl -n shop get deploy,pods,hpa</code></li>
+     <li><code>kubectl -n shop describe hpa checkout</code></li>
+     <li><code>kubectl describe node node-1</code></li>
+     <li>${inline(t('Use `kubectl set resources --help` para ver como definir requests e limits juntos.','Use `kubectl set resources --help` to see how to set requests and limits together.'))}</li>
+    </ul>
+    <p>${t('O modelo usa a demanda total conhecida mesmo sob saturação. Divide a demanda por request de CPU × 60%, arredonda para cima e limita o resultado entre 2 e 6 réplicas. Sem request de CPU, a utilização é desconhecida.','The model uses known total demand even under saturation. It divides demand by CPU request × 60%, rounds up, and clamps the result to 2–6 replicas. With no CPU request, utilization is unknown.')}</p>
+   </details>
+   <div class="lxCapacityWork">
+    <section data-capacity-panel aria-labelledby="capacity-phase">
+     <h2 id="capacity-phase" tabindex="-1"></h2><div data-capacity-metrics></div>
+     <h3>${t('Metas da fase','Phase targets')}</h3><div data-capacity-checks></div>
+     <label data-capacity-forecast>${t('Previsão opcional de réplicas desejadas no pico','Optional prediction of desired replicas at peak')}
+      <input type="number" min="2" max="6" step="1" inputmode="numeric">
+     </label>
+     <p data-capacity-status role="status"></p>
+     <button type="button" class="pop go" aria-describedby="capacity-status" data-capacity-next></button>
+    </section>
+    <div class="lxTerm card"></div>
+   </div>
+  </section></section>`;
+  const el=selector=>c.querySelector(selector);
+  const heading=el('#capacity-phase'),next=el('[data-capacity-next]'),forecast=el('[data-capacity-forecast]');
+  const status=el('[data-capacity-status]');
+  status.id='capacity-status';
+  function refresh(){
+   const s=run.read();
+   heading.textContent=phases[s.phase];
+   el('[data-capacity-metrics]').innerHTML=metrics(s);
+   el('[data-capacity-checks]').innerHTML=checks(s);
+   forecast.hidden=s.phase!==0;
+   next.textContent=nextLabels[s.phase];
+   next.disabled=s.phase>0&&!s.ok;
+   const message=s.phase===0?t('Você pode iniciar o pico agora ou ajustar os recursos antes.','Start the peak now or tune resources first.'):
+    s.ok?t('Critérios cumpridos. Você pode avançar.','Requirements met. You can advance.'):
+    t('Para avançar, corrija os critérios pendentes acima.','To advance, resolve the unmet requirements above.');
+   if(status.textContent!==message)status.textContent=message;
+  }
+  next.onclick=()=>{
+   const s=run.read();
+   if(s.phase>0&&!s.ok){refresh();return}
+   if(s.phase===0){
+    const input=forecast.querySelector('input');
+    if(!input.reportValidity())return;
+    prediction=input.value;
+   }
+   run.advance();
+   if(run.phase===3){
+    close();
+    const peak=run.history.find(snapshot=>snapshot.phase===1);
+    c.innerHTML=`<section class="lx lxReport"><section class="card" data-capacity-report>
+     ${head(t('Relatório de capacidade','Capacity report'),t('As três fases foram concluídas. Este exercício começa do zero a cada tentativa.','All three phases are complete. Each attempt starts from scratch.'),back)}
+     ${prediction&&peak?`<p>${t('Previsão para o pico','Peak prediction')} <b>${esc(prediction)}</b> · ${t('Réplicas desejadas ao concluir o pico','Desired replicas at the end of peak')} <b>${value(peak.desired)}</b></p>`:''}
+     ${stabilityReport()}
+     ${velocityReport()}
+     ${run.peakEntry&&peak?peakReport(run.peakEntry,peak):''}
+     ${run.history.map(snapshot=>`<section><h2>${phases[snapshot.phase]}</h2>${metrics(snapshot)}${checks(snapshot)}</section>`).join('')}
+     <div class="lxActs"><button class="pop go" data-capacity-retry>${t('Repetir exercício','Retry exercise')}</button></div>
+    </section></section>`;
+    el('[data-capacity-retry]').onclick=()=>{begin();scrollTo(0,0);el('#capacity-phase').focus()};
+    bindStability(el);
+    bindVelocity(el);
+    if(run.peakEntry&&peak)bindPeakExperiment(el,run,peak);
+    const reportHeading=el('[data-capacity-report] h1');
+    reportHeading.tabIndex=-1;
+    reportHeading.focus();
+    return;
+   }
+   refresh();
+   heading.focus();
+  };
+  term=mount(el('.lxTerm'),run.session,{onRun:refresh,onSave:refresh});
+  refresh();
+ }
+ begin();
+}
+
 function open(route){
  close();const c=$('#cert'),[kind,id]=route.split('/');
  if(kind==='exam')exam(c,id);else if(id==='sre')oncall(c);else if(id==='missions'){home(c);const heading=c.querySelector('#lx-missions');heading.tabIndex=-1;heading.focus()}
- else if(missionIds.includes(id))mission(c,id);else if(id&&task(id))practice(c,task(id));else home(c);
+ else if(kind==='lab'&&id==='capacity')capacity(c);else if(missionIds.includes(id))mission(c,id);else if(id&&task(id))practice(c,task(id));else home(c);
 }
 window.LABUI={open,close,draw,weights,suggest,unfinished};
 })();

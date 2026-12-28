@@ -18,6 +18,20 @@ Open **JSONPath in practice** in module 03 to build queries piece by piece, with
 
 Open **Practice → SRE terminal shift** to investigate two alerts in a shared simulated cluster. The [11 incident types](docs/adr/ADR-054-incidentes-plantao.md) form 121 ordered pairs. The second incident starts when you verify the first recovery. Use the optional ten-minute target, inspect both HTTP probes and replay the same pair of faults from the report. The [shift panel](docs/adr/ADR-049-observabilidade-plantao.md) shows the HTTP path and tracks changes separately for each alert. Use the [interactive post-mortem](docs/adr/ADR-051-post-mortem-plantao.md) to review the initial impact and choose a preventive action for each incident. The [local shift history](docs/adr/ADR-052-historico-plantao.md) compares completed attempts and recommends practice based on recurring diagnostic errors. Choose [Adaptive training](docs/adr/ADR-053-treino-adaptativo.md) to select the next pair from local results, or use Start shift for a random draw. See the [terminal shift rules](docs/adr/ADR-043-practical-lab.md#plantão-sre-no-terminal).
 
+The [SRE operations panel](docs/adr/ADR-055-central-operacoes-sre.md) links terminal actions to HTTP observations. Select a node to inspect the path, then use the event slider to compare readings. Enable investigation mode before starting a shift to work without guided hints.
+
+Use the [guided review](docs/adr/ADR-056-revisao-guiada.md) in the report to compare a reading with the previous event or the start of its alert. After reviewing or skipping an alert, open **Show one possible approach** to see a reference strategy.
+
+Choose [Dynamic shift](docs/adr/ADR-057-plantao-dinamico.md) to handle rising memory demand and intermittent connectivity. Advance twice per alert to verify the outcome. Reading and typing do not advance the simulation.
+
+Open [Capacity and HPA in the terminal](docs/adr/ADR-058-capacidade-hpa.md) from Practice to tune checkout resources on a single node. Predict the peak replica count, inspect scheduling events and verify that two replicas remain ready after demand drops. The [peak comparison](docs/adr/ADR-059-comparacao-pico.md) shows what changed during the peak and lets you test alternative requests on a fresh copy of the standard scenario.
+
+Open [HPA stabilization](docs/adr/ADR-060-estabilizacao-hpa.md) in the capacity report to advance the simulated clock by 15 or 60 seconds and compare the current recommendation with the highest recommendation in the five-minute window.
+
+Use [HPA scaling speed](docs/adr/ADR-061-velocidade-hpa.md) in the same report to vary the number of Pods added or removed per minute. Compare a drop at 75 seconds with one at 240 seconds to see how recent additions affect a reversal.
+
+In [Advanced policies](docs/adr/ADR-062-selecao-politicas-hpa.md), combine Pods and Percent in each direction. Compare Max and Min during a reduction or disable one direction and inspect the generated YAML.
+
 ### Autoscaling pilot
 
 Open **07. Extras → Autoscaling Playground → SRE on call** for the simulated checkout incident. Acknowledge the alert, update the team, verify checkout and review the shift report. [ADR-033](docs/adr/ADR-033-sre-shifts.md) tracks seven environments in the random draw and five opt-in previews, together covering all six scenario groups. Select **New shift** to draw a different environment or **Retry environment** to practice the same one. The first pair uses similar checkout alerts to teach when scaling out helps and when it adds pressure to a database. Additional scenarios cover a memory leak, a misrouted Service and a combined CPU and database incident. Five opt-in previews cover zone loss, time-limited spending exceptions, a combined zone and database failure, memory-constrained scheduling and a delayed alert with nine reproducible variants. They stay outside the random draw pending learner feedback.
