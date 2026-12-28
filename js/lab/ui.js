@@ -1106,14 +1106,18 @@ function capacity(c){
   </fieldset>`;
   return `<details class="lxStability" data-velocity>
    <summary>${t('Velocidade de escala do HPA','HPA scaling speed')}</summary>
-   <p>${t('O cenário começa com 2 Pods. O request é de 500 mCPU por Pod, o alvo de CPU é de 60% e o HPA permite de 2 a 6 réplicas. A demanda começa em 1800 mCPU aos 0 s e cai para 300 mCPU. As duas janelas de estabilização são de 0 s.','The scenario starts with 2 Pods. The request is 500 mCPU per Pod, the CPU target is 60%, and the HPA allows 2 to 6 replicas. Demand starts at 1800 mCPU at 0 s and drops to 300 mCPU. Both stabilization windows are 0 s.')}</p>
+   <p>${t('O cenário começa com 2 Pods. O request é de 500 mCPU por Pod, o alvo de CPU é de 60% e o HPA permite de 2 a 6 réplicas. A demanda começa em 1800 mCPU aos 0 s e cai para 300 mCPU. A janela de estabilização de aumento é sempre de 0 s. A de redução começa em 0 s e pode ser ajustada para 300 s.','The scenario starts with 2 Pods. The request is 500 mCPU per Pod, the CPU target is 60%, and the HPA allows 2 to 6 replicas. Demand starts at 1800 mCPU at 0 s and drops to 300 mCPU. The scale-up stabilization window is always 0 s. The scale-down window starts at 0 s and can be set to 300 s.')}</p>
    <div class="lxVelocityControls">
     ${policy(t('Limite de aumento (scaleUp)','Scale-up limit (scaleUp)'),'data-velocity-up',2)}
     ${policy(t('Limite de redução (scaleDown)','Scale-down limit (scaleDown)'),'data-velocity-down',1)}
     <label>${t('Queda da demanda','Demand drop')}
      <select data-velocity-drop><option value="240">240 s</option><option value="75">75 s</option></select>
     </label>
+    <label>${t('Estabilização de redução','Scale-down stabilization')}
+     <select data-velocity-window><option value="0">0 s</option><option value="300">300 s</option></select>
+    </label>
    </div>
+   <p>${t('Com 300 s, a redução considera a maior recomendação na janela. A retenção termina 300 s após a última amostra que registrou essa recomendação alta, independentemente do instante da queda.','With 300 s, scale-down considers the highest recommendation in the window. The hold ends 300 s after the last sample that recorded that high recommendation, regardless of when demand drops.')}</p>
    <details class="lxVelocityAdvanced" data-velocity-advanced>
     <summary>${t('Políticas avançadas (Percent e selectPolicy)','Advanced policies (Percent and selectPolicy)')}</summary>
     <p>${t('A variação percentual usa a base no início da janela e é arredondada para cima. Disabled bloqueia apenas a direção configurada. Alterar qualquer opção reinicia esta simulação.','The percentage change uses the base at the start of the window and rounds up. Disabled blocks only the configured direction. Changing any option resets this simulation.')}</p>
@@ -1126,20 +1130,23 @@ function capacity(c){
      <div><dt>${stabilityLabels[0]}</dt><dd data-velocity-time></dd></div>
      <div><dt>${stabilityLabels[1]}</dt><dd data-velocity-demand></dd></div>
      <div><dt>${stabilityLabels[2]}</dt><dd data-velocity-raw></dd></div>
+     <div hidden><dt>${t('Recomendação estabilizada','Stabilized recommendation')}</dt><dd data-velocity-stabilized></dd></div>
      <div><dt>${t('Base no início da janela','Base at window start')}</dt><dd data-velocity-base></dd></div>
      <div><dt>${stabilityLabels[3]}</dt><dd data-velocity-applied></dd></div>
     </dl>
     <p data-velocity-status></p>
+    <p data-velocity-cause hidden></p>
     <p data-velocity-decision hidden></p>
    </div>
    <div class="lxActs">
     <button type="button" class="pop go" data-velocity-step="15">+15 s</button>
     <button type="button" class="pop go" data-velocity-step="60">+60 s</button>
+    <button type="button" class="pop go" data-velocity-next hidden>${t('Próxima mudança','Next change')}</button>
     <button type="button" class="pop" data-velocity-reset>${t('Reiniciar','Reset')}</button>
    </div>
    <details><summary>${t('Como calcular a base da janela?','How do you calculate the window base?')}</summary>
-   <p>${t('Para encontrar a base comum às duas direções, subtraia das réplicas atuais as adicionadas nos últimos 60 s e some as removidas no mesmo período. Com queda aos 75 s e limites de +2/−1, o HPA passa de 6 para 3 réplicas. A base é 4, pois 2 réplicas foram adicionadas aos 60 s, e a política permite reduzir 1 a partir dessa base.','To find the shared base, subtract replicas added in the last 60 s from the current count and add back replicas removed in the same period. With a drop at 75 s and +2/−1 limits, the HPA goes from 6 to 3 replicas. The base is 4 because 2 replicas were added at 60 s, and the policy allows a reduction of 1 from that base.')}</p></details>
-   <table>
+   <p>${t('Para encontrar a base comum às duas direções, subtraia das réplicas atuais as adicionadas nos últimos 60 s e some as removidas no mesmo período. Com estabilização de redução em 0 s, queda aos 75 s e limites de +2/−1, o HPA passa de 6 para 3 réplicas. A base é 4, pois 2 réplicas foram adicionadas aos 60 s, e a política permite reduzir 1 a partir dessa base.','To find the shared base, subtract replicas added in the last 60 s from the current count and add back replicas removed in the same period. With scale-down stabilization set to 0 s, a drop at 75 s and +2/−1 limits, the HPA goes from 6 to 3 replicas. The base is 4 because 2 replicas were added at 60 s, and the policy allows a reduction of 1 from that base.')}</p></details>
+   <table class="lxVelocityHistory">
     <caption>${t('Histórico de mudanças','Change history')}</caption>
     <thead><tr>${[stabilityLabels[0],stabilityLabels[1],t('Instantânea','Instant'),'Base',t('Aplicadas','Applied')].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead>
     <tbody data-velocity-history></tbody>
@@ -1154,12 +1161,35 @@ function capacity(c){
  function bindVelocity(el){
   const details=el('[data-velocity]');
   const fields=Object.fromEntries(
-   ['up','down','drop','up-percent','down-percent','up-select','down-select',
-    'time','demand','raw','base','applied','status','decision','history','yaml']
+   ['up','down','drop','window','next','up-percent','down-percent','up-select','down-select',
+    'time','demand','raw','stabilized','base','applied','status','cause','decision','history','yaml']
     .map(name=>[name,details.querySelector(`[data-velocity-${name}]`)])
   );
   const steps=details.querySelectorAll('[data-velocity-step]');
-  let simulation,advanced;
+  let simulation,advanced,stabilizationActive;
+
+  function causeLabel(cause){
+   return {
+    stabilization:t('Estabilização','Stabilization'),
+    rate:t('Limite de velocidade','Rate limit'),
+    disabled:t('Direção bloqueada','Direction disabled'),
+    none:t('Sem restrição','No restriction')
+   }[cause];
+  }
+
+  function causeText(state){
+   switch(state.cause){
+    case 'stabilization':
+     return t(`A recomendação alta mantém a escala até o instante ${state.expires} s.`,
+      `The high recommendation holds the current scale until ${state.expires} s.`);
+    case 'rate':
+     return t('A política de velocidade limita a mudança neste instante.','The rate policy limits the change at this point.');
+    case 'disabled':
+     return t('Disabled bloqueia a mudança nesta direção.','Disabled blocks changes in this direction.');
+    default:
+     return t('Nenhuma restrição limita a recomendação neste instante.','No restriction limits the recommendation at this point.');
+   }
+  }
 
   function decision(state){
    const {direction,base,podsDelta,percentDelta,selectedDelta,selection,winner,applied}=state;
@@ -1189,9 +1219,20 @@ function capacity(c){
     difference>0?
      t(`Excesso frente à meta de réplicas: ${difference}.`,`Replica surplus relative to target: ${difference}.`):
      t('As réplicas aplicadas atingem a meta.','Applied replicas match the target.');
-   fields.decision.hidden=!advanced;
-   fields.decision.textContent=advanced?decision(state):'';
-   fields.history.innerHTML=state.history.map(row=>`<tr><th scope="row">${row.seconds} s</th><td>${row.demand} mCPU</td><td>${row.raw}</td><td>${row.base}</td><td>${row.applied}</td></tr>`).join('');
+   fields.stabilized.parentElement.hidden=!stabilizationActive;
+   fields.stabilized.textContent=stabilizationActive?value(state.stabilized):'';
+   fields.cause.hidden=!stabilizationActive;
+   fields.cause.textContent=stabilizationActive?causeText(state):'';
+   const showDecision=advanced&&state.cause!=='stabilization';
+   fields.decision.hidden=!showDecision;
+   fields.decision.textContent=showDecision?decision(state):'';
+   fields.history.innerHTML=state.history.map(row=>{
+    const stabilized=stabilizationActive?`<small>${t('Estab.','Stab.')} ${row.stabilized}</small>`:'';
+    const cause=stabilizationActive?`<small>${causeLabel(row.cause)}${row.cause==='stabilization'?t(` até ${row.expires} s`,` until ${row.expires} s`):''}</small>`:'';
+    return `<tr><th scope="row">${row.seconds} s</th><td>${row.demand} mCPU</td><td>${row.raw}${stabilized}</td><td>${row.base}</td><td>${row.applied}${cause}</td></tr>`;
+   }).join('');
+   fields.next.hidden=!stabilizationActive;
+   fields.next.disabled=state.done;
    for(const step of steps)step.disabled=state.done;
   }
 
@@ -1202,6 +1243,8 @@ function capacity(c){
     select:fields[`${direction}-select`].value
    }]));
    advanced=Object.values(options).some(({percent,select})=>percent!==0||select!=='Max');
+   options.windowSeconds=Number(fields.window.value);
+   stabilizationActive=options.windowSeconds>0;
    simulation=LAB.capacity.velocity(up,down,drop,options);
    fields.yaml.textContent=globalThis.jsyaml.dump({behavior:simulation.behavior});
    render(simulation.read());
@@ -1212,6 +1255,13 @@ function capacity(c){
   for(const step of steps)step.onclick=()=>{
    if(!simulation)reset();
    render(simulation.step(Number(step.dataset.velocityStep)));
+  };
+  fields.next.onclick=()=>{
+   if(!simulation)reset();
+   let state=simulation.read();
+   const historyLength=state.history.length;
+   while(!state.done&&state.history.length===historyLength)state=simulation.step(15);
+   render(state);
   };
   details.querySelector('[data-velocity-reset]').onclick=reset;
  }
@@ -1295,6 +1345,135 @@ function capacity(c){
   };
  }
 
+ function startDrill(){
+  const cases=[
+   ['metric',t('CPU sem request','Missing CPU request'),t('Sem request de CPU por Pod, o HPA não conseguiu calcular a utilização relativa à meta de 60%.','Without a CPU request per Pod, the HPA could not calculate utilization relative to the 60% target.')],
+   ['memory',t('Memória insuficiente para agendar Pods','Insufficient memory to schedule Pods'),t('O request de 3 GiB por Pod excedeu a memória disponível no nó para as novas réplicas. Dois Pods ficaram em Pending.','The 3 GiB request per Pod exceeded the memory available on the node for the new replicas. Two Pods stayed Pending.')],
+   ['ceiling',t('Limite de réplicas atingido com CPU acima da meta','Replica ceiling reached with CPU above target'),t('Com request de 100 mCPU por Pod, seis réplicas prontas ainda ficaram acima da meta de CPU. O HPA já estava no máximo de seis.','With a request of 100 mCPU per Pod, six ready replicas were still above the CPU target. The HPA was already at its maximum of six.')]
+  ];
+  for(let i=cases.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));
+   [cases[i],cases[j]]=[cases[j],cases[i]];
+  }
+  let index=0,score=0,hypothesis='';
+  const el=selector=>c.querySelector(selector);
+  const drillTitle=t('Diagnóstico de incidentes do HPA','HPA incident diagnosis');
+  const backButton=()=>`<button type="button" class="pop" data-hpa-back>${t('Voltar ao exercício','Back to exercise')}</button>`;
+  const snapshot=(label,state)=>`<section class="lxPeakCard"><h3>${label}</h3><dl>
+   ${pods.map(([key,name])=>metric(name,state[key])).join('')}
+   ${metric(t('Utilização de CPU','CPU utilization'),state.utilization,'%')}
+   ${metric(t('Request de CPU','CPU request'),state.requestCpu,' mCPU')}
+   ${metric(t('Request de memória','Memory request'),state.requestMi,' MiB')}
+  </dl></section>`;
+
+  function render(content){
+   close();
+   c.innerHTML=`<section class="lx lxCapacity lxHpaDrill"><section class="card">
+    ${head(drillTitle,'',back)}${content}
+   </section></section>`;
+   el('[data-hpa-back]').onclick=()=>{begin();el('[data-hpa-drill]').focus()};
+   const heading=el('h1');
+   heading.tabIndex=-1;
+   scrollTo(0,0);
+   heading.focus();
+  }
+
+  function summary(){
+   render(`<section data-hpa-result>
+    <h2>${t('Resumo da rodada','Round summary')}</h2>
+    <p>${t('Diagnósticos corretos','Correct diagnoses')} <strong>${score}/3</strong></p>
+    <div class="lxActs">
+     <button type="button" class="pop go" data-hpa-repeat>${t('Repetir rodada','Repeat round')}</button>
+     ${backButton()}
+    </div>
+   </section>`);
+   el('[data-hpa-repeat]').onclick=startDrill;
+  }
+
+  function showResult(initial,{choice,correct,current}){
+   if(correct)score++;
+   const choiceLabel=cases.find(([id])=>id===choice)[1];
+   render(`<section data-hpa-result>
+    <h2>${t('Incidente recuperado','Incident recovered')}</h2>
+    <p>${cases[index][2]}</p>
+    <p>${t('Primeira hipótese','First hypothesis')} <strong>${choiceLabel}</strong></p>
+    <p>${t('Diagnóstico','Diagnosis')} <strong>${correct?t('Correto','Correct'):t('Incorreto','Incorrect')}</strong></p>
+    <div class="lxPeakGrid">
+     ${snapshot(t('Estado inicial','Initial state'),initial)}
+     ${snapshot(t('Após a recuperação','After recovery'),current)}
+    </div>
+    <div class="lxActs">
+     <button type="button" class="pop go" data-hpa-next>${index+1<cases.length?t('Próximo incidente','Next incident'):t('Ver resumo','View summary')}</button>
+     ${backButton()}
+    </div>
+   </section>`);
+   el('[data-hpa-next]').onclick=()=>{
+    index++;
+    hypothesis='';
+    if(index<cases.length)showCase();
+    else summary();
+   };
+  }
+
+  function showCase(){
+   const run=LAB.capacity.incident(cases[index][0],LANG);
+   const choices=['metric','memory','ceiling'].map(id=>cases.find(([key])=>key===id));
+   render(`<h2>${t('Incidente','Incident')} ${index+1}/3</h2>
+    <p>${t('O checkout no namespace shop precisa atender a 1200 mCPU. Investigue o cluster pelo terminal e registre sua hipótese antes de corrigir os recursos.','Checkout in the shop namespace needs to serve 1200 mCPU. Investigate the cluster in the terminal and submit your hypothesis before adjusting resources.')}</p>
+    <ul class="lxRules">
+     <li>${criteria.hpa}</li>
+     <li>${criteria.resources}</li>
+     <li>${criteria.available}</li>
+     <li>${loadGoals[1]}</li>
+    </ul>
+    <details><summary>${t('Consultas para investigar','Investigation queries')}</summary>
+     <ul class="lxRules">
+      <li><code>kubectl -n shop get deploy,pods,hpa</code></li>
+      <li><code>kubectl -n shop describe hpa checkout</code></li>
+      <li><code>kubectl -n shop describe deployment checkout</code></li>
+      <li><code>kubectl -n shop describe pods</code></li>
+      <li><code>kubectl describe node node-1</code></li>
+     </ul>
+    </details>
+    <div class="lxCapacityWork">
+     <section class="lxHpaPanel">
+      <form>
+       <label>${t('Sua hipótese sobre a causa original','Your hypothesis about the original cause')}
+        <select data-hpa-choice required>
+         <option value="">${t('Selecione uma hipótese','Select a hypothesis')}</option>
+         ${choices.map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}
+        </select>
+       </label>
+       <p>${t('A primeira hipótese enviada vale para a pontuação. Você pode verificar a recuperação várias vezes.','Your first submitted hypothesis counts toward the score. You can check recovery multiple times.')}</p>
+       <button type="submit" class="pop go" data-hpa-verify>${t('Verificar incidente','Check incident')}</button>
+      </form>
+      <p data-hpa-status role="status"></p>
+      <div class="lxActs">
+       <button type="button" class="pop" data-hpa-restart>${t('Recomeçar caso','Restart case')}</button>
+       ${backButton()}
+      </div>
+     </section>
+     <div class="lxTerm card"></div>
+    </div>`);
+   const choice=el('[data-hpa-choice]'),status=el('[data-hpa-status]');
+   choice.value=hypothesis;
+   choice.disabled=Boolean(hypothesis);
+   choice.form.onsubmit=event=>{
+    event.preventDefault();
+    if(!choices.some(([id])=>id===choice.value))return;
+    const result=run.verify(choice.value);
+    hypothesis=result.choice;
+    choice.disabled=true;
+    if(result.recovered){showResult(run.initial,result);return}
+    status.textContent=t('Hipótese registrada. Recuperação pendente. Compare o estado atual do HPA, do Deployment e dos Pods com as metas. Consulte os eventos para orientar a próxima mudança.','Hypothesis recorded. Recovery is pending. Compare the current HPA, Deployment, and Pod state with the targets. Check events to guide your next change.');
+   };
+   el('[data-hpa-restart]').onclick=showCase;
+   term=mount(el('.lxTerm'),run.session);
+  }
+
+  showCase();
+ }
+
  function begin(){
   close();
   const run=LAB.capacity.start(LANG);
@@ -1302,6 +1481,8 @@ function capacity(c){
   c.innerHTML=`<section class="lx lxCapacity"><section class="card">
    ${head(title,t('Dimensione checkout no namespace shop para uma carga de 300 → 1200 → 300 mCPU.','Size checkout in the shop namespace for a load of 300 → 1200 → 300 mCPU.'),back)}
    <p>${t('Escala horizontal muda o número de Pods. O HPA usa o request de CPU como referência. Ajuste vertical muda a CPU e a memória por Pod. O agendador usa os requests para decidir se os Pods cabem no node-1.','Horizontal scaling changes the number of Pods. The HPA uses the CPU request as its reference. Vertical tuning changes CPU and memory per Pod. The scheduler uses requests to determine whether Pods fit on node-1.')}</p>
+   <div class="lxActs"><button type="button" class="pop" data-hpa-drill>${t('Diagnosticar incidentes do HPA','Diagnose HPA incidents')}</button>
+    <small>${t('Treino de três incidentes. Ao voltar, este exercício recomeça do zero.','Practice three incidents. Returning here starts a fresh exercise.')}</small></div>
    <details><summary>${t('Dicas de investigação','Investigation hints')}</summary>
     <ul class="lxRules">
      <li><code>kubectl -n shop get deploy,pods,hpa</code></li>
@@ -1325,6 +1506,7 @@ function capacity(c){
    </div>
   </section></section>`;
   const el=selector=>c.querySelector(selector);
+  el('[data-hpa-drill]').onclick=startDrill;
   const heading=el('#capacity-phase'),next=el('[data-capacity-next]'),forecast=el('[data-capacity-forecast]');
   const status=el('[data-capacity-status]');
   status.id='capacity-status';

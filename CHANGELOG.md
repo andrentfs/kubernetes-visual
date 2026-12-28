@@ -5,6 +5,8 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Practical lab
+- Diagnose three shuffled HPA incidents in the terminal. Compare the original symptoms with the repaired checkout and review your first diagnosis separately from recovery.
+- The HPA scaling speed panel now offers a 300-second scale-down stabilization window. Jump to the next change and see whether stabilization, a rate limit or a disabled direction is holding the replica count.
 - Advanced HPA policies let learners compare Pods and Percent limits, choose Max, Min or Disabled separately for each direction, and inspect the selected change and matching YAML.
 - In the capacity report, choose separate HPA scale-up and scale-down limits, try an early traffic drop and inspect the matching behavior YAML. The demo disables stabilization to isolate scaling speed.
 - The capacity report now includes an optional HPA stabilization demo. Step through two traffic peaks and see why a smaller peak keeps three replicas after the recommendation for four expires.

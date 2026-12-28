@@ -1129,3 +1129,88 @@ for(const lang of ['pt','en'])test('ADR-062 · seleção por direção e YAML em
   await expect(field('decision')).toContainText('scaleUp');
   expect(errors).toEqual([]);
 });
+
+for(const lang of ['pt','en'])test('ADR-063 · estabilização antes da velocidade e do bloqueio · '+lang,async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/lab/capacity',lang);
+  await ready(page);
+  await type(page,'k set resources deploy checkout -n shop --requests=cpu=500m,memory=256Mi --limits=cpu=1,memory=512Mi');
+  for(let i=0;i<3;i++)await page.locator('[data-capacity-next]').click();
+  const panel=page.locator('[data-velocity]'),field=name=>panel.locator('[data-velocity-'+name+']');
+  await panel.locator(':scope > summary').press('Enter');
+  await expect(field('window')).toHaveValue('0');
+  await field('drop').selectOption('75');
+  await field('up').selectOption('1');
+  await field('window').selectOption('300');
+  const next=field('next');
+  await next.press('Enter');
+  await next.click();
+  await expect(field('time')).toHaveText('75 s');
+  await expect(field('raw')).toHaveText('2');
+  await expect(field('stabilized')).toHaveText('4');
+  await expect(field('applied')).toHaveText('4');
+  await expect(field('cause')).toContainText('360');
+  await next.click();
+  await expect(field('time')).toHaveText('360 s');
+  await expect(field('stabilized')).toHaveText('2');
+  await expect(field('applied')).toHaveText('3');
+  await next.click();
+  await expect(field('applied')).toHaveText('2');
+  await next.click();
+  await expect(next).toBeDisabled();
+  await field('advanced').locator('summary').click();
+  await field('down-select').selectOption('Disabled');
+  await next.click();
+  await next.click();
+  await expect(field('cause')).toContainText('360');
+  await next.click();
+  await expect(field('applied')).toHaveText('4');
+  await expect(field('cause')).toContainText('Disabled');
+  await panel.locator('.lxVelocityYaml summary').click();
+  const config=()=>field('yaml').evaluate(el=>window.jsyaml.load(el.textContent).behavior);
+  expect((await config()).scaleDown.stabilizationWindowSeconds).toBe(300);
+  expect((await config()).scaleUp.stabilizationWindowSeconds).toBe(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await field('window').selectOption('0');
+  await expect(field('time')).toHaveText('0 s');
+  await expect(next).toBeHidden();
+  expect((await config()).scaleDown.stabilizationWindowSeconds).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+for(const lang of ['pt','en'])test('ADR-064 · três alertas de HPA no terminal · '+lang,async({page})=>{
+  if(lang==='en')await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/lab/capacity',lang);
+  await ready(page);
+  const field=name=>page.locator('[data-hpa-'+name+']');
+  await field('drill').press('Enter');
+  const cases=new Set();
+  for(let i=0;i<3;i++){
+    await ready(page);
+    if(i===0)await field('restart').click();
+    await type(page,'k get hpa -n shop');
+    const log=page.locator('.lxLog');
+    await expect(log).toContainText('checkout');
+    const output=await log.innerText();
+    const id=output.includes('<unknown>')?'metric':output.includes('120%')?'memory':'ceiling';
+    cases.add(id);
+    if(id==='memory'){
+      await type(page,'k get events -n shop');
+      await expect(log).toContainText('Insufficient memory');
+    }
+    await field('choice').selectOption(id);
+    await field('verify').click();
+    await expect(field('choice')).toBeDisabled();
+    await expect(field('result')).toHaveCount(0);
+    await type(page,'k set resources deploy checkout -n shop --requests=cpu=500m,memory=256Mi --limits=cpu=1,memory=512Mi');
+    await field('verify').click();
+    await expect(field('result')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await field('next').click();
+  }
+  expect(cases.size).toBe(3);
+  await expect(field('result')).toContainText('3/3');
+  await field('back').click();
+  await expect(page.locator('[data-capacity-forecast]')).toBeVisible();
+  expect(errors).toEqual([]);
+});

@@ -6,6 +6,8 @@ O índice resume o estado observado no repositório. A última coluna aponta par
 
 ## Debates entre modelos
 
+- [28/12/2026 · Diagnóstico de incidentes do HPA](ADR-064-diagnostico-hpa.md) — primeira hipótese e recuperação do checkout em três alertas.
+- [27/12/2026 · Estabilização e velocidade do HPA](ADR-063-hpa-integrado.md) — como identificar a regra que restringe a redução.
 - [27/12/2026 · Políticas percentuais e seleção no HPA](ADR-062-selecao-politicas-hpa.md) — escolha entre Pods e Percent por direção.
 - [27/12/2026 · Velocidade de escala do HPA](ADR-061-velocidade-hpa.md) — limites de subida e descida com base comum de 60 segundos.
 - [27/12/2026 · Estabilização do HPA](ADR-060-estabilizacao-hpa.md) — dois picos e a redução de réplicas em uma janela móvel.
@@ -90,3 +92,5 @@ Para avaliar os pilotos, use o [roteiro de validação](../VALIDACAO-LOCAL.md). 
 | [060 Estabilização do HPA](ADR-060-estabilizacao-hpa.md) | Demonstração opcional da redução de réplicas com relógio manual. | [Motor](../../js/lab/capacity.js) · [Testes](../../tests/unit/lab.test.mjs) |
 | [061 Velocidade de escala do HPA](ADR-061-velocidade-hpa.md) | Políticas por número de Pods e inversão de carga. | [Motor](../../js/lab/capacity.js) · [Testes](../../tests/unit/lab.test.mjs) |
 | [062 Seleção de políticas no HPA](ADR-062-selecao-politicas-hpa.md) | Max, Min e Disabled com limites em Pods e percentual. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
+| [063 HPA integrado](ADR-063-hpa-integrado.md) | Recomendação instantânea, estabilização e políticas de velocidade. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
+| [064 Diagnóstico do HPA](ADR-064-diagnostico-hpa.md) | Três incidentes independentes no terminal. | [Motor](../../js/lab/capacity.js) · [Testes](../../tests/e2e/lab.spec.mjs) |

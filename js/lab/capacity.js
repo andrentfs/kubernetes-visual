@@ -12,7 +12,7 @@ function quantity(value,unit){
  return Number.isFinite(amount)?amount:null;
 }
 
-function start(lang='en',now=Date.now){
+function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:{memory:'3Gi'}}){
  const session=LAB.session({seed:'capacity',lang,now});
  const {C}=session;
  let phase=0,peakEntry=null,peakLimits;
@@ -40,7 +40,7 @@ function start(lang='en',now=Date.now){
    replicas:2,selector:{matchLabels:{app:name}},strategy:{type:'Recreate'},
    template:{metadata:{labels:{app:name}},spec:{
     nodeSelector:{[hostname]:nodeName},
-    containers:[{name,image,resources:{requests:{memory:'3Gi'},limits:{memory:'3Gi'}}}]
+    containers:[{name,image,resources}]
    }}
   }});
   C.create({apiVersion:'autoscaling/v2',kind:'HorizontalPodAutoscaler',metadata:{namespace,name},spec:{
@@ -110,6 +110,29 @@ function start(lang='en',now=Date.now){
 
  return {session,read,advance,experiment,get peakEntry(){return peakEntry},get phase(){return phase},history};
 }
+function incident(id,lang='en',now=Date.now){
+ const resourcesById=new Map([
+  ['metric',{requests:{memory:'256Mi'},limits:{memory:'512Mi'}}],
+  ['memory',{requests:{cpu:'500m',memory:'3Gi'},limits:{cpu:'1',memory:'3Gi'}}],
+  ['ceiling',{requests:{cpu:'100m',memory:'256Mi'},limits:{cpu:'1',memory:'512Mi'}}]
+ ]);
+ if(!resourcesById.has(id))throw new RangeError('Invalid capacity incident');
+
+ // Inicie com os recursos do incidente para não gerar um rollout artificial nos eventos.
+ const run=start(lang,now,resourcesById.get(id));
+ run.advance();
+
+ let firstChoice;
+ function verify(choice){
+  if(!resourcesById.has(choice))throw new RangeError('Invalid incident hypothesis');
+  firstChoice??=choice;
+  const current=run.read();
+  return {choice:firstChoice,correct:firstChoice===id,recovered:current.ok,current};
+ }
+
+ return {session:run.session,initial:run.peakEntry,read:run.read,verify};
+}
+
 // ADR-060/061: o botão de 60 s também processa as três leituras intermediárias.
 function timeline(end,sample){
  const tick=15,history=[];
@@ -129,16 +152,19 @@ function timeline(end,sample){
  return {read,step};
 }
 
+function strongestRecommendation(samples,seconds,raw,windowSeconds){
+ while(samples.length&&samples[0].seconds<=seconds-windowSeconds)samples.shift();
+ samples.push({seconds,raw});
+ return samples.reduce((best,entry)=>entry.raw>=best.raw?entry:best);
+}
+
 function stabilization(){
  const windowSeconds=300,end=540;
  const samples=[];
  function sample(seconds,current,history){
   const demand=seconds===0?1200:seconds===240?900:300;
   const raw=Math.min(6,Math.max(2,LAB.cpuDemandReplicas(demand,500,60)));
-  const latest={seconds,raw};
-  if(samples.length&&samples[0].seconds<=seconds-windowSeconds)samples.shift();
-  samples.push(latest);
-  const strongest=samples.reduce((best,entry)=>entry.raw>=best.raw?entry:best);
+  const strongest=strongestRecommendation(samples,seconds,raw,windowSeconds);
   const applied=strongest.raw,source=strongest.seconds;
   if(!current||demand!==current.demand||raw!==current.raw||applied!==current.applied){
    history.push({seconds,demand,raw,applied});
@@ -152,7 +178,12 @@ function velocity(up=2,down=1,drop=240,options={}){
  if(![1,2,4].includes(up)||![1,2,4].includes(down)||![75,240].includes(drop)){
   throw new RangeError('Invalid scaling limit or demand drop time');
  }
- const windowSeconds=60,end=drop+180;
+ const {windowSeconds=0}=options;
+ if(![0,300].includes(windowSeconds))throw new RangeError('Invalid scale-down stabilization window');
+ // A última amostra alta antecede a queda em um passo. Depois da primeira
+ // redução, o caso mais lento ainda precisa de três períodos para voltar a 2.
+ const periodSeconds=60;
+ const end=drop+Math.max(0,windowSeconds-15)+3*periodSeconds;
  function policy(pods,{percent=0,select='Max'}={}){
   if(![0,25,50,100].includes(percent)||!['Max','Min','Disabled'].includes(select)){
    throw new RangeError('Invalid scaling percentage or policy selection');
@@ -160,22 +191,25 @@ function velocity(up=2,down=1,drop=240,options={}){
   return {pods,percent,select};
  }
  const rules={up:policy(up,options.up),down:policy(down,options.down)};
- function behaviorFor({pods,percent,select}){
-  const policies=[{type:'Pods',value:pods,periodSeconds:windowSeconds}];
-  if(percent)policies.push({type:'Percent',value:percent,periodSeconds:windowSeconds});
-  return {stabilizationWindowSeconds:0,selectPolicy:select,policies};
+ function behaviorFor({pods,percent,select},stabilizationWindowSeconds=0){
+  const policies=[{type:'Pods',value:pods,periodSeconds}];
+  if(percent)policies.push({type:'Percent',value:percent,periodSeconds});
+  return {stabilizationWindowSeconds,selectPolicy:select,policies};
  }
- const behavior={scaleUp:behaviorFor(rules.up),scaleDown:behaviorFor(rules.down)};
- const events=[];
+ const behavior={scaleUp:behaviorFor(rules.up),scaleDown:behaviorFor(rules.down,windowSeconds)};
+ const events=[],samples=[];
  function sample(seconds,current,history){
   const demand=seconds<drop?1800:300;
   const raw=Math.min(6,Math.max(2,LAB.cpuDemandReplicas(demand,500,60)));
   const actual=current?.applied??2;
-  while(events.length&&events[0].seconds<=seconds-windowSeconds)events.shift();
+  const strongest=windowSeconds?strongestRecommendation(samples,seconds,raw,windowSeconds):null;
+  const stabilized=strongest&&raw<actual?Math.min(actual,strongest.raw):raw;
+  const expires=stabilized>raw?strongest.seconds+windowSeconds:null;
+  while(events.length&&events[0].seconds<=seconds-periodSeconds)events.shift();
   // As duas direções usam a escala anterior aos eventos da janela.
   const base=actual-events.reduce((sum,event)=>sum+event.delta,0);
   let applied=actual;
-  const direction=raw>actual?'up':raw<actual?'down':null;
+  const direction=stabilized>actual?'up':stabilized<actual?'down':null;
   let podsDelta=null,percentDelta=null,selectedDelta=null,selection=null,winner=null;
   if(direction){
    const {pods,percent,select}=rules[direction];
@@ -194,17 +228,19 @@ function velocity(up=2,down=1,drop=240,options={}){
      if(podsDelta===percentDelta)winner='tie';
      else if(selectedDelta===percentDelta)winner='Percent';
     }
-    if(direction==='up')applied=Math.min(raw,Math.max(actual,base+selectedDelta));
-    else applied=Math.max(raw,Math.min(actual,base-selectedDelta));
+    if(direction==='up')applied=Math.min(stabilized,Math.max(actual,base+selectedDelta));
+    else applied=Math.max(stabilized,Math.min(actual,base-selectedDelta));
    }
   }
   if(applied!==actual)events.push({seconds,delta:applied-actual});
-  const snapshot={seconds,demand,raw,applied,base,direction,podsDelta,percentDelta,selectedDelta,selection,winner};
-  if(!current||demand!==current.demand||applied!==actual)history.push(snapshot);
+  const cause=expires!==null?'stabilization':selection==='Disabled'?'disabled':applied!==stabilized?'rate':'none';
+  const snapshot={seconds,demand,raw,applied,base,direction,podsDelta,percentDelta,selectedDelta,selection,winner,stabilized,cause,expires};
+  if(!current||demand!==current.demand||applied!==actual||
+     (windowSeconds&&(cause!==current.cause||stabilized!==current.stabilized)))history.push(snapshot);
   return {...snapshot,done:seconds===end};
  }
 
  return {...timeline(end,sample),behavior};
 }
-LAB.capacity={start,stabilization,velocity};
+LAB.capacity={start,incident,stabilization,velocity};
 })();

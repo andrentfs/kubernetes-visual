@@ -989,3 +989,107 @@ test('ADR-062 · políticas exportadas, validação e isolamento das opções',(
     assert.throws(()=>LAB.capacity.velocity(1,1,75,{down}),{name:'RangeError'});
   }
 });
+
+test('ADR-063 · a estabilização segura a escala alcançada sem criar réplicas após a queda',()=>{
+  const demo=LAB.capacity.velocity(1,1,75,{windowSeconds:300});
+  assert.equal(demo.behavior.scaleUp.stabilizationWindowSeconds,0);
+  assert.equal(demo.behavior.scaleDown.stabilizationWindowSeconds,300);
+  assert.equal(demo.step(60).applied,4);
+  for(let t=75;t<360;t+=15){
+    const s=demo.step(15);
+    assert.equal(s.raw,2);
+    assert.equal(s.stabilized,4);
+    assert.equal(s.applied,4);
+    assert.equal(s.expires,360);
+    assert.equal(s.cause,'stabilization');
+    assert.equal(s.direction,null);
+    assert.equal(s.winner,null);
+  }
+  const release=demo.step(15);
+  assert.equal(release.base,4);
+  assert.equal(release.stabilized,2);
+  assert.equal(release.applied,3);
+  assert.equal(release.cause,'rate');
+  assert.equal(release.expires,null);
+  assert.equal(demo.step(60).applied,2);
+  assert.throws(()=>LAB.capacity.velocity(2,1,75,{windowSeconds:60}),{name:'RangeError'});
+});
+
+test('ADR-063 · retenção antes de Max, Min ou Disabled, mesmo se a escala não mudar',()=>{
+  for(const [select,applied,cause] of [['Max',3,'rate'],['Min',5,'rate'],['Disabled',6,'disabled']]){
+    const demo=LAB.capacity.velocity(2,1,240,{windowSeconds:300,down:{percent:50,select}});
+    for(let i=0;i<4;i++)demo.step(60);
+    assert.equal(demo.read().cause,'stabilization');
+    assert.equal(demo.read().expires,525);
+    for(let i=0;i<4;i++)demo.step(60);
+    demo.step(15);
+    assert.equal(demo.step(15).cause,'stabilization');
+    const s=demo.step(15);
+    assert.equal(s.applied,applied);
+    assert.equal(s.cause,cause);
+    assert.equal(s.history.at(-1).seconds,525);
+    assert.equal(s.history.at(-1).cause,cause);
+  }
+  const blocked=LAB.capacity.velocity(2,1,75,{windowSeconds:300,up:{select:'Disabled'}});
+  assert.equal(blocked.read().cause,'disabled');
+  blocked.step(60);
+  assert.equal(blocked.step(15).cause,'none');
+});
+
+test('ADR-063 · equivalência de relógios e janela zero nas 18 configurações originais',()=>{
+  for(const up of [1,2,4])for(const down of [1,2,4])for(const drop of [75,240]){
+    const original=LAB.capacity.velocity(up,down,drop);
+    const zero=LAB.capacity.velocity(up,down,drop,{windowSeconds:0});
+    const fast=LAB.capacity.velocity(up,down,drop,{windowSeconds:300});
+    const slow=LAB.capacity.velocity(up,down,drop,{windowSeconds:300});
+    for(let i=0;i<12;i++){
+      assert.deepEqual(original.step(60),zero.step(60));
+      for(let j=0;j<4;j++)slow.step(15);
+      assert.deepEqual(fast.step(60),slow.read());
+    }
+    assert.equal(fast.read().seconds,drop+465);
+    assert.equal(fast.read().applied,2);
+    assert.equal(fast.read().done,true);
+  }
+});
+
+test('ADR-064 · três diagnósticos distintos no pico e diferentes correções válidas',()=>{
+  for(const [id,cpu,desired,ready,utilization] of [
+    ['metric',500,2,2,null],['memory',400,4,2,120],['ceiling',750,6,6,200]
+  ]){
+    const drill=LAB.capacity.incident(id);
+    const initial=drill.initial;
+    assert.equal(initial.phase,1);
+    assert.equal(initial.demand,1200);
+    assert.equal(initial.desired,desired);
+    assert.equal(initial.ready,ready);
+    assert.equal(initial.pending,desired-ready);
+    assert.equal(initial.utilization,utilization);
+    assert.equal(drill.verify(id).correct,true);
+    assert.equal(drill.verify(id).recovered,false);
+    if(id==='metric')assert.match(capacityExec(drill,'get hpa'),/<unknown>\/60%/);
+    if(id==='memory')assert.match(capacityExec(drill,'get events'),/Insufficient memory/);
+    if(id==='ceiling')assert.match(capacityExec(drill,'get hpa'),/200%\/60%/);
+    capacityExec(drill,capacityResources(cpu));
+    const result=drill.verify(id);
+    assert.equal(result.recovered,true);
+    assert.equal(result.current.phase,1);
+    assert.equal(result.current.ready,Math.ceil(2000/cpu));
+    assert.equal(drill.initial.ok,false);
+  }
+});
+
+test('ADR-064 · hipótese fixa, reparo independente e sessões isoladas',()=>{
+  assert.throws(()=>LAB.capacity.incident('invalid'),{name:'RangeError'});
+  const drill=LAB.capacity.incident('ceiling'),other=LAB.capacity.incident('ceiling');
+  assert.throws(()=>drill.verify(''),{name:'RangeError'});
+  assert.equal(drill.verify('memory').correct,false);
+  capacityExec(drill,capacityResources(500));
+  const result=drill.verify('ceiling');
+  assert.equal(result.choice,'memory');
+  assert.equal(result.correct,false);
+  assert.equal(result.recovered,true);
+  assert.equal(other.verify('ceiling').recovered,false);
+  capacityExec(drill,'delete hpa checkout');
+  assert.equal(drill.verify('memory').recovered,false);
+});

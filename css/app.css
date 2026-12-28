@@ -1569,6 +1569,14 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 [data-capacity-next]:disabled{opacity:.65;cursor:default}
 [data-capacity-next],[data-capacity-retry]{min-height:44px;white-space:normal}
 [data-capacity-panel] :focus-visible,[data-capacity-report] :focus-visible{outline:2px solid var(--k8s);outline-offset:2px}
+.lxHpaDrill{overflow-wrap:anywhere}
+.lxHpaPanel{min-width:0;padding:12px;border:1px solid var(--line2);border-radius:9px}
+.lxHpaPanel label{display:block;font-weight:650}
+[data-hpa-choice]{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:6px;padding:4px 6px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line2);border-radius:6px}
+[data-hpa-drill],.lxHpaDrill button{min-height:44px;max-width:100%;white-space:normal}
+.lxHpaDrill summary{min-height:44px;cursor:pointer}
+.lxHpaDrill :focus-visible,[data-hpa-drill]:focus-visible{outline:2px solid var(--k8s);outline-offset:2px}
+.lxHpaDrill .lxPeakCard h3{margin:0 0 6px}
 .lxStability{min-width:0;margin:16px 0;padding:10px;border:1px solid var(--line2);border-radius:9px;overflow-wrap:anywhere}
 .lxStability summary{min-height:28px;cursor:pointer;font-weight:700}
 .lxStability .lxActs{display:flex;flex-wrap:wrap;gap:8px}
@@ -1599,3 +1607,5 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 .lxVelocityPolicy{min-width:0;margin:8px 0 0;padding:8px;border:1px solid var(--line2);border-radius:6px}
 .lxVelocityYaml{margin-top:12px;min-width:0}
 .lxVelocityYaml pre{max-width:100%;overflow:auto;font-size:.78rem}
+.lxVelocityHistory small{display:block;line-height:1.25}
+.lxVelocityHistory th,.lxVelocityHistory td{vertical-align:top;overflow-wrap:anywhere}
