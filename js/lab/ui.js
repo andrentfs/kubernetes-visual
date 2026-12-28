@@ -667,8 +667,16 @@ function oncall(c){
      if(dynamicOom||dynamicPolicy){
       steps[2]=t('Avance até a rodada 2 e confirme duas réplicas disponíveis e os dois saltos HTTP.','Advance to round 2 and confirm two available replicas and both HTTP hops.');
      }
-     guide.insertAdjacentHTML('beforeend',`<ol>${steps.map((text,i)=>`<li><b>${labels[i]}</b> · ${esc(text)}</li>`).join('')}</ol>
-      <p>${t('Que leituras sustentam a sua estratégia? Outras sequências também podem funcionar.','Which readings support your approach? Other sequences may work too.')}</p>`);
+     const list=document.createElement('ol');
+     steps.forEach((text,i)=>{
+      const item=document.createElement('li'),label=document.createElement('b');
+      label.textContent=labels[i];
+      item.append(label,' · '+text);
+      list.append(item);
+     });
+     const prompt=document.createElement('p');
+     prompt.textContent=t('Que leituras sustentam a sua estratégia? Outras sequências também podem funcionar.','Which readings support your approach? Other sequences may work too.');
+     guide.append(list,prompt);
     };
     panel.append(guide);
     panel.hidden=false;
