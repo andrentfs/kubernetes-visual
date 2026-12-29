@@ -5,6 +5,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Practical lab
+- Predict the smallest CPU request that meets the simulated HPA target at the replica ceiling. Compare it with a request just 1 mCPU lower to see what a rounded CPU reading can hide.
 - After recovering a variable HPA incident, predict how many replicas a 500 mCPU request would require at the 60% target. Compare your estimate with a separate simulation under the profile’s replica ceiling.
 - Practice HPA diagnosis with three shuffled load profiles. Restarting keeps the same conditions, and these rounds stay out of adaptive history.
 - Repeated HPA diagnosis mistakes now unlock a two-incident follow-up. Standard rounds drive recommendations. History stays in memory unless you choose to save it in your browser.

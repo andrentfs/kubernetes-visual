@@ -1320,3 +1320,39 @@ test('ADR-069 · previsão sem teto e pico de referência isolado da recuperaç�
     assert.deepEqual(run.verify('metric'),before);
   }
 });
+
+test('ADR-070 · 1 mCPU abaixo do mínimo exige outra réplica apesar dos 60% exibidos',()=>{
+  for(const [id,minimum,ceiling,belowPercent] of [
+    ['A',300,5,'60.2'],['B',625,4,'60.1'],['C',600,5,'60.1']
+  ]){
+    const run=LAB.capacity.incident('ceiling','pt',Date.now,id);
+    run.verify('ceiling');
+    capacityExec(run,capacityResources(id==='A'?500:750,384,768,900));
+    const before=run.verify('ceiling');
+    assert.equal(before.recovered,true);
+    const reference=run.referencePeak();
+    const result=run.requestBoundary();
+    assert.equal(result.minimum,minimum);
+    for(const [sample,cpu,required,percent,meetsTarget] of [
+      [result.at,minimum,ceiling,'60.0',true],
+      [result.below,minimum-1,ceiling+1,belowPercent,false]
+    ]){
+      const {peak}=sample;
+      assert.equal(peak.requestCpu,cpu);
+      assert.equal(peak.requestMi,256);
+      assert.equal(peak.limitCpu,1000);
+      assert.equal(peak.limitMi,512);
+      assert.equal(peak.demand,run.profile.demand);
+      assert.equal(sample.required,required);
+      assert.equal(peak.desired,ceiling);
+      assert.equal(peak.ready,ceiling);
+      assert.equal(peak.pending,0);
+      assert.equal(peak.utilization,60);
+      assert.equal((100*peak.demand/(peak.ready*cpu)).toFixed(1),percent);
+      assert.equal(peak.checks.load,meetsTarget);
+      assert.equal(peak.ok,meetsTarget);
+    }
+    assert.deepEqual(run.referencePeak(),reference);
+    assert.deepEqual(run.verify('memory'),before);
+  }
+});

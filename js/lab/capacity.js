@@ -11,6 +11,7 @@ const profiles=new Map([
  ['C',Object.freeze({id:'C',demand:1800,maxReplicas:5,nodeGi:10,memoryMi:4096,cpu:600,ceilingCpu:300})]
 ]);
 const profileIds=Object.freeze(['A','B','C']);
+const targetPercent=60;
 
 function quantity(value,unit){
  if(value==null)return null;
@@ -55,7 +56,7 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
   }});
   C.create({apiVersion:'autoscaling/v2',kind:'HorizontalPodAutoscaler',metadata:{namespace,name},spec:{
    scaleTargetRef:{apiVersion:'apps/v1',kind:'Deployment',name},minReplicas:2,maxReplicas:profile.maxReplicas,
-   metrics:[{type:'Resource',resource:{name:'cpu',target:{type:'Utilization',averageUtilization:60}}}]
+   metrics:[{type:'Resource',resource:{name:'cpu',target:{type:'Utilization',averageUtilization:targetPercent}}}]
   }});
  });
 
@@ -75,14 +76,14 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
   const serving=pods.filter(ready);
   const pending=pods.filter(p=>p.status?.phase==='Pending').length;
   const checks={
-   hpa:!!hpa&&targetsCheckout(hpa)&&target===60&&hpa.spec.metrics.length===1&&hpa.spec.minReplicas===2&&hpa.spec.maxReplicas===profile.maxReplicas,
+   hpa:!!hpa&&targetsCheckout(hpa)&&target===targetPercent&&hpa.spec.metrics.length===1&&hpa.spec.minReplicas===2&&hpa.spec.maxReplicas===profile.maxReplicas,
    resources:requestCpu>0&&requestMi>=memory&&limitCpu>=requestCpu&&limitMi>=requestMi,
    available:desired>0&&container?.image===image&&template.containers.length===1&&!container.command?.length&&template.nodeSelector?.[hostname]===nodeName&&
     status?.observedGeneration===deployment.metadata.generation&&status?.updatedReplicas===desired&&
     status?.availableReplicas===desired&&status?.replicas===desired&&serving.length===desired&&
     serving.every(p=>p.spec.nodeName===nodeName)&&pending===0,
    load:(phase===1?serving.length>2:desired===2&&serving.length===2)&&
-    demand()<=serving.length*requestCpu*0.60&&demand()<=serving.length*limitCpu
+    demand()*100<=serving.length*requestCpu*targetPercent&&demand()<=serving.length*limitCpu
   };
   return {phase,demand:demand(),requestCpu,limitCpu,requestMi,limitMi,desired,ready:serving.length,pending,
    utilization,target,nodeCpu:quantity(node?.status.allocatable.cpu,1000),nodeMi:quantity(node?.status.allocatable.memory,2**-20),
@@ -175,16 +176,23 @@ function incident(id,lang='en',now=Date.now,profileId='classic'){
   }
 
   // ADR-069: o cenário de referência não herda limites nem alterações do aluno.
-  function referencePeak(){
+  function simulatePeak(cpu){
    const trial=start(lang,now,{
-    requests:{cpu:'500m',memory:'256Mi'},limits:{cpu:'1',memory:'512Mi'}
+    requests:{cpu:cpu+'m',memory:'256Mi'},limits:{cpu:'1',memory:'512Mi'}
    },profile);
    trial.advance();
    const peak=trial.peakEntry;
    return {required:LAB.cpuDemandReplicas(peak.demand,peak.requestCpu,peak.target),peak};
   }
 
-  return {session:run.session,profile,initial:run.peakEntry,read:run.read,verify,observe,restart,referencePeak};
+  // ADR-070: calcule antes de arredondar a utilização exibida pelo HPA.
+  function requestBoundary(){
+   const minimum=Math.ceil(profile.demand*100/(profile.maxReplicas*targetPercent));
+   return {minimum,at:simulatePeak(minimum),below:simulatePeak(minimum-1)};
+  }
+
+  return {session:run.session,profile,initial:run.peakEntry,read:run.read,verify,observe,restart,
+   referencePeak:()=>simulatePeak(500),requestBoundary};
  }
 }
 

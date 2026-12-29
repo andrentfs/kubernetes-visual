@@ -1374,7 +1374,7 @@ test('ADR-067 · armazenamento bloqueado não impede o treino',async({page})=>{
   expect(errors).toEqual([]);
 });
 
-for(const lang of ['pt','en'])test('ADR-068/069 · previsão opcional e perfis variados sem alterar o histórico · '+lang,async({page})=>{
+for(const lang of ['pt','en'])test('ADR-068/069/070 · previsões de réplicas e CPU sem alterar o histórico · '+lang,async({page})=>{
   await page.setViewportSize({width:360,height:800});
   const errors=await open(page,'sim/lab/capacity',lang);
   const field=name=>page.locator('[data-hpa-'+name+']');
@@ -1406,6 +1406,7 @@ for(const lang of ['pt','en'])test('ADR-068/069 · previsão opcional e perfis v
     if(i<2){
       const [required,readyCount,percent]={A:[3,3,60],B:[5,4,75],C:[6,5,72]}[profile];
       await field('predict').locator('summary').press('Enter');
+      await expect(field('threshold')).toBeHidden();
       await field('estimate').fill('0');
       await field('check-estimate').click();
       await expect(field('required')).toHaveCount(0);
@@ -1416,10 +1417,33 @@ for(const lang of ['pt','en'])test('ADR-068/069 · previsão opcional e perfis v
       const verdicts=lang==='pt'?['Previsão correta','Previsão incorreta']:['Correct prediction','Incorrect prediction'];
       await expect(field('feedback')).toContainText(verdicts[i]);
       await expect(field('feedback')).toContainText(percent+'%');
+      await expect(field('threshold')).toBeVisible();
+      const minimum={A:300,B:625,C:600}[profile];
+      for(const invalid of ['0','1001','2.5']){
+        await field('cpu').fill(invalid);
+        await field('check-cpu').click();
+        await expect(field('cpu-feedback')).toBeEmpty();
+      }
+      await field('cpu').fill(String(minimum));
+      await field('cpu').press('Enter');
+      await expect(field('minimum')).toHaveText(String(minimum));
+      await expect(field('cpu-feedback')).toContainText(lang==='pt'?'Previsão exata':'Exact prediction');
+      await expect(field('at')).toContainText(lang==='pt'?'60,0%':'60.0%');
+      await expect(field('below')).toContainText(String(minimum-1));
+      const fraction=profile==='A'?'2':'1';
+      await expect(field('below')).toContainText((lang==='pt'?'60,':'60.')+fraction+'%');
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      await field('cpu').fill(String(minimum+(i===0?-1:1)));
+      await expect(field('cpu-feedback')).toBeEmpty();
+      await field('check-cpu').click();
+      await expect(field('minimum')).toHaveText(String(minimum));
+      const direction=lang==='pt'?['abaixo do mínimo','acima do mínimo']:['below the minimum','above the minimum'];
+      await expect(field('cpu-feedback').locator('strong').first()).toContainText(direction[i]);
       await field('estimate').fill('1.5');
       await field('check-estimate').click();
       await expect(field('feedback')).toBeEmpty();
+      await expect(field('threshold')).toBeHidden();
+      await expect(field('cpu-feedback')).toBeEmpty();
     }
     await field('next').click();
   }

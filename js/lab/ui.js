@@ -1599,6 +1599,19 @@ function capacity(c){
       <button type="submit" class="pop" data-hpa-check-estimate>${t('Conferir previsão','Check prediction')}</button>
      </form>
      <div data-hpa-feedback role="status"></div>
+     <section data-hpa-threshold hidden aria-labelledby="hpa-threshold-title">
+      <h3 id="hpa-threshold-title">${t('Request mínimo de CPU','Minimum CPU request')}</h3>
+      <p id="hpa-threshold-context">${t(
+       `Previsão opcional. A demanda é de ${run.profile.demand} mCPU e o teto é de ${ceiling} réplicas. O request de memória de 256 MiB e os limites de 1 CPU e 512 MiB por Pod continuam fixos.`,
+       `Optional prediction. Demand is ${run.profile.demand} mCPU and the ceiling is ${ceiling} replicas. The 256 MiB memory request and the 1 CPU and 512 MiB limits per Pod stay fixed.`)}</p>
+      <form>
+       <label>${t('Qual é o menor request inteiro de CPU por Pod, em mCPU, para manter a utilização em até 60% no teto?','What is the smallest whole-number CPU request per Pod, in mCPU, that keeps utilization at or below 60% at the replica ceiling?')}
+        <input type="number" inputmode="numeric" min="1" step="1" max="1000" required data-hpa-cpu aria-describedby="hpa-threshold-context">
+       </label>
+       <button type="submit" class="pop" data-hpa-check-cpu>${t('Conferir request de CPU','Check CPU request')}</button>
+      </form>
+      <div data-hpa-cpu-feedback role="status"></div>
+     </section>
     </details>`:''}
     <div class="lxActs">
      <button type="button" class="pop go" data-hpa-next>${index+1<cases.length?t('Próximo incidente','Next incident'):t('Ver resumo','View summary')}</button>
@@ -1608,7 +1621,15 @@ function capacity(c){
    if(variable){
     const estimate=el('[data-hpa-estimate]');
     const feedback=el('[data-hpa-feedback]');
-    estimate.oninput=()=>feedback.replaceChildren();
+    const threshold=el('[data-hpa-threshold]');
+    const cpu=el('[data-hpa-cpu]');
+    const cpuFeedback=el('[data-hpa-cpu-feedback]');
+    estimate.oninput=()=>{
+     feedback.replaceChildren();
+     threshold.hidden=true;
+     cpu.form.reset();
+     cpuFeedback.replaceChildren();
+    };
     estimate.form.onsubmit=event=>{
      event.preventDefault();
      const prediction=estimate.valueAsNumber;
@@ -1625,6 +1646,42 @@ function capacity(c){
        ${t('Réplicas prontas','Ready replicas')} <strong data-hpa-observed>${peak.ready}</strong> ·
        ${t('Utilização de CPU','CPU utilization')} <strong>${value(peak.utilization,'%')}</strong></p>
       <p>${targetOutcome}</p>`;
+     threshold.hidden=false;
+    };
+    cpu.oninput=()=>cpuFeedback.replaceChildren();
+    cpu.form.onsubmit=event=>{
+     event.preventDefault();
+     const prediction=cpu.valueAsNumber;
+     if(threshold.hidden||!cpu.validity.valid||!Number.isInteger(prediction))return;
+     const {minimum,at,below}=run.requestBoundary();
+     const calculation=`${at.peak.demand} ÷ (${ceiling} × ${at.peak.target}%)`;
+     const verdict=prediction===minimum
+      ?t('Previsão exata','Exact prediction')
+      :prediction<minimum?t('Previsão abaixo do mínimo','Prediction below the minimum'):t('Previsão acima do mínimo','Prediction above the minimum');
+     const percent=new Intl.NumberFormat(t('pt-BR','en'),{minimumFractionDigits:1,maximumFractionDigits:1});
+     const boundaryMetrics=({required,peak})=>`<dl>
+      ${metric(t('Request de CPU por Pod','CPU request per Pod'),peak.requestCpu,' mCPU')}
+      ${metric(t('Réplicas necessárias antes do teto','Replicas needed before the ceiling'),required,'')}
+      ${metric(t('Réplicas prontas','Ready replicas'),peak.ready,'')}
+      ${metric(t('Utilização teórica de CPU','Theoretical CPU utilization'),percent.format(100*peak.demand/(peak.ready*peak.requestCpu)),'%')}
+     </dl>`;
+     cpuFeedback.innerHTML=`<p><strong>${verdict}</strong></p>
+      <p>${t(`Arredondando ${calculation} para cima, o request mínimo por Pod é`,`Rounding ${calculation} up gives a minimum request per Pod of`)}
+       <strong data-hpa-minimum>${minimum}</strong> mCPU.</p>
+      <div class="lxHpaReadings">
+       <div class="lxPeakCard" data-hpa-at>
+        <p><strong>${t('No mínimo','At the minimum')}</strong></p>
+        ${boundaryMetrics(at)}
+       </div>
+       <div class="lxPeakCard" data-hpa-below>
+        <p><strong>${t('1 mCPU abaixo do mínimo','1 mCPU below the minimum')}</strong></p>
+        ${boundaryMetrics(below)}
+       </div>
+      </div>
+      <p>${t(
+       'A leitura inteira de 60% esconde a diferença. O simulador aplica a meta sem tolerância. Aumentar o request reserva mais CPU e muda o cálculo da utilização. A demanda continua igual.',
+       'The whole-number 60% reading hides the difference. The simulator applies the target without tolerance. Raising the request reserves more CPU and changes the utilization calculation. Demand stays the same.')}</p>
+      <p>${t('Este é o limite matemático deste cenário. O dimensionamento em produção depende da carga e da capacidade do cluster.','This is the mathematical boundary for this scenario. Production sizing depends on workload and cluster capacity.')}</p>`;
     };
    }
    el('[data-hpa-next]').onclick=()=>{
