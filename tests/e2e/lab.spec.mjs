@@ -1214,3 +1214,47 @@ for(const lang of ['pt','en'])test('ADR-064 · três alertas de HPA no terminal 
   await expect(page.locator('[data-capacity-forecast]')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+for(const lang of ['pt','en'])test('ADR-065 · contexto da hipótese separado do acerto · '+lang,async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/lab/capacity',lang);
+  const field=name=>page.locator('[data-hpa-'+name+']');
+  const labels=lang==='pt'?['Antes de qualquer','Após uma alteração','Após a recuperação']:['Before any','After an observed','After checkout recovered'];
+  const fix='k set resources deploy checkout -n shop --requests=cpu=500m,memory=256Mi --limits=cpu=1,memory=512Mi';
+  await field('drill').press('Enter');
+  for(let i=0;i<3;i++){
+    await ready(page);
+    await type(page,'k get hpa -n shop');
+    const output=await page.locator('.lxLog').innerText();
+    const cause=output.includes('<unknown>')?'metric':output.includes('120%')?'memory':'ceiling';
+    if(i===1){
+      await type(page,'k delete hpa checkout -n shop');
+      await expect(field('timing')).toContainText(labels[1]);
+      await field('restart').click();
+      await type(page,'k get hpa -n shop');
+    }
+    if(i===2)await type(page,fix);
+    await expect(field('timing')).toContainText(labels[i]);
+    await field('choice').selectOption(cause);
+    await field('verify').press('Enter');
+    await expect(field('choice')).toBeDisabled();
+    await expect(page.locator('.lxLog')).toContainText('get hpa');
+    if(i===0){
+      await field('restart').click();
+      await expect(field('choice')).toHaveValue(cause);
+    }
+    if(i!==2)await type(page,fix);
+    await expect(field('timing')).toContainText(labels[i]);
+    await field('verify').click();
+    await expect(field('result')).toContainText(labels[i]);
+    await field('next').click();
+  }
+  await expect(field('summary')).toContainText('3/3');
+  await expect(field('before')).toHaveText('1');
+  for(const label of labels)await expect(field('summary')).toContainText(label);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await field('repeat').click();
+  await expect(field('choice')).toBeEnabled();
+  await expect(field('timing')).toContainText(labels[0]);
+  expect(errors).toEqual([]);
+});

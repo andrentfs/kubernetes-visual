@@ -1572,6 +1572,8 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 .lxHpaDrill{overflow-wrap:anywhere}
 .lxHpaPanel{min-width:0;padding:12px;border:1px solid var(--line2);border-radius:9px}
 .lxHpaPanel label{display:block;font-weight:650}
+[data-hpa-timing]{padding:8px 10px;border:1px solid var(--line2);border-radius:6px}
+[data-hpa-summary] li+li{margin-top:10px}
 [data-hpa-choice]{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:6px;padding:4px 6px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line2);border-radius:6px}
 [data-hpa-drill],.lxHpaDrill button{min-height:44px;max-width:100%;white-space:normal}
 .lxHpaDrill summary{min-height:44px;cursor:pointer}

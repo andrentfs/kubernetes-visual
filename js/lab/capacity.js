@@ -117,20 +117,52 @@ function incident(id,lang='en',now=Date.now){
   ['ceiling',{requests:{cpu:'100m',memory:'256Mi'},limits:{cpu:'1',memory:'512Mi'}}]
  ]);
  if(!resourcesById.has(id))throw new RangeError('Invalid capacity incident');
+ return create();
 
- // Inicie com os recursos do incidente para não gerar um rollout artificial nos eventos.
- const run=start(lang,now,resourcesById.get(id));
- run.advance();
+ function create(firstChoice,firstTiming,changed=false){
+  // Inicie com os recursos do incidente para não gerar um rollout artificial nos eventos.
+  const run=start(lang,now,resourcesById.get(id));
+  run.advance();
 
- let firstChoice;
- function verify(choice){
-  if(!resourcesById.has(choice))throw new RangeError('Invalid incident hypothesis');
-  firstChoice??=choice;
-  const current=run.read();
-  return {choice:firstChoice,correct:firstChoice===id,recovered:current.ok,current};
+  const {C}=run.session;
+  const tracked=['Deployment','HorizontalPodAutoscaler'].map(kind=>({
+   kind,initial:C.get(kind,namespace,name)
+  }));
+
+  function noteChanges(){
+   changed||=tracked.some(({kind,initial})=>{
+    const current=C.get(kind,namespace,name);
+    return !current||current.metadata.uid!==initial.metadata.uid||
+     current.metadata.resourceVersion!==initial.metadata.resourceVersion||
+     !LAB.same(LAB.sortKeys(current.spec),LAB.sortKeys(initial.spec));
+   });
+  }
+
+  function timing(current){
+   noteChanges();
+   if(current.ok)return 'recovered';
+   return changed?'after':'before';
+  }
+
+  function observe(){
+   return firstTiming??timing(run.read());
+  }
+
+  function verify(choice){
+   if(!resourcesById.has(choice))throw new RangeError('Invalid incident hypothesis');
+   const current=run.read();
+   firstTiming??=timing(current);
+   firstChoice??=choice;
+   return {choice:firstChoice,correct:firstChoice===id,recovered:current.ok,current,timing:firstTiming};
+  }
+
+  function restart(){
+   if(firstChoice===undefined)noteChanges();
+   return create(firstChoice,firstTiming,changed);
+  }
+
+  return {session:run.session,initial:run.peakEntry,read:run.read,verify,observe,restart};
  }
-
- return {session:run.session,initial:run.peakEntry,read:run.read,verify};
 }
 
 // ADR-060/061: o botão de 60 s também processa as três leituras intermediárias.

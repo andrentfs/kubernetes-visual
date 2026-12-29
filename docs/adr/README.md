@@ -6,6 +6,7 @@ O índice resume o estado observado no repositório. A última coluna aponta par
 
 ## Debates entre modelos
 
+- [29/12/2026 · Momento da hipótese no HPA](ADR-065-contexto-hipotese-hpa.md) — como distinguir diagnóstico, intervenção e recuperação sem perder o terminal.
 - [28/12/2026 · Diagnóstico de incidentes do HPA](ADR-064-diagnostico-hpa.md) — primeira hipótese e recuperação do checkout em três alertas.
 - [27/12/2026 · Estabilização e velocidade do HPA](ADR-063-hpa-integrado.md) — como identificar a regra que restringe a redução.
 - [27/12/2026 · Políticas percentuais e seleção no HPA](ADR-062-selecao-politicas-hpa.md) — escolha entre Pods e Percent por direção.
@@ -94,3 +95,4 @@ Para avaliar os pilotos, use o [roteiro de validação](../VALIDACAO-LOCAL.md). 
 | [062 Seleção de políticas no HPA](ADR-062-selecao-politicas-hpa.md) | Max, Min e Disabled com limites em Pods e percentual. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
 | [063 HPA integrado](ADR-063-hpa-integrado.md) | Recomendação instantânea, estabilização e políticas de velocidade. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
 | [064 Diagnóstico do HPA](ADR-064-diagnostico-hpa.md) | Três incidentes independentes no terminal. | [Motor](../../js/lab/capacity.js) · [Testes](../../tests/e2e/lab.spec.mjs) |
+| [065 Contexto da hipótese no HPA](ADR-065-contexto-hipotese-hpa.md) | Momento da primeira resposta e resumo por incidente. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |

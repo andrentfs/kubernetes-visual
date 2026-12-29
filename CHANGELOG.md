@@ -5,6 +5,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Practical lab
+- HPA incident reviews now show whether the first hypothesis preceded an observed change, followed an intervention or came after recovery. The round summary separates timing from accuracy.
 - Diagnose three shuffled HPA incidents in the terminal. Compare the original symptoms with the repaired checkout and review your first diagnosis separately from recovery.
 - The HPA scaling speed panel now offers a 300-second scale-down stabilization window. Jump to the next change and see whether stabilization, a rate limit or a disabled direction is holding the replica count.
 - Advanced HPA policies let learners compare Pods and Percent limits, choose Max, Min or Disabled separately for each direction, and inspect the selected change and matching YAML.

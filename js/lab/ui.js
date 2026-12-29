@@ -1355,10 +1355,20 @@ function capacity(c){
    const j=Math.floor(Math.random()*(i+1));
    [cases[i],cases[j]]=[cases[j],cases[i]];
   }
-  let index=0,score=0,hypothesis='';
+  let index=0,hypothesis='';
+  const results=[];
   const el=selector=>c.querySelector(selector);
   const drillTitle=t('Diagnóstico de incidentes do HPA','HPA incident diagnosis');
   const backButton=()=>`<button type="button" class="pop" data-hpa-back>${t('Voltar ao exercício','Back to exercise')}</button>`;
+  const diagnosis=correct=>correct?t('Correto','Correct'):t('Incorreto','Incorrect');
+  const timingLabel={
+   before:t('Antes de qualquer alteração observada no Deployment ou HPA do checkout','Before any observed change to the checkout Deployment or HPA'),
+   after:t('Após uma alteração observada, com a recuperação pendente','After an observed change, with recovery still pending'),
+   recovered:t('Após a recuperação do checkout','After checkout recovered')
+  };
+  const timingText=(timing,recorded)=>timingLabel[timing]
+   ?`${recorded?t('Momento da primeira hipótese','First hypothesis timing'):t('Contexto atual','Current context')} · ${timingLabel[timing]}`
+   :t('Momento da hipótese indisponível','Hypothesis timing unavailable');
   const snapshot=(label,state)=>`<section class="lxPeakCard"><h3>${label}</h3><dl>
    ${pods.map(([key,name])=>metric(name,state[key])).join('')}
    ${metric(t('Utilização de CPU','CPU utilization'),state.utilization,'%')}
@@ -1379,9 +1389,17 @@ function capacity(c){
   }
 
   function summary(){
-   render(`<section data-hpa-result>
+   render(`<section data-hpa-result data-hpa-summary>
     <h2>${t('Resumo da rodada','Round summary')}</h2>
-    <p>${t('Diagnósticos corretos','Correct diagnoses')} <strong>${score}/3</strong></p>
+    <p>${t('Diagnósticos corretos','Correct diagnoses')} <strong>${results.filter(result=>result.correct).length}/3</strong></p>
+    <p>${t('Hipóteses registradas antes de uma alteração observada','Hypotheses submitted before an observed change')} <strong data-hpa-before>${results.filter(result=>result.timing==='before').length}</strong></p>
+    <ul class="lxRules">
+     ${results.map(({title,choiceLabel,correct,timing})=>`<li>
+      <strong>${title}</strong>
+      <div>${t('Primeira hipótese','First hypothesis')} · ${choiceLabel} · ${diagnosis(correct)}</div>
+      <div>${timingText(timing,true)}</div>
+     </li>`).join('')}
+    </ul>
     <div class="lxActs">
      <button type="button" class="pop go" data-hpa-repeat>${t('Repetir rodada','Repeat round')}</button>
      ${backButton()}
@@ -1390,14 +1408,15 @@ function capacity(c){
    el('[data-hpa-repeat]').onclick=startDrill;
   }
 
-  function showResult(initial,{choice,correct,current}){
-   if(correct)score++;
+  function showResult(initial,{choice,correct,current,timing}){
    const choiceLabel=cases.find(([id])=>id===choice)[1];
+   results.push({title:cases[index][1],choiceLabel,correct,timing});
    render(`<section data-hpa-result>
     <h2>${t('Incidente recuperado','Incident recovered')}</h2>
     <p>${cases[index][2]}</p>
     <p>${t('Primeira hipótese','First hypothesis')} <strong>${choiceLabel}</strong></p>
-    <p>${t('Diagnóstico','Diagnosis')} <strong>${correct?t('Correto','Correct'):t('Incorreto','Incorrect')}</strong></p>
+    <p>${t('Diagnóstico','Diagnosis')} <strong>${diagnosis(correct)}</strong></p>
+    <p data-hpa-timing aria-live="polite">${timingText(timing,true)}</p>
     <div class="lxPeakGrid">
      ${snapshot(t('Estado inicial','Initial state'),initial)}
      ${snapshot(t('Após a recuperação','After recovery'),current)}
@@ -1415,8 +1434,7 @@ function capacity(c){
    };
   }
 
-  function showCase(){
-   const run=LAB.capacity.incident(cases[index][0],LANG);
+  function showCase(run=LAB.capacity.incident(cases[index][0],LANG)){
    const choices=['metric','memory','ceiling'].map(id=>cases.find(([key])=>key===id));
    render(`<h2>${t('Incidente','Incident')} ${index+1}/3</h2>
     <p>${t('O checkout no namespace shop precisa atender a 1200 mCPU. Investigue o cluster pelo terminal e registre sua hipótese antes de corrigir os recursos.','Checkout in the shop namespace needs to serve 1200 mCPU. Investigate the cluster in the terminal and submit your hypothesis before adjusting resources.')}</p>
@@ -1445,8 +1463,9 @@ function capacity(c){
         </select>
        </label>
        <p>${t('A primeira hipótese enviada vale para a pontuação. Você pode verificar a recuperação várias vezes.','Your first submitted hypothesis counts toward the score. You can check recovery multiple times.')}</p>
-       <button type="submit" class="pop go" data-hpa-verify>${t('Verificar incidente','Check incident')}</button>
+       <button type="submit" class="pop go" data-hpa-verify></button>
       </form>
+      <p data-hpa-timing aria-live="polite"></p>
       <p data-hpa-status role="status"></p>
       <div class="lxActs">
        <button type="button" class="pop" data-hpa-restart>${t('Recomeçar caso','Restart case')}</button>
@@ -1456,19 +1475,35 @@ function capacity(c){
      <div class="lxTerm card"></div>
     </div>`);
    const choice=el('[data-hpa-choice]'),status=el('[data-hpa-status]');
-   choice.value=hypothesis;
-   choice.disabled=Boolean(hypothesis);
+   const timing=el('[data-hpa-timing]'),verify=el('[data-hpa-verify]');
+   function refreshTiming(){
+    const message=timingText(run.observe(),Boolean(hypothesis));
+    if(timing.textContent!==message)timing.textContent=message;
+   }
+   function refreshHypothesis(){
+    choice.value=hypothesis;
+    choice.disabled=Boolean(hypothesis);
+    verify.textContent=hypothesis?t('Verificar recuperação','Check recovery'):t('Registrar hipótese','Submit hypothesis');
+   }
+   refreshHypothesis();
    choice.form.onsubmit=event=>{
     event.preventDefault();
     if(!choices.some(([id])=>id===choice.value))return;
+    const submitting=!hypothesis;
     const result=run.verify(choice.value);
     hypothesis=result.choice;
-    choice.disabled=true;
-    if(result.recovered){showResult(run.initial,result);return}
+    refreshHypothesis();
+    refreshTiming();
+    if(result.recovered){
+     if(!submitting){showResult(run.initial,result);return}
+     status.textContent=t('Hipótese registrada. O checkout já está recuperado. Use Verificar recuperação para ver o resultado.','Hypothesis recorded. Checkout has already recovered. Use Check recovery to view the result.');
+     return;
+    }
     status.textContent=t('Hipótese registrada. Recuperação pendente. Compare o estado atual do HPA, do Deployment e dos Pods com as metas. Consulte os eventos para orientar a próxima mudança.','Hypothesis recorded. Recovery is pending. Compare the current HPA, Deployment, and Pod state with the targets. Check events to guide your next change.');
    };
-   el('[data-hpa-restart]').onclick=showCase;
-   term=mount(el('.lxTerm'),run.session);
+   el('[data-hpa-restart]').onclick=()=>showCase(run.restart());
+   term=mount(el('.lxTerm'),run.session,{onRun:refreshTiming,onSave:refreshTiming});
+   refreshTiming();
   }
 
   showCase();

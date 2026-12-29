@@ -1093,3 +1093,59 @@ test('ADR-064 · hipótese fixa, reparo independente e sessões isoladas',()=>{
   capacityExec(drill,'delete hpa checkout');
   assert.equal(drill.verify('memory').recovered,false);
 });
+
+test('ADR-065 · consultas e dry-run preservam o diagnóstico anterior à mudança',()=>{
+  const run=LAB.capacity.incident('metric');
+  capacityExec(run,'get hpa');
+  capacityExec(run,capacityResources(500)+' --dry-run=server');
+  assert.equal(run.observe(),'before');
+  assert.equal(run.verify('metric').timing,'before');
+  capacityExec(run,capacityResources(500));
+  const result=run.verify('memory');
+  assert.equal(result.recovered,true);
+  assert.equal(result.correct,true);
+  assert.equal(result.timing,'before');
+  const restarted=run.restart();
+  assert.equal(restarted.read().ok,false);
+  assert.equal(restarted.verify('ceiling').choice,'metric');
+  assert.equal(restarted.observe(),'before');
+});
+
+test('ADR-065 · uma alteração revertida ou seguida de reinício continua observável',()=>{
+  const run=LAB.capacity.incident('ceiling');
+  const result=run.session.exec('k '+capacityResources(500)+' -n shop && k '+capacityResources(100)+' -n shop');
+  assert.ok(!result.err,result.txt);
+  assert.equal(run.read().requestCpu,100);
+  assert.equal(run.observe(),'after');
+  const fresh=run.restart();
+  assert.equal(fresh.observe(),'after');
+  assert.equal(fresh.verify('memory').timing,'after');
+  capacityExec(fresh,capacityResources(500));
+  assert.equal(fresh.observe(),'after');
+  assert.equal(fresh.verify('ceiling').correct,false);
+});
+
+test('ADR-065 · recuperação antes da resposta e exclusão do HPA são distintas',()=>{
+  const run=LAB.capacity.incident('memory');
+  capacityExec(run,capacityResources(500));
+  assert.equal(run.observe(),'recovered');
+  assert.throws(()=>run.verify(''),{name:'RangeError'});
+  const result=run.verify('memory');
+  assert.equal(result.timing,'recovered');
+  assert.equal(result.correct,true);
+  assert.equal(result.recovered,true);
+  const other=LAB.capacity.incident('memory');
+  capacityExec(other,'delete hpa checkout');
+  assert.equal(other.verify('memory').timing,'after');
+  assert.equal(other.observe(),'after');
+});
+
+test('ADR-065 · salvar no editor conta, abrir e consultar não',()=>{
+  const drill=LAB.capacity.incident('ceiling');
+  const {editor}=drill.session.exec('k edit deploy checkout -n shop');
+  assert.equal(drill.observe(),'before');
+  const saved=editor.save(editor.initial.replace('100m','200m'));
+  assert.ok(!saved.err,saved.txt);
+  assert.equal(drill.read().requestCpu,200);
+  assert.equal(drill.verify('ceiling').timing,'after');
+});
