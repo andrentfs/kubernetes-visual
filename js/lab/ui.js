@@ -1517,6 +1517,49 @@ function capacity(c){
    heading.focus();
   }
 
+  function planCard(kind,title,ceilingLabel,{peak,totalCpu,totalMi}){
+   return `<section class="lxPeakCard" data-hpa-${kind}>
+    <h4>${title}</h4>
+    <dl>
+     ${metric(t('Teto de réplicas','Replica ceiling'),ceilingLabel,'')}
+     ${metric(t('Utilização de CPU','CPU utilization'),peak.utilization,'%')}
+     ${metric(t('Reserva de CPU','CPU reservation'),`${peak.ready} × ${peak.requestCpu} = ${totalCpu}`,' mCPU')}
+     ${metric(t('Reserva de memória','Memory reservation'),`${peak.ready} × ${peak.requestMi} = ${totalMi}`,' MiB')}
+    </dl>
+   </section>`;
+  }
+
+  function comparePlanProfiles(){
+   const comparisons=LAB.capacity.profileIds.map(id=>LAB.capacity.comparePlans(id,LANG));
+   return `<p>${t(
+    'As simulações são independentes das suas respostas. Todos os Pods ficam no node-1, com meta de CPU de 60%. Nos dois planos, a reserva total de CPU é igual em cada perfil porque as divisões são exatas.',
+    'The simulations are independent of your answers. All Pods are on node-1, with a 60% CPU target. Both plans reserve the same total CPU in each profile because the divisions come out evenly.')}</p>
+    <p>${t(
+     'Cada total multiplica as réplicas prontas pelo request por Pod. As reservas indicam a capacidade solicitada, distinta do consumo real e do custo.',
+     'Each total multiplies ready replicas by the request per Pod. Reservations represent requested capacity, distinct from actual usage and cost.')}</p>
+    <p>${t('Na referência de 500 mCPU por Pod, o teto só aumenta quando necessário para atingir a meta.','With the 500 mCPU per Pod reference, the ceiling rises only when needed to meet the target.')}</p>
+    ${comparisons.map(({profile:{id,demand,maxReplicas},fixed,reference})=>{
+     const referenceCeiling=reference.ceiling===maxReplicas
+      ?`${maxReplicas} (${t('inalterado','unchanged')})`
+      :`${maxReplicas} → ${reference.ceiling}`;
+     const delta=reference.totalMi-fixed.totalMi;
+     const memoryChange=delta===0
+      ?t('Os planos reservam a mesma memória.','Both plans reserve the same memory.')
+      :delta<0
+       ?t(`Com 500 mCPU por Pod, a reserva de memória cai ${-delta} MiB.`,`At 500 mCPU per Pod, the memory reservation decreases by ${-delta} MiB.`)
+       :t(`Com 500 mCPU por Pod, a reserva de memória aumenta ${delta} MiB.`,`At 500 mCPU per Pod, the memory reservation increases by ${delta} MiB.`);
+     return `<section data-hpa-plan-profile="${id}" aria-labelledby="hpa-plan-profile-${id}">
+      <h3 id="hpa-plan-profile-${id}">${t('Perfil','Profile')} ${id}</h3>
+      <p>${t('Demanda','Demand')} <strong>${demand} mCPU</strong></p>
+      <div class="lxHpaReadings">
+       ${planCard('fixed',t('Teto original com request mínimo','Original ceiling with minimum request'),fixed.ceiling,fixed)}
+       ${planCard('reference',t('Referência com request de 500 mCPU','Reference with a 500 mCPU request'),referenceCeiling,reference)}
+      </div>
+      <p data-hpa-memory-change><strong>${memoryChange}</strong></p>
+     </section>`;
+    }).join('')}`;
+  }
+
   function summary(){
    if(plan)training.completePractice();
    else if(!variable)training.record(results);
@@ -1542,11 +1585,24 @@ function capacity(c){
       </details>
      </li>`).join('')}
     </ul>
+    ${variable?`<p id="hpa-plans-help">${t('Comparação opcional, sem nota. Ao abrir, você verá as previsões para os três perfis.','Optional and ungraded. Opening this comparison reveals the predictions for all three profiles.')}</p>
+    <details class="lxHpaPanel" data-hpa-plans>
+     <summary aria-describedby="hpa-plans-help">${t('Comparar reservas no pico','Compare peak reservations')}</summary>
+     <div data-hpa-plan-results></div>
+    </details>`:''}
     <div class="lxActs">
      <button type="button" class="pop go" data-hpa-repeat>${variable?t('Repetir rodada variável','Repeat variable round'):plan?t('Repetir rodada normal','Repeat standard round'):t('Repetir rodada','Repeat round')}</button>
      ${backButton()}
     </div>
    </section>${trainingPanel()}`);
+   if(variable){
+    const plans=el('[data-hpa-plans]');
+    plans.ontoggle=()=>{
+     if(!plans.open)return;
+     plans.querySelector('[data-hpa-plan-results]').innerHTML=comparePlanProfiles();
+     plans.ontoggle=null;
+    };
+   }
    el('[data-hpa-repeat]').onclick=()=>startDrill(null,variable);
    bindTrainingPanel();
   }

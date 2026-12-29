@@ -12,6 +12,7 @@ const profiles=new Map([
 ]);
 const profileIds=Object.freeze(['A','B','C']);
 const targetPercent=60;
+const referenceCpu=500;
 
 function quantity(value,unit){
  if(value==null)return null;
@@ -20,7 +21,12 @@ function quantity(value,unit){
 }
 
 function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:{memory:'3Gi'}},profile=profiles.get('classic')){
+ return scenario(lang,now,resources,profile);
+}
+
+function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas){
  if(profiles.get(profile?.id)!==profile)throw new RangeError('Invalid capacity profile');
+ if(!Number.isSafeInteger(ceiling)||ceiling<profile.maxReplicas)throw new RangeError('Invalid replica ceiling');
  const session=LAB.session({seed:'capacity',lang,now});
  const {C}=session;
  const traffic=[300,profile.demand,300];
@@ -55,7 +61,7 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
    }}
   }});
   C.create({apiVersion:'autoscaling/v2',kind:'HorizontalPodAutoscaler',metadata:{namespace,name},spec:{
-   scaleTargetRef:{apiVersion:'apps/v1',kind:'Deployment',name},minReplicas:2,maxReplicas:profile.maxReplicas,
+   scaleTargetRef:{apiVersion:'apps/v1',kind:'Deployment',name},minReplicas:2,maxReplicas:ceiling,
    metrics:[{type:'Resource',resource:{name:'cpu',target:{type:'Utilization',averageUtilization:targetPercent}}}]
   }});
  });
@@ -76,7 +82,7 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
   const serving=pods.filter(ready);
   const pending=pods.filter(p=>p.status?.phase==='Pending').length;
   const checks={
-   hpa:!!hpa&&targetsCheckout(hpa)&&target===targetPercent&&hpa.spec.metrics.length===1&&hpa.spec.minReplicas===2&&hpa.spec.maxReplicas===profile.maxReplicas,
+   hpa:!!hpa&&targetsCheckout(hpa)&&target===targetPercent&&hpa.spec.metrics.length===1&&hpa.spec.minReplicas===2&&hpa.spec.maxReplicas===ceiling,
    resources:requestCpu>0&&requestMi>=memory&&limitCpu>=requestCpu&&limitMi>=requestMi,
    available:desired>0&&container?.image===image&&template.containers.length===1&&!container.command?.length&&template.nodeSelector?.[hostname]===nodeName&&
     status?.observedGeneration===deployment.metadata.generation&&status?.updatedReplicas===desired&&
@@ -121,6 +127,33 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
 
  return {session,read,advance,experiment,get peakEntry(){return peakEntry},get phase(){return phase},history};
 }
+
+// ADR-069 a 071: cada pico usa uma sessão nova e recursos de referência.
+function simulatePeak(lang,now,profile,cpu,ceiling=profile.maxReplicas){
+ const trial=scenario(lang,now,{
+  requests:{cpu:cpu+'m',memory:'256Mi'},limits:{cpu:'1',memory:'512Mi'}
+ },profile,ceiling);
+ trial.advance();
+ const peak=trial.peakEntry;
+ return {required:LAB.cpuDemandReplicas(peak.demand,peak.requestCpu,peak.target),peak};
+}
+
+function minimumRequest(profile){
+ return Math.ceil(profile.demand*100/(profile.maxReplicas*targetPercent));
+}
+
+function comparePlans(id,lang='en',now=Date.now){
+ if(!profileIds.includes(id))throw new RangeError('Invalid comparison profile');
+ const profile=profiles.get(id);
+ const needed=LAB.cpuDemandReplicas(profile.demand,referenceCpu,targetPercent);
+ function plan(cpu,ceiling){
+  const {peak}=simulatePeak(lang,now,profile,cpu,ceiling);
+  return {ceiling,peak,totalCpu:peak.ready*peak.requestCpu,totalMi:peak.ready*peak.requestMi};
+ }
+ return {profile,fixed:plan(minimumRequest(profile),profile.maxReplicas),
+  reference:plan(referenceCpu,Math.max(profile.maxReplicas,needed))};
+}
+
 function incident(id,lang='en',now=Date.now,profileId='classic'){
  const profile=profiles.get(profileId);
  if(!profile)throw new RangeError('Invalid capacity profile');
@@ -175,24 +208,16 @@ function incident(id,lang='en',now=Date.now,profileId='classic'){
    return create(hypothesis,changed,attempt+1);
   }
 
-  // ADR-069: o cenário de referência não herda limites nem alterações do aluno.
-  function simulatePeak(cpu){
-   const trial=start(lang,now,{
-    requests:{cpu:cpu+'m',memory:'256Mi'},limits:{cpu:'1',memory:'512Mi'}
-   },profile);
-   trial.advance();
-   const peak=trial.peakEntry;
-   return {required:LAB.cpuDemandReplicas(peak.demand,peak.requestCpu,peak.target),peak};
-  }
+  const simulate=cpu=>simulatePeak(lang,now,profile,cpu);
 
   // ADR-070: calcule antes de arredondar a utilização exibida pelo HPA.
   function requestBoundary(){
-   const minimum=Math.ceil(profile.demand*100/(profile.maxReplicas*targetPercent));
-   return {minimum,at:simulatePeak(minimum),below:simulatePeak(minimum-1)};
+   const minimum=minimumRequest(profile);
+   return {minimum,at:simulate(minimum),below:simulate(minimum-1)};
   }
 
   return {session:run.session,profile,initial:run.peakEntry,read:run.read,verify,observe,restart,
-   referencePeak:()=>simulatePeak(500),requestBoundary};
+   referencePeak:()=>simulate(referenceCpu),requestBoundary};
  }
 }
 
@@ -356,6 +381,6 @@ function recommendTraining(value,random=Math.random){
  return {focus,misses,total:rounds.length,ids};
 }
 
-LAB.capacity={start,incident,profileIds,stabilization,velocity,
+LAB.capacity={start,incident,profileIds,comparePlans,stabilization,velocity,
  training:{history:trainingHistory,record:recordTraining,recommend:recommendTraining}};
 })();

@@ -1591,7 +1591,11 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 .lxHpaReadings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:8px}
 .lxHpaReadings small{display:block;font-size:.9em;font-weight:400}
 [data-hpa-review]{margin-top:6px}
-[data-hpa-review]>summary,[data-hpa-predict]>summary{align-content:center}
+[data-hpa-review]>summary,[data-hpa-predict]>summary,[data-hpa-plans]>summary{align-content:center}
+[data-hpa-plans]>summary{font-weight:700}
+[data-hpa-plan-profile]{margin-top:12px;padding-top:8px;border-top:1px solid var(--line2)}
+[data-hpa-plan-profile] h3{margin-top:0}
+[data-hpa-plan-profile] h4{font-size:inherit;margin:0 0 6px}
 [data-hpa-predict]{margin-top:8px}
 [data-hpa-predict] form,[data-hpa-feedback]:not(:empty),[data-hpa-feedback] p+p{margin-top:8px}
 [data-hpa-estimate],[data-hpa-cpu]{display:block;width:6em;max-width:100%;box-sizing:border-box;min-height:44px;margin:6px 0 8px;padding:4px 6px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line2);border-radius:6px}

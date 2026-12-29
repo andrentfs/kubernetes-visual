@@ -1356,3 +1356,46 @@ test('ADR-070 · 1 mCPU abaixo do mínimo exige outra réplica apesar dos 60% ex
     assert.deepEqual(run.verify('memory'),before);
   }
 });
+
+test('ADR-071 · dois planos isolados mantêm a meta com reservas de memória distintas',()=>{
+  for(const [id,ceiling,minimum,replicas,totalCpu,fixedMi,referenceMi] of [
+    ['A',5,300,3,1500,1280,768],
+    ['B',4,625,5,2500,1024,1280],
+    ['C',5,600,6,3000,1280,1536]
+  ]){
+    const run=LAB.capacity.incident('ceiling','pt',Date.now,id);
+    const before=run.verify('ceiling');
+    const {profile,fixed,reference}=LAB.capacity.comparePlans(id,'pt');
+    assert.equal(profile.maxReplicas,ceiling);
+    assert.equal(fixed.ceiling,ceiling);
+    assert.equal(fixed.peak.requestCpu,minimum);
+    assert.equal(fixed.peak.ready,ceiling);
+    assert.equal(fixed.totalMi,fixedMi);
+    assert.equal(reference.ceiling,Math.max(ceiling,replicas));
+    assert.equal(reference.peak.requestCpu,500);
+    assert.equal(reference.peak.ready,replicas);
+    assert.equal(reference.totalMi,referenceMi);
+    for(const plan of [fixed,reference]){
+      assert.equal(plan.totalCpu,totalCpu);
+      assert.equal(plan.peak.ok,true);
+      assert.equal(plan.peak.utilization,60);
+      assert.equal(plan.peak.pending,0);
+      assert.equal(plan.peak.demand,profile.demand);
+      assert.equal(plan.peak.nodeMi,profile.nodeGi*1024);
+    }
+    assert.deepEqual(run.verify('memory'),before);
+    assert.deepEqual(run.requestBoundary().at.peak,fixed.peak);
+    assert.equal(run.referencePeak().peak.ready,Math.min(ceiling,replicas));
+  }
+  for(const id of ['classic','unknown',null,{id:'B'}]){
+    assert.throws(()=>LAB.capacity.comparePlans(id),{name:'RangeError'});
+  }
+});
+
+test('ADR-071 · o teto alternativo fica restrito à comparação',()=>{
+  const {profile}=LAB.capacity.incident('memory','pt',Date.now,'B');
+  assert.throws(()=>LAB.capacity.start('pt',Date.now,undefined,{...profile,maxReplicas:5}),{name:'RangeError'});
+  const session=LAB.capacity.start('pt',Date.now,undefined,profile,5).session;
+  assert.equal(session.C.get('HorizontalPodAutoscaler','shop','checkout').spec.maxReplicas,4);
+  assert.equal(LAB.capacity.incident('ceiling').initial.ready,6);
+});

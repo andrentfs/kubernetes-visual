@@ -1211,6 +1211,7 @@ for(const lang of ['pt','en'])test('ADR-064 · três alertas de HPA no terminal 
   }
   expect(cases.size).toBe(3);
   await expect(field('result')).toContainText('3/3');
+  await expect(field('plans')).toHaveCount(0);
   await field('back').click();
   await expect(page.locator('[data-capacity-forecast]')).toBeVisible();
   expect(errors).toEqual([]);
@@ -1343,6 +1344,7 @@ for(const lang of ['pt','en'])test('ADR-067 · reforço de dois casos sem altera
   expect(new Set(pair).size).toBe(2);
   expect(pair).toContain('memory');
   await expect(field('focus')).toContainText('2/2');
+  await expect(field('plans')).toHaveCount(0);
   await expect(field('review')).toHaveCount(2);
   await expect(field('adaptive')).toHaveCount(0);
   expect(await stored()).toBe(baseline);
@@ -1450,6 +1452,28 @@ for(const lang of ['pt','en'])test('ADR-068/069/070 · previsões de réplicas e
   expect(new Set(profiles).size).toBe(3);
   expect(cases.size).toBe(3);
   await expect(field('summary')).toContainText('3/3');
+  await expect(field('count')).toHaveText('0');
+  // ADR-071 · as respostas só são calculadas ao abrir a comparação.
+  const toggle=field('plans').locator('summary');
+  await expect(field('plan-profile')).toHaveCount(0);
+  await toggle.press('Enter');
+  for(const [id,cpu,fixedMi,referenceMi] of [
+    ['A',1500,1280,768],['B',2500,1024,1280],['C',3000,1280,1536]
+  ]){
+    const section=page.locator('[data-hpa-plan-profile="'+id+'"]');
+    await expect(section).toBeVisible();
+    const change=lang==='pt'?['cai 512 MiB','aumenta 256 MiB']:['decreases by 512 MiB','increases by 256 MiB'];
+    await expect(section.locator('[data-hpa-memory-change]')).toContainText(change[id==='A'?0:1]);
+    for(const [key,mi] of [['fixed',fixedMi],['reference',referenceMi]]){
+      const card=section.locator('[data-hpa-'+key+']');
+      await expect(card).toContainText(cpu+' mCPU');
+      await expect(card).toContainText(mi+' MiB');
+    }
+  }
+  await toggle.press('Enter');
+  await expect(field('plans').locator('[data-hpa-fixed]').first()).toBeHidden();
+  await toggle.press('Enter');
+  await expect(field('plan-profile')).toHaveCount(3);
   await expect(field('count')).toHaveText('0');
   for(const [i,profile] of profiles.entries()){
     const review=field('review').nth(i);
