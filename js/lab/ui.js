@@ -1369,12 +1369,52 @@ function capacity(c){
   const timingText=(timing,recorded)=>timingLabel[timing]
    ?`${recorded?t('Momento da primeira hipótese','First hypothesis timing'):t('Contexto atual','Current context')} · ${timingLabel[timing]}`
    :t('Momento da hipótese indisponível','Hypothesis timing unavailable');
-  const snapshot=(label,state)=>`<section class="lxPeakCard"><h3>${label}</h3><dl>
-   ${pods.map(([key,name])=>metric(name,state[key])).join('')}
-   ${metric(t('Utilização de CPU','CPU utilization'),state.utilization,'%')}
-   ${metric(t('Request de CPU','CPU request'),state.requestCpu,' mCPU')}
-   ${metric(t('Request de memória','Memory request'),state.requestMi,' MiB')}
-  </dl></section>`;
+  const evidenceMetrics=[
+   ...pods,
+   ['utilization',t('Utilização de CPU','CPU utilization'),'%'],
+   ['requestCpu',t('Request de CPU','CPU request'),' mCPU'],
+   ['requestMi',t('Request de memória','Memory request'),' MiB']
+  ];
+  function evidenceValue(state,key,unit){
+   if(key==='utilization'&&!state.hpaPresent)return t('HPA ausente','HPA missing');
+   if(!state.deploymentPresent&&['desired','requestCpu','requestMi'].includes(key)){
+    return t('Deployment ausente','Deployment missing');
+   }
+   return value(state[key],unit);
+  }
+  function evidence(initial,{atHypothesis,hypothesisAttempt,current,attempt}){
+   const matchesHypothesis=other=>evidenceMetrics.every(([key,,unit])=>
+    evidenceValue(atHypothesis,key,unit)===evidenceValue(other,key,unit));
+   const sameAs=matchesHypothesis(initial)?t('As seis leituras coincidem com as iniciais.','All six readings match the initial values.'):
+    matchesHypothesis(current)?t('As seis leituras coincidem com as da recuperação.','All six readings match the recovery values.'):'';
+   const readings=[
+    ['initial',t('Estado inicial','Initial state'),initial],
+    ['hypothesis',t('Primeira hipótese','First hypothesis'),atHypothesis,hypothesisAttempt],
+    ['recovery',t('Após a recuperação','After recovery'),current,attempt]
+   ];
+   return `<div data-hpa-evidence>
+    ${attempt>hypothesisAttempt?`<p data-hpa-restarted>${t('O caso foi reiniciado entre o registro da primeira hipótese e a recuperação.','The case was restarted between the first hypothesis submission and recovery.')}</p>`:''}
+    <div class="lxHpaReadings">
+     ${readings.map(([stage,label,state,attemptNumber],position)=>{
+      const previous=readings[position-1]?.[2];
+      if(stage==='hypothesis'&&sameAs)return `<section class="lxPeakCard" data-hpa-hypothesis>
+       <h3>${label}</h3><p>${t('Tentativa','Attempt')} ${attemptNumber}</p>
+       <p data-hpa-equivalent>${sameAs}</p></section>`;
+      return `<section class="lxPeakCard" data-hpa-${stage}>
+       <h3>${label}</h3>
+       ${attemptNumber===undefined?'':`<p>${t('Tentativa','Attempt')} ${attemptNumber}</p>`}
+       <dl>${evidenceMetrics.map(([key,name,unit])=>{
+        const reading=evidenceValue(state,key,unit);
+        const prior=previous&&evidenceValue(previous,key,unit);
+        return `<div><dt>${name}</dt><dd>${reading}
+         ${previous&&prior!==reading?`<small>${t('Leitura anterior','Previous reading')} · ${prior}</small>`:''}
+        </dd></div>`;
+       }).join('')}</dl>
+      </section>`;
+     }).join('')}
+    </div>
+   </div>`;
+  }
 
   function render(content){
    close();
@@ -1394,10 +1434,14 @@ function capacity(c){
     <p>${t('Diagnósticos corretos','Correct diagnoses')} <strong>${results.filter(result=>result.correct).length}/3</strong></p>
     <p>${t('Hipóteses registradas antes de uma alteração observada','Hypotheses submitted before an observed change')} <strong data-hpa-before>${results.filter(result=>result.timing==='before').length}</strong></p>
     <ul class="lxRules">
-     ${results.map(({title,choiceLabel,correct,timing})=>`<li>
+     ${results.map(({title,choiceLabel,correct,timing,comparison})=>`<li>
       <strong>${title}</strong>
       <div>${t('Primeira hipótese','First hypothesis')} · ${choiceLabel} · ${diagnosis(correct)}</div>
       <div>${timingText(timing,true)}</div>
+      <details data-hpa-review>
+       <summary>${t('Comparar leituras do incidente','Compare incident readings')}</summary>
+       ${comparison}
+      </details>
      </li>`).join('')}
     </ul>
     <div class="lxActs">
@@ -1408,19 +1452,18 @@ function capacity(c){
    el('[data-hpa-repeat]').onclick=startDrill;
   }
 
-  function showResult(initial,{choice,correct,current,timing}){
+  function showResult(initial,result){
+   const {choice,correct,timing}=result;
    const choiceLabel=cases.find(([id])=>id===choice)[1];
-   results.push({title:cases[index][1],choiceLabel,correct,timing});
+   const comparison=evidence(initial,result);
+   results.push({title:cases[index][1],choiceLabel,correct,timing,comparison});
    render(`<section data-hpa-result>
     <h2>${t('Incidente recuperado','Incident recovered')}</h2>
     <p>${cases[index][2]}</p>
     <p>${t('Primeira hipótese','First hypothesis')} <strong>${choiceLabel}</strong></p>
     <p>${t('Diagnóstico','Diagnosis')} <strong>${diagnosis(correct)}</strong></p>
     <p data-hpa-timing aria-live="polite">${timingText(timing,true)}</p>
-    <div class="lxPeakGrid">
-     ${snapshot(t('Estado inicial','Initial state'),initial)}
-     ${snapshot(t('Após a recuperação','After recovery'),current)}
-    </div>
+    ${comparison}
     <div class="lxActs">
      <button type="button" class="pop go" data-hpa-next>${index+1<cases.length?t('Próximo incidente','Next incident'):t('Ver resumo','View summary')}</button>
      ${backButton()}

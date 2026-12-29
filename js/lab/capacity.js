@@ -76,7 +76,7 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
   };
   return {phase,demand:demand(),requestCpu,limitCpu,requestMi,limitMi,desired,ready:serving.length,pending,
    utilization,target,nodeCpu:quantity(node?.status.allocatable.cpu,1000),nodeMi:quantity(node?.status.allocatable.memory,2**-20),
-   checks,ok:Object.values(checks).every(Boolean)};
+   hpaPresent:!!hpa,deploymentPresent:!!deployment,checks,ok:Object.values(checks).every(Boolean)};
  }
 
  // ADR-059: reproduz só os recursos no cenário padrão, sem copiar o cluster do aluno.
@@ -119,7 +119,7 @@ function incident(id,lang='en',now=Date.now){
  if(!resourcesById.has(id))throw new RangeError('Invalid capacity incident');
  return create();
 
- function create(firstChoice,firstTiming,changed=false){
+ function create(hypothesis,changed=false,attempt=1){
   // Inicie com os recursos do incidente para não gerar um rollout artificial nos eventos.
   const run=start(lang,now,resourcesById.get(id));
   run.advance();
@@ -145,20 +145,20 @@ function incident(id,lang='en',now=Date.now){
   }
 
   function observe(){
-   return firstTiming??timing(run.read());
+   return hypothesis?.timing??timing(run.read());
   }
 
   function verify(choice){
    if(!resourcesById.has(choice))throw new RangeError('Invalid incident hypothesis');
    const current=run.read();
-   firstTiming??=timing(current);
-   firstChoice??=choice;
-   return {choice:firstChoice,correct:firstChoice===id,recovered:current.ok,current,timing:firstTiming};
+   hypothesis??={choice,timing:timing(current),snapshot:LAB.clone(current),attempt};
+   return {choice:hypothesis.choice,correct:hypothesis.choice===id,recovered:current.ok,current,timing:hypothesis.timing,
+    atHypothesis:LAB.clone(hypothesis.snapshot),hypothesisAttempt:hypothesis.attempt,attempt};
   }
 
   function restart(){
-   if(firstChoice===undefined)noteChanges();
-   return create(firstChoice,firstTiming,changed);
+   if(!hypothesis)noteChanges();
+   return create(hypothesis,changed,attempt+1);
   }
 
   return {session:run.session,initial:run.peakEntry,read:run.read,verify,observe,restart};

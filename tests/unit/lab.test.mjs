@@ -1149,3 +1149,51 @@ test('ADR-065 · salvar no editor conta, abrir e consultar não',()=>{
   assert.equal(drill.read().requestCpu,200);
   assert.equal(drill.verify('ceiling').timing,'after');
 });
+
+test('ADR-066 · primeira leitura válida permanece independente da recuperação e dos consumidores',()=>{
+  const run=LAB.capacity.incident('memory');
+  assert.throws(()=>run.verify(''),{name:'RangeError'});
+  capacityExec(run,capacityResources(100));
+  const first=run.verify('metric');
+  assert.equal(first.hypothesisAttempt,1);
+  assert.equal(first.atHypothesis.pending,0);
+  assert.equal(first.atHypothesis.ready,6);
+  assert.equal(first.atHypothesis.utilization,200);
+  assert.equal(first.atHypothesis.checks.load,false);
+  first.atHypothesis.checks.load=true;
+  first.atHypothesis.ready=0;
+  first.current.requestCpu=1;
+  capacityExec(run,capacityResources(500));
+  const result=run.verify('memory');
+  assert.equal(result.correct,false);
+  assert.equal(result.recovered,true);
+  assert.equal(run.initial.pending,2);
+  assert.equal(result.atHypothesis.ready,6);
+  assert.equal(result.atHypothesis.requestCpu,100);
+  assert.equal(result.atHypothesis.checks.load,false);
+  assert.equal(result.current.ready,4);
+  assert.equal(result.current.checks.load,true);
+});
+
+test('ADR-066 · reinícios antes e depois da hipótese preservam ausências e número da tentativa',()=>{
+  const run=LAB.capacity.incident('metric').restart();
+  assert.equal(run.initial.hpaPresent,true);
+  assert.equal(run.initial.utilization,null);
+  capacityExec(run,'delete hpa checkout');
+  const first=run.verify('metric');
+  assert.equal(first.atHypothesis.hpaPresent,false);
+  assert.equal(first.atHypothesis.deploymentPresent,true);
+  assert.equal(first.hypothesisAttempt,2);
+  const retry=run.restart();
+  capacityExec(retry,capacityResources(500));
+  const result=retry.verify('ceiling');
+  assert.equal(result.hypothesisAttempt,2);
+  assert.equal(result.attempt,3);
+  assert.equal(result.atHypothesis.hpaPresent,false);
+  assert.equal(result.current.hpaPresent,true);
+  assert.equal(result.correct,true);
+  assert.equal(result.recovered,true);
+  const second=LAB.capacity.incident('metric');
+  capacityExec(second,'delete deploy checkout');
+  assert.equal(second.verify('memory').atHypothesis.deploymentPresent,false);
+});

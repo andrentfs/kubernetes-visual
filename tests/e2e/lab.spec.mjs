@@ -1258,3 +1258,44 @@ for(const lang of ['pt','en'])test('ADR-065 · contexto da hipótese separado do
   await expect(field('timing')).toContainText(labels[0]);
   expect(errors).toEqual([]);
 });
+
+for(const lang of ['pt','en'])test('ADR-066 · leituras da hipótese, reinício e revisão por incidente · '+lang,async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/lab/capacity',lang);
+  const field=name=>page.locator('[data-hpa-'+name+']');
+  const fix='k set resources deploy checkout -n shop --requests=cpu=500m,memory=256Mi --limits=cpu=1,memory=512Mi';
+  await field('drill').press('Enter');
+  const readings=[];
+  for(let i=0;i<3;i++){
+    await ready(page);
+    if(i===0)await type(page,'k delete hpa checkout -n shop');
+    if(i===1)await type(page,fix.replace('500m','400m'));
+    await field('choice').selectOption('metric');
+    await field('verify').press('Enter');
+    await expect(field('evidence')).toHaveCount(0);
+    if(i===0)await field('restart').click();
+    await type(page,fix);
+    await field('verify').click();
+    await expect(field('evidence')).toBeVisible();
+    await expect(field('initial')).toBeVisible();
+    await expect(field('recovery')).toContainText('500');
+    await expect(field('restarted')).toHaveCount(i===0?1:0);
+    if(i===0)await expect(field('hypothesis')).toContainText('HPA');
+    if(i===1)await expect(field('hypothesis')).toContainText('400');
+    await expect(field('equivalent')).toHaveCount(i===2?1:0);
+    readings.push(await field('hypothesis').textContent());
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await field('next').click();
+  }
+  await expect(field('summary')).toContainText('1/3');
+  await expect(field('review')).toHaveCount(3);
+  for(let i=0;i<3;i++){
+    const item=field('review').nth(i);
+    await item.locator('summary').press('Enter');
+    expect(await item.locator('[data-hpa-hypothesis]').textContent()).toBe(readings[i]);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await field('repeat').click();
+  await expect(field('evidence')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

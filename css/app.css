@@ -1579,6 +1579,10 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 .lxHpaDrill summary{min-height:44px;cursor:pointer}
 .lxHpaDrill :focus-visible,[data-hpa-drill]:focus-visible{outline:2px solid var(--k8s);outline-offset:2px}
 .lxHpaDrill .lxPeakCard h3{margin:0 0 6px}
+.lxHpaReadings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:8px}
+.lxHpaReadings small{display:block;font-size:.9em;font-weight:400}
+[data-hpa-review]{margin-top:6px}
+[data-hpa-review]>summary{align-content:center}
 .lxStability{min-width:0;margin:16px 0;padding:10px;border:1px solid var(--line2);border-radius:9px;overflow-wrap:anywhere}
 .lxStability summary{min-height:28px;cursor:pointer;font-weight:700}
 .lxStability .lxActs{display:flex;flex-wrap:wrap;gap:8px}
