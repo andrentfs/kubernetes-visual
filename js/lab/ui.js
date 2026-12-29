@@ -1577,6 +1577,7 @@ function capacity(c){
    const choiceLabel=choices.find(([id])=>id===choice)[1];
    const comparison=evidence(run.initial,result);
    const profile=variable?profileCard(run.profile):'';
+   const ceiling=variable?run.profile.maxReplicas:null;
    results.push({id:cases[index][0],title:cases[index][1],choiceLabel,correct,timing,comparison,profile});
    render(`<section data-hpa-result>
     <h2>${t('Incidente recuperado','Incident recovered')}</h2>
@@ -1586,11 +1587,46 @@ function capacity(c){
     <p>${t('Diagnóstico','Diagnosis')} <strong>${diagnosis(correct)}</strong></p>
     <p data-hpa-timing aria-live="polite">${timingText(timing,true)}</p>
     ${comparison}
+    ${variable?`<details class="lxPeakCard" data-hpa-predict>
+     <summary>${t('Prever réplicas no pico','Predict replicas at peak')}</summary>
+     <p id="hpa-estimate-context">${t(
+      `Cenário de referência isolado com demanda de ${run.profile.demand} mCPU e teto de ${ceiling} réplicas. Por Pod, os requests são 500m de CPU e 256Mi de memória e os limites são 1 CPU e 512Mi de memória. A previsão é opcional e não altera a pontuação nem o cluster.`,
+      `The isolated reference scenario has a demand of ${run.profile.demand} mCPU and a ceiling of ${ceiling} replicas. Each Pod requests 500m CPU and 256Mi memory and has limits of 1 CPU and 512Mi memory. This optional prediction does not affect your score or cluster.`)}</p>
+     <form>
+      <label>${t('Quantas réplicas seriam necessárias para manter a CPU em até 60%, antes de aplicar o teto?','How many replicas would keep CPU at or below 60% before applying the ceiling?')}
+       <input type="number" min="1" step="1" required data-hpa-estimate aria-describedby="hpa-estimate-context">
+      </label>
+      <button type="submit" class="pop" data-hpa-check-estimate>${t('Conferir previsão','Check prediction')}</button>
+     </form>
+     <div data-hpa-feedback role="status"></div>
+    </details>`:''}
     <div class="lxActs">
      <button type="button" class="pop go" data-hpa-next>${index+1<cases.length?t('Próximo incidente','Next incident'):t('Ver resumo','View summary')}</button>
      ${backButton()}
     </div>
    </section>`);
+   if(variable){
+    const estimate=el('[data-hpa-estimate]');
+    const feedback=el('[data-hpa-feedback]');
+    estimate.oninput=()=>feedback.replaceChildren();
+    estimate.form.onsubmit=event=>{
+     event.preventDefault();
+     const prediction=estimate.valueAsNumber;
+     if(!estimate.validity.valid||!Number.isInteger(prediction)||prediction<1)return;
+     const {required,peak}=run.referencePeak();
+     const calculation=`${peak.demand} ÷ (${peak.requestCpu} × ${peak.target}%)`;
+     const targetOutcome=required<=ceiling
+      ?t('O cenário de referência manteve a CPU dentro da meta.','The reference scenario kept CPU within target.')
+      :t('A CPU ficou acima da meta no cenário de referência porque o teto limitou o número de réplicas.','CPU stayed above target in the reference scenario because the ceiling limited the replica count.');
+     feedback.innerHTML=`<p><strong>${prediction===required?t('Previsão correta','Correct prediction'):t('Previsão incorreta','Incorrect prediction')}</strong></p>
+      <p>${t(`Arredondando ${calculation} para cima, são necessárias`,`Rounding ${calculation} up gives`)}
+       <strong data-hpa-required>${required}</strong> ${t('réplicas.','replicas.')}</p>
+      <p>${t('Teto de réplicas','Replica ceiling')} <strong>${ceiling}</strong> ·
+       ${t('Réplicas prontas','Ready replicas')} <strong data-hpa-observed>${peak.ready}</strong> ·
+       ${t('Utilização de CPU','CPU utilization')} <strong>${value(peak.utilization,'%')}</strong></p>
+      <p>${targetOutcome}</p>`;
+    };
+   }
    el('[data-hpa-next]').onclick=()=>{
     index++;
     hypothesis='';

@@ -1290,3 +1290,33 @@ test('ADR-068 · o teto do perfil importa e não altera o exercício clássico',
   assert.equal(classic.initial.ready,6);
   assert.throws(()=>LAB.capacity.incident('memory','en',Date.now,'unknown'),{name:'RangeError'});
 });
+
+test('ADR-069 · previsão sem teto e pico de referência isolado da recuperação',()=>{
+  for(const [profile,cpu,required,ready,utilization] of [
+    ['A',375,3,3,60],['B',625,5,4,75],['C',600,6,5,72]
+  ]){
+    const run=LAB.capacity.incident('memory','pt',Date.now,profile);
+    run.verify('memory');
+    // Em A até o limit recuperado é menor que o request de referência.
+    capacityExec(run,capacityResources(cpu,256,512,cpu));
+    const before=run.verify('memory');
+    assert.equal(before.recovered,true);
+    const trial=run.referencePeak();
+    assert.equal(trial.required,required);
+    const peak=trial.peak;
+    assert.equal(peak.demand,run.profile.demand);
+    assert.equal(peak.nodeMi,run.profile.nodeGi*1024);
+    assert.equal(peak.requestCpu,500);
+    assert.equal(peak.limitCpu,1000);
+    assert.equal(peak.requestMi,256);
+    assert.equal(peak.limitMi,512);
+    assert.equal(peak.target,60);
+    assert.equal(peak.desired,ready);
+    assert.equal(peak.ready,ready);
+    assert.equal(peak.pending,0);
+    assert.equal(peak.utilization,utilization);
+    assert.equal(peak.checks.load,required<=run.profile.maxReplicas);
+    assert.deepEqual(run.referencePeak(),trial);
+    assert.deepEqual(run.verify('metric'),before);
+  }
+});

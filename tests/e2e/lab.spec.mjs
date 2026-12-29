@@ -1205,6 +1205,7 @@ for(const lang of ['pt','en'])test('ADR-064 · três alertas de HPA no terminal 
     await type(page,'k set resources deploy checkout -n shop --requests=cpu=500m,memory=256Mi --limits=cpu=1,memory=512Mi');
     await field('verify').click();
     await expect(field('result')).toBeVisible();
+    await expect(field('predict')).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await field('next').click();
   }
@@ -1373,7 +1374,7 @@ test('ADR-067 · armazenamento bloqueado não impede o treino',async({page})=>{
   expect(errors).toEqual([]);
 });
 
-for(const lang of ['pt','en'])test('ADR-068 · perfis variados sem alterar o histórico · '+lang,async({page})=>{
+for(const lang of ['pt','en'])test('ADR-068/069 · previsão opcional e perfis variados sem alterar o histórico · '+lang,async({page})=>{
   await page.setViewportSize({width:360,height:800});
   const errors=await open(page,'sim/lab/capacity',lang);
   const field=name=>page.locator('[data-hpa-'+name+']');
@@ -1383,6 +1384,7 @@ for(const lang of ['pt','en'])test('ADR-068 · perfis variados sem alterar o his
   await field('variable').press('Enter');
   for(let i=0;i<3;i++){
     await ready(page);
+    await expect(field('predict')).toHaveCount(0);
     const profile=await field('profile').getAttribute('data-profile');
     profiles.push(profile);
     const [demand,cpu]=settings[profile];
@@ -1400,6 +1402,25 @@ for(const lang of ['pt','en'])test('ADR-068 · perfis variados sem alterar o his
     await field('verify').click();
     await expect(field('result')).toBeVisible();
     await expect(field('profile')).toHaveAttribute('data-profile',profile);
+    // ADR-069 · uma previsão correta, uma incorreta e um caso sem previsão.
+    if(i<2){
+      const [required,readyCount,percent]={A:[3,3,60],B:[5,4,75],C:[6,5,72]}[profile];
+      await field('predict').locator('summary').press('Enter');
+      await field('estimate').fill('0');
+      await field('check-estimate').click();
+      await expect(field('required')).toHaveCount(0);
+      await field('estimate').fill(i===0?String(required):'1');
+      await field('estimate').press('Enter');
+      await expect(field('required')).toHaveText(String(required));
+      await expect(field('observed')).toHaveText(String(readyCount));
+      const verdicts=lang==='pt'?['Previsão correta','Previsão incorreta']:['Correct prediction','Incorrect prediction'];
+      await expect(field('feedback')).toContainText(verdicts[i]);
+      await expect(field('feedback')).toContainText(percent+'%');
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      await field('estimate').fill('1.5');
+      await field('check-estimate').click();
+      await expect(field('feedback')).toBeEmpty();
+    }
     await field('next').click();
   }
   expect(new Set(profiles).size).toBe(3);

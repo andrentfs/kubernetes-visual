@@ -174,7 +174,17 @@ function incident(id,lang='en',now=Date.now,profileId='classic'){
    return create(hypothesis,changed,attempt+1);
   }
 
-  return {session:run.session,profile,initial:run.peakEntry,read:run.read,verify,observe,restart};
+  // ADR-069: o cenário de referência não herda limites nem alterações do aluno.
+  function referencePeak(){
+   const trial=start(lang,now,{
+    requests:{cpu:'500m',memory:'256Mi'},limits:{cpu:'1',memory:'512Mi'}
+   },profile);
+   trial.advance();
+   const peak=trial.peakEntry;
+   return {required:LAB.cpuDemandReplicas(peak.demand,peak.requestCpu,peak.target),peak};
+  }
+
+  return {session:run.session,profile,initial:run.peakEntry,read:run.read,verify,observe,restart,referencePeak};
  }
 }
 
