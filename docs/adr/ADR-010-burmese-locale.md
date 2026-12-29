@@ -76,3 +76,11 @@ Os arquivos [my.js](../../drafts/my/my.js) e [my-data.js](../../drafts/my/my-dat
 Execute `node scripts/review-my.mjs` e abra `build/review-my/index.html`. Compare cada módulo com a fonte em inglês. A marca “EN fallback” identifica lacunas. Confira a legibilidade em um dispositivo com fonte birmanesa, a terminologia, as variáveis e a ordem das alternativas. Gere novamente a prévia após cada correção.
 
 O texto ainda precisa de revisão linguística. André deve responder à [issue #1](https://github.com/andrentfs/kubernetes-visual/issues/1) e confirmar a participação de lwin-99 antes de atribuir crédito. Mantenha um PR por módulo e aguarde autorização para ativar o idioma no curso. O seletor público continua em PT e EN.
+
+## Primeira revisão da comunidade · 29/12/2026
+
+André [convidou lwin-99 para revisar a prévia](https://github.com/andrentfs/kubernetes-visual/issues/1#issuecomment-7719759871). Na [primeira resposta](https://github.com/andrentfs/kubernetes-visual/issues/1#issuecomment-7984920705), o revisor considerou o texto natural no geral e indicou ambiguidades e omissões.
+
+O [rascunho](../../drafts/my/my.js) adota os termos sugeridos para mapas eBPF, certificados, versão, navegação e queue. A introdução recupera a origem do nome Container, o isolamento entre containers lado a lado e a necessidade de mais de uma cópia de cada componente. O texto do simulador usa registro formal e os objetivos da introdução usam tom de conversa.
+
+As novas frases ainda precisam de confirmação linguística. O revisor pretende enviar outra rodada de comentários. O convite para revisão já foi feito e a preferência de crédito continua em aberto.
