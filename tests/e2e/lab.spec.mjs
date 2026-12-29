@@ -1372,3 +1372,49 @@ test('ADR-067 · armazenamento bloqueado não impede o treino',async({page})=>{
   await expect(page.locator('[data-hpa-choice]')).toBeEnabled();
   expect(errors).toEqual([]);
 });
+
+for(const lang of ['pt','en'])test('ADR-068 · perfis variados sem alterar o histórico · '+lang,async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const errors=await open(page,'sim/lab/capacity',lang);
+  const field=name=>page.locator('[data-hpa-'+name+']');
+  const settings={A:[900,375],B:[1500,625],C:[1800,600]};
+  const profiles=[],cases=new Set();
+  await ready(page);
+  await field('variable').press('Enter');
+  for(let i=0;i<3;i++){
+    await ready(page);
+    const profile=await field('profile').getAttribute('data-profile');
+    profiles.push(profile);
+    const [demand,cpu]=settings[profile];
+    if(i===0)await field('restart').click();
+    await expect(field('profile')).toHaveAttribute('data-profile',profile);
+    await expect(field('profile')).toContainText(String(demand));
+    await type(page,'k get hpa -n shop');
+    await type(page,'k get pods -n shop');
+    const log=await page.locator('.lxLog').innerText();
+    const cause=log.includes('<unknown>')?'metric':log.includes('Pending')?'memory':'ceiling';
+    cases.add(cause);
+    await field('choice').selectOption(cause);
+    await field('verify').click();
+    await type(page,'k set resources deploy checkout -n shop --requests=cpu='+cpu+'m,memory=256Mi --limits=cpu=1,memory=512Mi');
+    await field('verify').click();
+    await expect(field('result')).toBeVisible();
+    await expect(field('profile')).toHaveAttribute('data-profile',profile);
+    await field('next').click();
+  }
+  expect(new Set(profiles).size).toBe(3);
+  expect(cases.size).toBe(3);
+  await expect(field('summary')).toContainText('3/3');
+  await expect(field('count')).toHaveText('0');
+  for(const [i,profile] of profiles.entries()){
+    const review=field('review').nth(i);
+    await review.locator('summary').click();
+    await expect(review.locator('[data-hpa-profile]')).toHaveAttribute('data-profile',profile);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await field('repeat').click();
+  await expect(field('profile')).toBeVisible();
+  await field('back').click();
+  await expect(field('variable')).toBeFocused();
+  expect(errors).toEqual([]);
+});

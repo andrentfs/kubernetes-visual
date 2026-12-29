@@ -1428,19 +1428,22 @@ function capacity(c){
   refresh();
  }
 
- function startDrill(plan=null){
+ function startDrill(plan=null,variable=false){
   const choices=[
    ['metric',t('CPU sem request','Missing CPU request'),t('Sem request de CPU por Pod, o HPA não conseguiu calcular a utilização relativa à meta de 60%.','Without a CPU request per Pod, the HPA could not calculate utilization relative to the 60% target.')],
    ['memory',t('Memória insuficiente para agendar Pods','Insufficient memory to schedule Pods'),t('O request de 3 GiB por Pod excedeu a memória disponível no nó para as novas réplicas. Dois Pods ficaram em Pending.','The 3 GiB request per Pod exceeded the memory available on the node for the new replicas. Two Pods stayed Pending.')],
    ['ceiling',t('Limite de réplicas atingido com CPU acima da meta','Replica ceiling reached with CPU above target'),t('Com request de 100 mCPU por Pod, seis réplicas prontas ainda ficaram acima da meta de CPU. O HPA já estava no máximo de seis.','With a request of 100 mCPU per Pod, six ready replicas were still above the CPU target. The HPA was already at its maximum of six.')]
   ];
   const cases=plan?plan.ids.map(id=>choices.find(([key])=>key===id)):[...choices];
-  if(!plan){
-   for(let i=cases.length-1;i>0;i--){
+  function shuffle(items){
+   for(let i=items.length-1;i>0;i--){
     const j=Math.floor(Math.random()*(i+1));
-    [cases[i],cases[j]]=[cases[j],cases[i]];
+    [items[i],items[j]]=[items[j],items[i]];
    }
+   return items;
   }
+  if(!plan)shuffle(cases);
+  const profiles=variable?shuffle([...LAB.capacity.profileIds]):[];
   let index=0,hypothesis='';
   const results=[];
   const el=selector=>c.querySelector(selector);
@@ -1507,7 +1510,7 @@ function capacity(c){
    c.innerHTML=`<section class="lx lxCapacity lxHpaDrill"><section class="card">
     ${head(drillTitle,'',back)}${content}
    </section></section>`;
-   el('[data-hpa-back]').onclick=()=>{begin();el('[data-hpa-drill]').focus()};
+   el('[data-hpa-back]').onclick=()=>{begin();el(variable?'[data-hpa-variable]':'[data-hpa-drill]').focus()};
    const heading=el('h1');
    heading.tabIndex=-1;
    scrollTo(0,0);
@@ -1516,7 +1519,7 @@ function capacity(c){
 
   function summary(){
    if(plan)training.completePractice();
-   else training.record(results);
+   else if(!variable)training.record(results);
    const focus=plan&&choices.find(([id])=>id===plan.focus);
    render(`<section data-hpa-result data-hpa-summary>
     <h2>${plan?t('Resumo do reforço','Follow-up summary'):t('Resumo da rodada','Round summary')}</h2>
@@ -1528,33 +1531,57 @@ function capacity(c){
     </div>`:''}
     <p>${t('Hipóteses registradas antes de uma alteração observada','Hypotheses submitted before an observed change')} <strong data-hpa-before>${results.filter(result=>result.timing==='before').length}</strong></p>
     <ul class="lxRules">
-     ${results.map(({title,choiceLabel,correct,timing,comparison})=>`<li>
+     ${results.map(({title,choiceLabel,correct,timing,comparison,profile})=>`<li>
       <strong>${title}</strong>
       <div>${t('Primeira hipótese','First hypothesis')} · ${choiceLabel} · ${diagnosis(correct)}</div>
       <div>${timingText(timing,true)}</div>
       <details data-hpa-review>
        <summary>${t('Comparar leituras do incidente','Compare incident readings')}</summary>
+       ${profile}
        ${comparison}
       </details>
      </li>`).join('')}
     </ul>
     <div class="lxActs">
-     <button type="button" class="pop go" data-hpa-repeat>${plan?t('Repetir rodada normal','Repeat standard round'):t('Repetir rodada','Repeat round')}</button>
+     <button type="button" class="pop go" data-hpa-repeat>${variable?t('Repetir rodada variável','Repeat variable round'):plan?t('Repetir rodada normal','Repeat standard round'):t('Repetir rodada','Repeat round')}</button>
      ${backButton()}
     </div>
    </section>${trainingPanel()}`);
-   el('[data-hpa-repeat]').onclick=()=>startDrill();
+   el('[data-hpa-repeat]').onclick=()=>startDrill(null,variable);
    bindTrainingPanel();
   }
 
-  function showResult(initial,result){
+  function profileCard({id,demand,maxReplicas,nodeGi}){
+   return `<div class="lxPeakCard" data-hpa-profile data-profile="${id}">
+    <p><strong>${t('Perfil','Profile')} ${id}</strong></p>
+    <dl>
+     ${metric(t('Demanda','Demand'),demand,' mCPU')}
+     ${metric(t('Teto de réplicas','Replica ceiling'),maxReplicas,'')}
+     ${metric(t('Memória alocável no node-1','Allocatable memory on node-1'),nodeGi,' GiB')}
+    </dl>
+   </div>`;
+  }
+
+  function explanation([id,,classic],{profile,initial}){
+   if(!variable||id==='metric')return classic;
+   if(id==='memory')return t(
+    `O request de ${profile.memoryMi} MiB por Pod excedeu a memória disponível no node-1 para todas as réplicas desejadas. Pods em Pending no estado inicial: ${initial.pending}.`,
+    `The ${profile.memoryMi} MiB request per Pod exceeded the memory available on node-1 for all desired replicas. Pods initially Pending: ${initial.pending}.`);
+   return t(
+    `Com request de ${profile.ceilingCpu} mCPU por Pod, ${initial.ready} réplicas prontas ainda ficaram acima da meta de CPU. O HPA já estava no máximo de ${profile.maxReplicas} réplicas.`,
+    `With a request of ${profile.ceilingCpu} mCPU per Pod, ${initial.ready} ready replicas were still above the CPU target. The HPA was already at its maximum of ${profile.maxReplicas} replicas.`);
+  }
+
+  function showResult(run,result){
    const {choice,correct,timing}=result;
    const choiceLabel=choices.find(([id])=>id===choice)[1];
-   const comparison=evidence(initial,result);
-   results.push({id:cases[index][0],title:cases[index][1],choiceLabel,correct,timing,comparison});
+   const comparison=evidence(run.initial,result);
+   const profile=variable?profileCard(run.profile):'';
+   results.push({id:cases[index][0],title:cases[index][1],choiceLabel,correct,timing,comparison,profile});
    render(`<section data-hpa-result>
     <h2>${t('Incidente recuperado','Incident recovered')}</h2>
-    <p>${cases[index][2]}</p>
+    ${profile}
+    <p>${explanation(cases[index],run)}</p>
     <p>${t('Primeira hipótese','First hypothesis')} <strong>${choiceLabel}</strong></p>
     <p>${t('Diagnóstico','Diagnosis')} <strong>${diagnosis(correct)}</strong></p>
     <p data-hpa-timing aria-live="polite">${timingText(timing,true)}</p>
@@ -1572,11 +1599,16 @@ function capacity(c){
    };
   }
 
-  function showCase(run=LAB.capacity.incident(cases[index][0],LANG)){
+  function showCase(run=LAB.capacity.incident(cases[index][0],LANG,Date.now,profiles[index]??'classic')){
+   const demand=variable?run.profile.demand:1200;
+   const hpa=variable?t(
+    `Preserve o HPA checkout com alvo de CPU de 60%, mínimo de 2 e máximo de ${run.profile.maxReplicas} réplicas.`,
+    `Keep the checkout HPA at 60% CPU with a minimum of 2 and a maximum of ${run.profile.maxReplicas} replicas.`):criteria.hpa;
    render(`<h2>${t('Incidente','Incident')} ${index+1}/${cases.length}</h2>
-    <p>${t('O checkout no namespace shop precisa atender a 1200 mCPU. Investigue o cluster pelo terminal e registre sua hipótese antes de corrigir os recursos.','Checkout in the shop namespace needs to serve 1200 mCPU. Investigate the cluster in the terminal and submit your hypothesis before adjusting resources.')}</p>
+    ${variable?profileCard(run.profile):''}
+    <p>${t(`O checkout no namespace shop precisa atender a ${demand} mCPU. Investigue o cluster pelo terminal e registre sua hipótese antes de corrigir os recursos.`,`Checkout in the shop namespace needs to serve ${demand} mCPU. Investigate the cluster in the terminal and submit your hypothesis before adjusting resources.`)}</p>
     <ul class="lxRules">
-     <li>${criteria.hpa}</li>
+     <li>${hpa}</li>
      <li>${criteria.resources}</li>
      <li>${criteria.available}</li>
      <li>${loadGoals[1]}</li>
@@ -1632,7 +1664,7 @@ function capacity(c){
     refreshHypothesis();
     refreshTiming();
     if(result.recovered){
-     if(!submitting){showResult(run.initial,result);return}
+     if(!submitting){showResult(run,result);return}
      status.textContent=t('Hipótese registrada. O checkout já está recuperado. Use Verificar recuperação para ver o resultado.','Hypothesis recorded. Checkout has already recovered. Use Check recovery to view the result.');
      return;
     }
@@ -1653,8 +1685,10 @@ function capacity(c){
   c.innerHTML=`<section class="lx lxCapacity"><section class="card">
    ${head(title,t('Dimensione checkout no namespace shop para uma carga de 300 → 1200 → 300 mCPU.','Size checkout in the shop namespace for a load of 300 → 1200 → 300 mCPU.'),back)}
    <p>${t('Escala horizontal muda o número de Pods. O HPA usa o request de CPU como referência. Ajuste vertical muda a CPU e a memória por Pod. O agendador usa os requests para decidir se os Pods cabem no node-1.','Horizontal scaling changes the number of Pods. The HPA uses the CPU request as its reference. Vertical tuning changes CPU and memory per Pod. The scheduler uses requests to determine whether Pods fit on node-1.')}</p>
-   <div class="lxActs"><button type="button" class="pop" data-hpa-drill>${t('Diagnosticar incidentes do HPA','Diagnose HPA incidents')}</button>
-    <small>${t('Treino de três incidentes. Ao voltar, este exercício recomeça do zero.','Practice three incidents. Returning here starts a fresh exercise.')}</small></div>
+   <div class="lxActs lxHpaModes"><button type="button" class="pop" data-hpa-drill aria-describedby="hpa-drill-help">${t('Diagnosticar incidentes do HPA','Diagnose HPA incidents')}</button>
+    <button type="button" class="pop" data-hpa-variable aria-describedby="hpa-variable-help">${t('Treinar com perfis variados','Practice with varied profiles')}</button>
+    <small id="hpa-drill-help">${t('Treino de três incidentes. Ao voltar, este exercício recomeça do zero.','Practice three incidents. Returning here starts a fresh exercise.')}</small>
+    <small id="hpa-variable-help">${t('Treino opcional de três incidentes com perfis variados, fora do histórico adaptativo. Recomeçar um caso restaura seu estado inicial com o mesmo perfil.','Optional practice with three incidents and varied profiles, excluded from adaptive history. Restarting a case restores its initial state with the same profile.')}</small></div>
    ${trainingPanel()}
    <details><summary>${t('Dicas de investigação','Investigation hints')}</summary>
     <ul class="lxRules">
@@ -1680,6 +1714,7 @@ function capacity(c){
   </section></section>`;
   const el=selector=>c.querySelector(selector);
   el('[data-hpa-drill]').onclick=()=>startDrill();
+  el('[data-hpa-variable]').onclick=()=>startDrill(null,true);
   bindTrainingPanel();
   const heading=el('#capacity-phase'),next=el('[data-capacity-next]'),forecast=el('[data-capacity-forecast]');
   const status=el('[data-capacity-status]');

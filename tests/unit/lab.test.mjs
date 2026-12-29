@@ -1230,3 +1230,63 @@ test('ADR-067 · recorrência, desempate, duas rodadas sem erro e contraste',()=
   assert.equal(recommend([...rows,['metric']]).focus,'metric');
   assert.equal(recommend([['metric','memory'],['memory','metric']]).focus,'metric');
 });
+
+test('ADR-068 · nove combinações isolam as causas e admitem recuperação no pico',()=>{
+  const scenarios=[
+    ['A',900,5,5,375,2048,150],
+    ['B',1500,4,7,625,3072,250],
+    ['C',1800,5,10,600,4096,300]
+  ];
+  assert.deepEqual(plain(LAB.capacity.profileIds),scenarios.map(row=>row[0]));
+  for(const [profile,demand,maximum,gi,cpu,mi,small] of scenarios){
+    for(const id of ['metric','memory','ceiling']){
+      const run=LAB.capacity.incident(id,'pt',Date.now,profile);
+      const s=run.initial;
+      assert.equal(s.ok,false);
+      assert.equal(s.demand,demand);
+      assert.equal(s.nodeMi,gi*1024);
+      assert.equal(run.session.C.get('HorizontalPodAutoscaler','shop','checkout').spec.maxReplicas,maximum);
+      assert.equal(s.checks.hpa,true);
+      if(id==='metric'){
+        assert.equal(s.utilization,null);
+        assert.equal(s.pending,0);
+        assert.equal(s.ready,2);
+      }else if(id==='memory'){
+        assert.equal(s.requestMi,mi);
+        assert.equal(s.requestCpu,cpu);
+        assert.equal(s.ready,2);
+        assert.equal(s.pending,s.desired-2);
+        assert.ok(s.pending>0);
+        assert.match(capacityExec(run,'get events'),/Insufficient memory/);
+      }else{
+        assert.equal(s.requestCpu,small);
+        assert.equal(s.ready,maximum);
+        assert.equal(s.pending,0);
+        assert.ok(s.utilization>60);
+      }
+      assert.equal(run.verify(id).correct,true);
+      capacityExec(run,capacityResources(cpu));
+      const repaired=run.verify(id);
+      assert.equal(repaired.recovered,true,profile+' '+id);
+      assert.equal(repaired.current.utilization,60);
+      const retry=run.restart();
+      assert.equal(retry.profile.id,profile);
+      assert.deepEqual(plain(retry.initial),plain(s));
+      assert.equal(retry.verify('metric').choice,id);
+    }
+  }
+});
+
+test('ADR-068 · o teto do perfil importa e não altera o exercício clássico',()=>{
+  const run=LAB.capacity.incident('ceiling','en',Date.now,'B');
+  capacityExec(run,capacityResources(500));
+  assert.equal(run.read().ready,4);
+  assert.equal(run.read().checks.load,false);
+  capacityExec(run,capacityResources(750));
+  assert.equal(run.read().ok,true);
+  const classic=LAB.capacity.incident('ceiling');
+  assert.equal(classic.initial.demand,1200);
+  assert.equal(classic.initial.nodeMi,8192);
+  assert.equal(classic.initial.ready,6);
+  assert.throws(()=>LAB.capacity.incident('memory','en',Date.now,'unknown'),{name:'RangeError'});
+});

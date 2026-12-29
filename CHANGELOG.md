@@ -5,6 +5,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Practical lab
+- Practice HPA diagnosis with three shuffled load profiles. Restarting keeps the same conditions, and these rounds stay out of adaptive history.
 - Repeated HPA diagnosis mistakes now unlock a two-incident follow-up. Standard rounds drive recommendations. History stays in memory unless you choose to save it in your browser.
 - HPA incident reports now compare the initial alert, the first hypothesis and recovery. Reopen each comparison in the round summary and see when a restart separated the attempts.
 - HPA incident reviews now show whether the first hypothesis preceded an observed change, followed an intervention or came after recovery. The round summary separates timing from accuracy.

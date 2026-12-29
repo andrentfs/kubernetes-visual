@@ -4,7 +4,13 @@
 const LAB=window.K8SLAB;
 const namespace='shop',name='checkout',nodeName='node-1';
 const hostname='kubernetes.io/hostname',image='nginx:1.27',memory=192;
-const traffic=[300,1200,300];
+const profiles=new Map([
+ ['classic',Object.freeze({id:'classic',demand:1200,maxReplicas:6,nodeGi:8,memoryMi:3072,cpu:500,ceilingCpu:100})],
+ ['A',Object.freeze({id:'A',demand:900,maxReplicas:5,nodeGi:5,memoryMi:2048,cpu:375,ceilingCpu:150})],
+ ['B',Object.freeze({id:'B',demand:1500,maxReplicas:4,nodeGi:7,memoryMi:3072,cpu:625,ceilingCpu:250})],
+ ['C',Object.freeze({id:'C',demand:1800,maxReplicas:5,nodeGi:10,memoryMi:4096,cpu:600,ceilingCpu:300})]
+]);
+const profileIds=Object.freeze(['A','B','C']);
 
 function quantity(value,unit){
  if(value==null)return null;
@@ -12,9 +18,11 @@ function quantity(value,unit){
  return Number.isFinite(amount)?amount:null;
 }
 
-function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:{memory:'3Gi'}}){
+function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:{memory:'3Gi'}},profile=profiles.get('classic')){
+ if(profiles.get(profile?.id)!==profile)throw new RangeError('Invalid capacity profile');
  const session=LAB.session({seed:'capacity',lang,now});
  const {C}=session;
+ const traffic=[300,profile.demand,300];
  let phase=0,peakEntry=null,peakLimits;
  const history=[];
  const demand=()=>traffic[Math.min(phase,traffic.length-1)];
@@ -35,6 +43,8 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
  };
  C.hpaDemand=h=>h.metadata.name===name&&targetsCheckout(h)?demand():undefined;
  C.batch(()=>{
+  const {capacity,allocatable}=C.raw('Node',null,nodeName).status;
+  capacity.memory=allocatable.memory=profile.nodeGi+'Gi';
   C.create({apiVersion:'v1',kind:'Namespace',metadata:{name:namespace}});
   C.create({apiVersion:'apps/v1',kind:'Deployment',metadata:{namespace,name},spec:{
    replicas:2,selector:{matchLabels:{app:name}},strategy:{type:'Recreate'},
@@ -44,7 +54,7 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
    }}
   }});
   C.create({apiVersion:'autoscaling/v2',kind:'HorizontalPodAutoscaler',metadata:{namespace,name},spec:{
-   scaleTargetRef:{apiVersion:'apps/v1',kind:'Deployment',name},minReplicas:2,maxReplicas:6,
+   scaleTargetRef:{apiVersion:'apps/v1',kind:'Deployment',name},minReplicas:2,maxReplicas:profile.maxReplicas,
    metrics:[{type:'Resource',resource:{name:'cpu',target:{type:'Utilization',averageUtilization:60}}}]
   }});
  });
@@ -65,7 +75,7 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
   const serving=pods.filter(ready);
   const pending=pods.filter(p=>p.status?.phase==='Pending').length;
   const checks={
-   hpa:!!hpa&&targetsCheckout(hpa)&&target===60&&hpa.spec.metrics.length===1&&hpa.spec.minReplicas===2&&hpa.spec.maxReplicas===6,
+   hpa:!!hpa&&targetsCheckout(hpa)&&target===60&&hpa.spec.metrics.length===1&&hpa.spec.minReplicas===2&&hpa.spec.maxReplicas===profile.maxReplicas,
    resources:requestCpu>0&&requestMi>=memory&&limitCpu>=requestCpu&&limitMi>=requestMi,
    available:desired>0&&container?.image===image&&template.containers.length===1&&!container.command?.length&&template.nodeSelector?.[hostname]===nodeName&&
     status?.observedGeneration===deployment.metadata.generation&&status?.updatedReplicas===desired&&
@@ -110,18 +120,21 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
 
  return {session,read,advance,experiment,get peakEntry(){return peakEntry},get phase(){return phase},history};
 }
-function incident(id,lang='en',now=Date.now){
+function incident(id,lang='en',now=Date.now,profileId='classic'){
+ const profile=profiles.get(profileId);
+ if(!profile)throw new RangeError('Invalid capacity profile');
+ const memorySize=profileId==='classic'?'3Gi':profile.memoryMi+'Mi';
  const resourcesById=new Map([
   ['metric',{requests:{memory:'256Mi'},limits:{memory:'512Mi'}}],
-  ['memory',{requests:{cpu:'500m',memory:'3Gi'},limits:{cpu:'1',memory:'3Gi'}}],
-  ['ceiling',{requests:{cpu:'100m',memory:'256Mi'},limits:{cpu:'1',memory:'512Mi'}}]
+  ['memory',{requests:{cpu:profile.cpu+'m',memory:memorySize},limits:{cpu:'1',memory:memorySize}}],
+  ['ceiling',{requests:{cpu:profile.ceilingCpu+'m',memory:'256Mi'},limits:{cpu:'1',memory:'512Mi'}}]
  ]);
  if(!resourcesById.has(id))throw new RangeError('Invalid capacity incident');
  return create();
 
  function create(hypothesis,changed=false,attempt=1){
   // Inicie com os recursos do incidente para não gerar um rollout artificial nos eventos.
-  const run=start(lang,now,resourcesById.get(id));
+  const run=start(lang,now,resourcesById.get(id),profile);
   run.advance();
 
   const {C}=run.session;
@@ -161,7 +174,7 @@ function incident(id,lang='en',now=Date.now){
    return create(hypothesis,changed,attempt+1);
   }
 
-  return {session:run.session,initial:run.peakEntry,read:run.read,verify,observe,restart};
+  return {session:run.session,profile,initial:run.peakEntry,read:run.read,verify,observe,restart};
  }
 }
 
@@ -325,6 +338,6 @@ function recommendTraining(value,random=Math.random){
  return {focus,misses,total:rounds.length,ids};
 }
 
-LAB.capacity={start,incident,stabilization,velocity,
+LAB.capacity={start,incident,profileIds,stabilization,velocity,
  training:{history:trainingHistory,record:recordTraining,recommend:recommendTraining}};
 })();

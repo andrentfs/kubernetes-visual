@@ -1575,9 +1575,12 @@ body:not(.extras):not(.vcert) :is(.trk,.side .progc){visibility:hidden}
 [data-hpa-timing]{padding:8px 10px;border:1px solid var(--line2);border-radius:6px}
 [data-hpa-summary] li+li{margin-top:10px}
 [data-hpa-choice]{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:6px;padding:4px 6px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line2);border-radius:6px}
-[data-hpa-drill],.lxHpaDrill button,.lxHpaHistory button{min-height:44px;max-width:100%;white-space:normal}
+[data-hpa-drill],[data-hpa-variable],.lxHpaDrill button,.lxHpaHistory button{min-height:44px;max-width:100%;white-space:normal}
+.lxHpaModes small{flex-basis:100%;min-width:0;overflow-wrap:anywhere}
+[data-hpa-profile]{margin:8px 0}
+[data-hpa-profile] dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:4px 8px}
 .lxHpaDrill summary{min-height:44px;cursor:pointer}
-.lxHpaDrill :focus-visible,.lxHpaHistory :focus-visible,[data-hpa-drill]:focus-visible{outline:2px solid var(--k8s);outline-offset:2px}
+.lxHpaDrill :focus-visible,.lxHpaHistory :focus-visible,[data-hpa-drill]:focus-visible,[data-hpa-variable]:focus-visible{outline:2px solid var(--k8s);outline-offset:2px}
 .lxHpaHistory{min-width:0;margin:12px 0;padding:10px;border:1px solid var(--line2);border-radius:9px;overflow-wrap:anywhere}
 .lxHpaHistory h3,.lxHpaHistory p{margin:0 0 6px}
 .lxHpaHistory .lxActs{display:flex;flex-wrap:wrap;gap:8px;margin:0}
