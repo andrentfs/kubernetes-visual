@@ -6,6 +6,7 @@ O índice resume o estado observado no repositório. A última coluna aponta par
 
 ## Debates entre modelos
 
+- [29/12/2026 · Reforço adaptativo do HPA](ADR-067-reforco-adaptativo-hpa.md) — prática dirigida por erros recentes sem alterar a avaliação.
 - [29/12/2026 · Leituras do HPA no momento da hipótese](ADR-066-evidencias-hipotese-hpa.md) — comparação com o alerta inicial e a recuperação, inclusive após reinício.
 - [29/12/2026 · Momento da hipótese no HPA](ADR-065-contexto-hipotese-hpa.md) — como distinguir diagnóstico, intervenção e recuperação sem perder o terminal.
 - [28/12/2026 · Diagnóstico de incidentes do HPA](ADR-064-diagnostico-hpa.md) — primeira hipótese e recuperação do checkout em três alertas.
@@ -98,3 +99,4 @@ Para avaliar os pilotos, use o [roteiro de validação](../VALIDACAO-LOCAL.md). 
 | [064 Diagnóstico do HPA](ADR-064-diagnostico-hpa.md) | Três incidentes independentes no terminal. | [Motor](../../js/lab/capacity.js) · [Testes](../../tests/e2e/lab.spec.mjs) |
 | [065 Contexto da hipótese no HPA](ADR-065-contexto-hipotese-hpa.md) | Momento da primeira resposta e resumo por incidente. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
 | [066 Leituras do HPA na hipótese](ADR-066-evidencias-hipotese-hpa.md) | Revisão das três leituras por incidente. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
+| [067 Reforço adaptativo do HPA](ADR-067-reforco-adaptativo-hpa.md) | Dois incidentes e histórico local opcional. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |

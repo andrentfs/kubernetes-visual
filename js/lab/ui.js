@@ -980,8 +980,48 @@ function finish(c,run){
 }
 
 function close(){clearInterval(timer);term?.close();term=null;const c=$('#cert');if(c)c.onclick=null}
+// ADR-067: só há persistência quando a pessoa escolhe salvar neste navegador.
+function hpaTraining(){
+ const key='k8s-hpa-training-v1',api=LAB.capacity.training;
+ let history=[],saved=false,error=false,practiced=false;
+ function load(){
+  const value=JSON.parse(localStorage.getItem(key)??'null');
+  saved=Array.isArray(value);
+  history=api.history(value);
+ }
+ try{load()}catch{error=true}
+ function save(){
+  try{
+   localStorage.setItem(key,JSON.stringify(history));
+   saved=true;
+   error=false;
+  }catch{saved=false;error=true}
+ }
+ function clear(){
+  try{
+   localStorage.removeItem(key);
+   history=[];
+   saved=false;
+   error=false;
+   practiced=false;
+  }catch{error=true}
+ }
+ function record(results){
+  // Releia antes de gravar para respeitar uma exclusão feita em outra aba.
+  if(saved){
+   try{load()}catch{saved=false;error=true}
+  }
+  history=api.record(history,results);
+  practiced=false;
+  if(saved)save();
+ }
+ return {save,clear,record,completePractice(){practiced=true},
+  read:()=>({history:api.history(history),saved,error,plan:practiced?null:api.recommend(history)})};
+}
+
 /** route: 'lab', 'lab/ID' ou 'exam/cka'. */
 function capacity(c){
+ const training=hpaTraining();
  const title=t('Capacidade e HPA','Capacity and HPA'),back=['#sim/lab/sre',t('Plantão SRE no terminal','SRE terminal shift')];
  const phases=[t('Carga inicial','Initial load'),t('Pico de carga','Peak load'),t('Retorno à carga inicial','Return to initial load')];
  const nextLabels=[t('Iniciar pico','Start peak'),t('Reduzir carga','Reduce load'),t('Ver relatório','View report')];
@@ -1345,20 +1385,66 @@ function capacity(c){
   };
  }
 
- function startDrill(){
-  const cases=[
+ function trainingPanel(){
+  return `<section class="lxHpaHistory" data-hpa-history aria-labelledby="hpa-history-title">
+   <h3 id="hpa-history-title">${t('Histórico do treino de HPA','HPA practice history')}</h3>
+   <p>${t('O histórico guarda apenas os erros das últimas cinco rodadas normais completas. Ele fica em memória até você optar por salvar neste navegador.','History keeps only mistakes from the last five completed standard rounds. It stays in memory until you choose to save it in this browser.')}</p>
+   <p>${t('O reforço aparece após dois erros na mesma causa, com pelo menos um nas últimas duas rodadas. O reforço não altera o histórico.','Follow-up practice appears after two mistakes on the same cause, including one in the last two rounds. Follow-ups do not change your history.')}</p>
+   <p role="status" tabindex="-1" data-hpa-history-status>
+    ${t('Rodadas no histórico','Rounds in history')} <strong data-hpa-count></strong> · <span data-hpa-history-mode></span>
+   </p>
+   <p role="alert" data-hpa-storage-error></p>
+   <div class="lxActs" data-hpa-history-actions>
+    <button type="button" class="pop" data-hpa-save>${t('Salvar neste navegador','Save in this browser')}</button>
+    <button type="button" class="pop" data-hpa-clear>${t('Limpar histórico e desativar o salvamento','Clear history and turn off saving')}</button>
+   </div>
+  </section>`;
+ }
+
+ function bindTrainingPanel(){
+  const panel=c.querySelector('[data-hpa-history]');
+  const el=selector=>panel.querySelector(selector);
+  const save=el('[data-hpa-save]'),clear=el('[data-hpa-clear]');
+  function refresh(){
+   const {history,saved,error,plan}=training.read();
+   el('[data-hpa-count]').textContent=history.length;
+   el('[data-hpa-history-mode]').textContent=saved?t('Salvamento ativado','Saving enabled'):t('Histórico em memória','History in memory');
+   el('[data-hpa-storage-error]').textContent=error?t('Não foi possível acessar o armazenamento do navegador.','Browser storage could not be accessed.'):'';
+   if(saved&&document.activeElement===save)el('[data-hpa-history-status]').focus();
+   save.hidden=saved;
+   el('[data-hpa-adaptive]')?.remove();
+   if(plan){
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='pop';
+    button.dataset.hpaAdaptive='';
+    button.textContent=t('Fazer reforço de dois incidentes','Practice two follow-up incidents');
+    button.onclick=()=>startDrill(plan);
+    el('[data-hpa-history-actions]').append(button);
+   }
+  }
+  save.onclick=()=>{training.save();refresh()};
+  clear.onclick=()=>{training.clear();refresh()};
+  refresh();
+ }
+
+ function startDrill(plan=null){
+  const choices=[
    ['metric',t('CPU sem request','Missing CPU request'),t('Sem request de CPU por Pod, o HPA não conseguiu calcular a utilização relativa à meta de 60%.','Without a CPU request per Pod, the HPA could not calculate utilization relative to the 60% target.')],
    ['memory',t('Memória insuficiente para agendar Pods','Insufficient memory to schedule Pods'),t('O request de 3 GiB por Pod excedeu a memória disponível no nó para as novas réplicas. Dois Pods ficaram em Pending.','The 3 GiB request per Pod exceeded the memory available on the node for the new replicas. Two Pods stayed Pending.')],
    ['ceiling',t('Limite de réplicas atingido com CPU acima da meta','Replica ceiling reached with CPU above target'),t('Com request de 100 mCPU por Pod, seis réplicas prontas ainda ficaram acima da meta de CPU. O HPA já estava no máximo de seis.','With a request of 100 mCPU per Pod, six ready replicas were still above the CPU target. The HPA was already at its maximum of six.')]
   ];
-  for(let i=cases.length-1;i>0;i--){
-   const j=Math.floor(Math.random()*(i+1));
-   [cases[i],cases[j]]=[cases[j],cases[i]];
+  const cases=plan?plan.ids.map(id=>choices.find(([key])=>key===id)):[...choices];
+  if(!plan){
+   for(let i=cases.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [cases[i],cases[j]]=[cases[j],cases[i]];
+   }
   }
   let index=0,hypothesis='';
   const results=[];
   const el=selector=>c.querySelector(selector);
-  const drillTitle=t('Diagnóstico de incidentes do HPA','HPA incident diagnosis');
+  const drillTitle=plan?t('Reforço de diagnóstico do HPA','HPA diagnosis follow-up'):t('Diagnóstico de incidentes do HPA','HPA incident diagnosis');
   const backButton=()=>`<button type="button" class="pop" data-hpa-back>${t('Voltar ao exercício','Back to exercise')}</button>`;
   const diagnosis=correct=>correct?t('Correto','Correct'):t('Incorreto','Incorrect');
   const timingLabel={
@@ -1429,9 +1515,17 @@ function capacity(c){
   }
 
   function summary(){
+   if(plan)training.completePractice();
+   else training.record(results);
+   const focus=plan&&choices.find(([id])=>id===plan.focus);
    render(`<section data-hpa-result data-hpa-summary>
-    <h2>${t('Resumo da rodada','Round summary')}</h2>
-    <p>${t('Diagnósticos corretos','Correct diagnoses')} <strong>${results.filter(result=>result.correct).length}/3</strong></p>
+    <h2>${plan?t('Resumo do reforço','Follow-up summary'):t('Resumo da rodada','Round summary')}</h2>
+    <p>${t('Diagnósticos corretos','Correct diagnoses')} <strong>${results.filter(result=>result.correct).length}/${cases.length}</strong></p>
+    ${focus?`<div data-hpa-focus>
+     <p><strong>${t('Foco do reforço','Follow-up focus')} · ${focus[1]}</strong></p>
+     <p>${focus[2]}</p>
+     <p>${t('Rodadas no histórico com erro neste diagnóstico','Rounds in history with a mistake on this diagnosis')} <strong>${plan.misses}/${plan.total}</strong></p>
+    </div>`:''}
     <p>${t('Hipóteses registradas antes de uma alteração observada','Hypotheses submitted before an observed change')} <strong data-hpa-before>${results.filter(result=>result.timing==='before').length}</strong></p>
     <ul class="lxRules">
      ${results.map(({title,choiceLabel,correct,timing,comparison})=>`<li>
@@ -1445,18 +1539,19 @@ function capacity(c){
      </li>`).join('')}
     </ul>
     <div class="lxActs">
-     <button type="button" class="pop go" data-hpa-repeat>${t('Repetir rodada','Repeat round')}</button>
+     <button type="button" class="pop go" data-hpa-repeat>${plan?t('Repetir rodada normal','Repeat standard round'):t('Repetir rodada','Repeat round')}</button>
      ${backButton()}
     </div>
-   </section>`);
-   el('[data-hpa-repeat]').onclick=startDrill;
+   </section>${trainingPanel()}`);
+   el('[data-hpa-repeat]').onclick=()=>startDrill();
+   bindTrainingPanel();
   }
 
   function showResult(initial,result){
    const {choice,correct,timing}=result;
-   const choiceLabel=cases.find(([id])=>id===choice)[1];
+   const choiceLabel=choices.find(([id])=>id===choice)[1];
    const comparison=evidence(initial,result);
-   results.push({title:cases[index][1],choiceLabel,correct,timing,comparison});
+   results.push({id:cases[index][0],title:cases[index][1],choiceLabel,correct,timing,comparison});
    render(`<section data-hpa-result>
     <h2>${t('Incidente recuperado','Incident recovered')}</h2>
     <p>${cases[index][2]}</p>
@@ -1478,8 +1573,7 @@ function capacity(c){
   }
 
   function showCase(run=LAB.capacity.incident(cases[index][0],LANG)){
-   const choices=['metric','memory','ceiling'].map(id=>cases.find(([key])=>key===id));
-   render(`<h2>${t('Incidente','Incident')} ${index+1}/3</h2>
+   render(`<h2>${t('Incidente','Incident')} ${index+1}/${cases.length}</h2>
     <p>${t('O checkout no namespace shop precisa atender a 1200 mCPU. Investigue o cluster pelo terminal e registre sua hipótese antes de corrigir os recursos.','Checkout in the shop namespace needs to serve 1200 mCPU. Investigate the cluster in the terminal and submit your hypothesis before adjusting resources.')}</p>
     <ul class="lxRules">
      <li>${criteria.hpa}</li>
@@ -1561,6 +1655,7 @@ function capacity(c){
    <p>${t('Escala horizontal muda o número de Pods. O HPA usa o request de CPU como referência. Ajuste vertical muda a CPU e a memória por Pod. O agendador usa os requests para decidir se os Pods cabem no node-1.','Horizontal scaling changes the number of Pods. The HPA uses the CPU request as its reference. Vertical tuning changes CPU and memory per Pod. The scheduler uses requests to determine whether Pods fit on node-1.')}</p>
    <div class="lxActs"><button type="button" class="pop" data-hpa-drill>${t('Diagnosticar incidentes do HPA','Diagnose HPA incidents')}</button>
     <small>${t('Treino de três incidentes. Ao voltar, este exercício recomeça do zero.','Practice three incidents. Returning here starts a fresh exercise.')}</small></div>
+   ${trainingPanel()}
    <details><summary>${t('Dicas de investigação','Investigation hints')}</summary>
     <ul class="lxRules">
      <li><code>kubectl -n shop get deploy,pods,hpa</code></li>
@@ -1584,7 +1679,8 @@ function capacity(c){
    </div>
   </section></section>`;
   const el=selector=>c.querySelector(selector);
-  el('[data-hpa-drill]').onclick=startDrill;
+  el('[data-hpa-drill]').onclick=()=>startDrill();
+  bindTrainingPanel();
   const heading=el('#capacity-phase'),next=el('[data-capacity-next]'),forecast=el('[data-capacity-forecast]');
   const status=el('[data-capacity-status]');
   status.id='capacity-status';

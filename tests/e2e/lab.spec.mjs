@@ -1299,3 +1299,76 @@ for(const lang of ['pt','en'])test('ADR-066 · leituras da hipótese, reinício 
   await expect(field('evidence')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+for(const lang of ['pt','en'])test('ADR-067 · reforço de dois casos sem alterar a avaliação · '+lang,async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const key='k8s-hpa-training-v1';
+  const errors=await open(page,'sim/lab/capacity',lang);
+  const field=name=>page.locator('[data-hpa-'+name+']');
+  const stored=()=>page.evaluate(k=>localStorage.getItem(k),key);
+  await ready(page);
+  await expect(field('adaptive')).toHaveCount(0);
+  await field('drill').click();
+  const solve=async(missMemory)=>{
+    await ready(page);
+    await expect(field('choice').locator('option')).toHaveCount(4);
+    await type(page,'k get hpa -n shop');
+    const output=await page.locator('.lxLog').innerText();
+    const id=output.includes('<unknown>')?'metric':output.includes('120%')?'memory':'ceiling';
+    await field('choice').selectOption(missMemory&&id==='memory'?'metric':id);
+    await field('verify').click();
+    await type(page,'k set resources deploy checkout -n shop --requests=cpu=500m,memory=256Mi --limits=cpu=1,memory=512Mi');
+    await field('verify').click();
+    await field('next').click();
+    return id;
+  };
+  for(let i=0;i<3;i++)await solve(true);
+  await expect(field('count')).toHaveText('1');
+  await expect(field('adaptive')).toHaveCount(0);
+  expect(await stored()).toBeNull();
+  await field('save').click();
+  await field('repeat').click();
+  await solve(true);
+  expect(JSON.parse(await stored())).toEqual([['memory']]);
+  await solve(true);
+  await solve(true);
+  await expect(field('count')).toHaveText('2');
+  const baseline=await stored();
+  expect(JSON.parse(baseline)).toEqual([['memory'],['memory']]);
+  await page.reload();
+  await field('adaptive').press('Enter');
+  await expect(field('focus')).toHaveCount(0);
+  const pair=[await solve(false),await solve(false)];
+  expect(new Set(pair).size).toBe(2);
+  expect(pair).toContain('memory');
+  await expect(field('focus')).toContainText('2/2');
+  await expect(field('review')).toHaveCount(2);
+  await expect(field('adaptive')).toHaveCount(0);
+  expect(await stored()).toBe(baseline);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await field('clear').click();
+  await expect(field('count')).toHaveText('0');
+  expect(await stored()).toBeNull();
+  await field('repeat').click();
+  await expect(field('choice')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('ADR-067 · armazenamento bloqueado não impede o treino',async({page})=>{
+  const errors=await open(page,'sim/lab/capacity');
+  await ready(page);
+  await page.evaluate(()=>{
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){
+      if(k==='k8s-hpa-training-v1')throw new DOMException('Denied','SecurityError');
+      return write.call(this,k,v);
+    };
+  });
+  const button=page.locator('[data-hpa-save]');
+  await button.click();
+  await expect(page.locator('[data-hpa-storage-error]')).not.toBeEmpty();
+  await expect(button).toBeVisible();
+  await page.locator('[data-hpa-drill]').click();
+  await expect(page.locator('[data-hpa-choice]')).toBeEnabled();
+  expect(errors).toEqual([]);
+});

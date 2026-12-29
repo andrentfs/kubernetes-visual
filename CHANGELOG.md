@@ -5,6 +5,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Practical lab
+- Repeated HPA diagnosis mistakes now unlock a two-incident follow-up. Standard rounds drive recommendations. History stays in memory unless you choose to save it in your browser.
 - HPA incident reports now compare the initial alert, the first hypothesis and recovery. Reopen each comparison in the round summary and see when a restart separated the attempts.
 - HPA incident reviews now show whether the first hypothesis preceded an observed change, followed an intervention or came after recovery. The round summary separates timing from accuracy.
 - Diagnose three shuffled HPA incidents in the terminal. Compare the original symptoms with the repaired checkout and review your first diagnosis separately from recovery.

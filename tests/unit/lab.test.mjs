@@ -1197,3 +1197,36 @@ test('ADR-066 · reinícios antes e depois da hipótese preservam ausências e n
   capacityExec(second,'delete deploy checkout');
   assert.equal(second.verify('memory').atHypothesis.deploymentPresent,false);
 });
+
+test('ADR-067 · somente rodadas completas, cinco registros e nenhum dado do terminal',()=>{
+  const {history,record}=LAB.capacity.training;
+  const results=['memory','ceiling','metric'].map(id=>({id,correct:id!=='memory',comparison:'private',timing:'after'}));
+  const rounds=record([],results);
+  assert.deepEqual(plain(rounds),[['memory']]);
+  for(const invalid of [null,results.slice(1),[results[0],results[0],results[1]],
+    [...results.slice(1),{id:'memory',correct:0}],[...results.slice(1),{id:'bad',correct:true}]]){
+    assert.deepEqual(record(rounds,invalid),rounds);
+  }
+  const safe=history([null,{},['memory','memory'],['bad'],['metric'],[],[],[],[],['memory']]);
+  assert.deepEqual(plain(safe),[['metric'],[],[],[],[]]);
+  assert.deepEqual(plain(record(safe,results)),[['memory'],['metric'],[],[],[]]);
+  assert.deepEqual(plain(record([],results.map(r=>({...r,correct:true})))),[[]]);
+  history(rounds)[0].push('metric');
+  assert.deepEqual(plain(rounds),[['memory']]);
+});
+
+test('ADR-067 · recorrência, desempate, duas rodadas sem erro e contraste',()=>{
+  const {recommend}=LAB.capacity.training;
+  for(const rows of [[],[['metric']], [[],[],['memory'],['memory'],['memory']]]){
+    assert.equal(recommend(rows),null);
+  }
+  const rows=[['memory'],['metric'],['metric','memory']];
+  const plan=recommend(rows,()=>0);
+  assert.equal(plan.focus,'memory');
+  assert.equal(plan.misses,2);
+  assert.equal(plan.total,3);
+  assert.deepEqual(plain(plan.ids),['memory','metric']);
+  assert.deepEqual(plain(recommend(rows,()=>0.99).ids),['ceiling','memory']);
+  assert.equal(recommend([...rows,['metric']]).focus,'metric');
+  assert.equal(recommend([['metric','memory'],['memory','metric']]).focus,'metric');
+});

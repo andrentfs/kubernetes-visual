@@ -274,5 +274,57 @@ function velocity(up=2,down=1,drop=240,options={}){
 
  return {...timeline(end,sample),behavior};
 }
-LAB.capacity={start,incident,stabilization,velocity};
+const trainingIds=['metric','memory','ceiling'];
+const trainingLimit=5;
+
+function trainingHistory(value){
+ const rounds=[];
+ if(!Array.isArray(value))return rounds;
+ for(const row of value){
+  if(!Array.isArray(row)||row.length>trainingIds.length)continue;
+  const ids=[...row];
+  if(ids.every(id=>trainingIds.includes(id))&&new Set(ids).size===ids.length){
+   rounds.push(ids);
+   if(rounds.length===trainingLimit)break;
+  }
+ }
+ return rounds;
+}
+
+function recordTraining(value,results){
+ const rounds=trainingHistory(value);
+ if(!Array.isArray(results)||results.length!==trainingIds.length)return rounds;
+ const seen=new Set(),missed=[];
+ for(const result of results){
+  if(!result||typeof result!=='object')return rounds;
+  const {id,correct}=result;
+  if(!trainingIds.includes(id)||seen.has(id)||typeof correct!=='boolean')return rounds;
+  seen.add(id);
+  if(!correct)missed.push(id);
+ }
+ return [missed,...rounds].slice(0,trainingLimit);
+}
+
+function recommendTraining(value,random=Math.random){
+ const rounds=trainingHistory(value);
+ let focus=null,misses=0,latest=rounds.length;
+ for(const id of trainingIds){
+  const recent=rounds.findIndex(row=>row.includes(id));
+  if(recent<0||recent>=2)continue;
+  const count=rounds.filter(row=>row.includes(id)).length;
+  if(count>=2&&(count>misses||(count===misses&&recent<latest))){
+   focus=id;
+   misses=count;
+   latest=recent;
+  }
+ }
+ if(focus===null)return null;
+ const others=trainingIds.filter(id=>id!==focus);
+ const other=others[Math.floor(random()*others.length)];
+ const ids=random()<0.5?[focus,other]:[other,focus];
+ return {focus,misses,total:rounds.length,ids};
+}
+
+LAB.capacity={start,incident,stabilization,velocity,
+ training:{history:trainingHistory,record:recordTraining,recommend:recommendTraining}};
 })();
