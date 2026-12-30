@@ -6,6 +6,7 @@ O índice resume o estado observado no repositório. A última coluna aponta par
 
 ## Debates entre modelos
 
+- [29/12/2026 · Memória e agendamento no pico](ADR-072-memoria-agendamento-hpa.md) — como distinguir réplicas desejadas, prontas e pendentes nos dois planos.
 - [29/12/2026 · Reservas no pico do HPA](ADR-071-reservas-pico-hpa.md) — comparação entre manter o teto e manter 500 mCPU por Pod.
 - [29/12/2026 · Request mínimo de CPU no HPA](ADR-070-request-minimo-hpa.md) — por que duas leituras de 60% podem exigir quantidades diferentes de réplicas.
 - [29/12/2026 · Previsão de réplicas do HPA](ADR-069-previsao-replicas-hpa.md) — comparação entre a necessidade calculada e o teto de cada perfil.
@@ -103,6 +104,7 @@ Para avaliar os pilotos, use o [roteiro de validação](../VALIDACAO-LOCAL.md). 
 | [064 Diagnóstico do HPA](ADR-064-diagnostico-hpa.md) | Três incidentes independentes no terminal. | [Motor](../../js/lab/capacity.js) · [Testes](../../tests/e2e/lab.spec.mjs) |
 | [065 Contexto da hipótese no HPA](ADR-065-contexto-hipotese-hpa.md) | Momento da primeira resposta e resumo por incidente. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
 | [066 Leituras do HPA na hipótese](ADR-066-evidencias-hipotese-hpa.md) | Revisão das três leituras por incidente. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
+| [072 Memória e agendamento no pico](ADR-072-memoria-agendamento-hpa.md) | Dois requests de memória para comparar seis cenários. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
 | [071 Reservas no pico do HPA](ADR-071-reservas-pico-hpa.md) | Dois planos por perfil no resumo da rodada variável. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
 | [070 Request mínimo de CPU no HPA](ADR-070-request-minimo-hpa.md) | Comparação no mínimo e 1 mCPU abaixo. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |
 | [069 Previsão de réplicas do HPA](ADR-069-previsao-replicas-hpa.md) | Pico de referência isolado após a recuperação. | [Motor](../../js/lab/capacity.js) · [Interface](../../js/lab/ui.js) |

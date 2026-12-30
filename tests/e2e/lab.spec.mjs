@@ -1376,7 +1376,7 @@ test('ADR-067 · armazenamento bloqueado não impede o treino',async({page})=>{
   expect(errors).toEqual([]);
 });
 
-for(const lang of ['pt','en'])test('ADR-068/069/070 · previsões de réplicas e CPU sem alterar o histórico · '+lang,async({page})=>{
+for(const lang of ['pt','en'])test('ADR-068 a ADR-072 · previsões e reservas sem alterar o histórico · '+lang,async({page})=>{
   await page.setViewportSize({width:360,height:800});
   const errors=await open(page,'sim/lab/capacity',lang);
   const field=name=>page.locator('[data-hpa-'+name+']');
@@ -1470,9 +1470,38 @@ for(const lang of ['pt','en'])test('ADR-068/069/070 · previsões de réplicas e
       await expect(card).toContainText(mi+' MiB');
     }
   }
+  // ADR-072 · alternar o request pelo teclado preserva o foco e a rodada.
+  const standard=page.locator('[data-hpa-memory-option][value="256"]');
+  const high=page.locator('[data-hpa-memory-option][value="1536"]');
+  await expect(standard).toBeChecked();
+  await standard.press('ArrowRight');
+  await expect(high).toBeChecked();
+  await expect(high).toBeFocused();
+  await expect(field('memory-status')).toContainText(lang==='pt'?'2 de 6':'2 of 6');
+  for(const [id,fixed,reference] of [
+    ['A',[5,3,2],[3,3,0]],['B',[4,4,0],[5,4,1]],['C',[5,5,0],[6,6,0]]
+  ]){
+    const section=page.locator('[data-hpa-plan-profile="'+id+'"]');
+    for(const [key,[desired,readyCount,pending]] of [['fixed',fixed],['reference',reference]]){
+      const card=section.locator('[data-hpa-'+key+']');
+      await expect(card.locator('[data-hpa-plan-desired]')).toHaveText(String(desired));
+      await expect(card.locator('[data-hpa-plan-ready]')).toHaveText(String(readyCount));
+      await expect(card.locator('[data-hpa-plan-pending]')).toHaveText(String(pending));
+      await expect(card).toContainText((readyCount*1536)+' MiB');
+      if(pending)await expect(card).toContainText((desired*1536)+' MiB');
+    }
+    await expect(section.locator('[data-hpa-memory-change]')).toHaveCount(id==='C'?1:0);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await toggle.press('Enter');
   await expect(field('plans').locator('[data-hpa-fixed]').first()).toBeHidden();
   await toggle.press('Enter');
+  await expect(high).toBeChecked();
+  await high.press('ArrowLeft');
+  await expect(standard).toBeChecked();
+  await expect(field('memory-status')).toContainText(lang==='pt'?'0 de 6':'0 of 6');
+  await expect(field('memory-change')).toHaveCount(3);
+  await expect(field('summary')).toContainText('3/3');
   await expect(field('plan-profile')).toHaveCount(3);
   await expect(field('count')).toHaveText('0');
   for(const [i,profile] of profiles.entries()){

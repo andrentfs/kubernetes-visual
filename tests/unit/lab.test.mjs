@@ -1399,3 +1399,36 @@ test('ADR-071 · o teto alternativo fica restrito à comparação',()=>{
   assert.equal(session.C.get('HorizontalPodAutoscaler','shop','checkout').spec.maxReplicas,4);
   assert.equal(LAB.capacity.incident('ceiling').initial.ready,6);
 });
+
+test('ADR-072 · o agendamento separa requests desejados e reservas dos Pods prontos',()=>{
+  for(const [id,fixedReady,referenceReady] of [['A',3,3],['B',4,4],['C',5,6]]){
+    const original=LAB.capacity.comparePlans(id);
+    const heavy=LAB.capacity.comparePlans(id,'pt',Date.now,1536);
+    for(const [key,ready] of [['fixed',fixedReady],['reference',referenceReady]]){
+      const base=original[key],plan=heavy[key],{peak}=plan;
+      const pending=base.peak.desired-ready;
+      assert.equal(base.peak.requestMi,256);
+      assert.equal(base.peak.limitMi,512);
+      assert.equal(base.requestedMi,base.totalMi);
+      assert.equal(peak.requestMi,1536);
+      assert.equal(peak.limitMi,1536);
+      assert.equal(peak.desired,base.peak.desired);
+      assert.equal(peak.ready,ready);
+      assert.equal(peak.pending,pending);
+      assert.equal(peak.ok,pending===0);
+      assert.equal(peak.checks.available,pending===0);
+      assert.equal(peak.utilization>60,pending>0);
+      assert.equal(peak.checks.hpa,true);
+      assert.equal(peak.checks.resources,true);
+      assert.equal(plan.requestedCpu,base.totalCpu);
+      assert.equal(plan.requestedMi,peak.desired*1536);
+      assert.equal(plan.totalMi,ready*1536);
+      assert.equal(plan.totalCpu,ready*base.peak.requestCpu);
+      assert.equal(plan.requestedMi>peak.nodeMi,pending>0);
+    }
+    assert.deepEqual(LAB.capacity.comparePlans(id,'en',Date.now,256),original);
+  }
+  for(const invalid of [null,0,512,1536.5,'1536',NaN]){
+    assert.throws(()=>LAB.capacity.comparePlans('A','pt',Date.now,invalid),{name:'RangeError'});
+  }
+});

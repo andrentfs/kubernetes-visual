@@ -128,10 +128,11 @@ function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas){
  return {session,read,advance,experiment,get peakEntry(){return peakEntry},get phase(){return phase},history};
 }
 
-// ADR-069 a 071: cada pico usa uma sessão nova e recursos de referência.
-function simulatePeak(lang,now,profile,cpu,ceiling=profile.maxReplicas){
+// ADR-069 a 072: cada pico usa uma sessão nova e recursos de referência.
+function simulatePeak(lang,now,profile,cpu,ceiling=profile.maxReplicas,memoryMi=256){
  const trial=scenario(lang,now,{
-  requests:{cpu:cpu+'m',memory:'256Mi'},limits:{cpu:'1',memory:'512Mi'}
+  requests:{cpu:cpu+'m',memory:memoryMi+'Mi'},
+  limits:{cpu:'1',memory:Math.max(512,memoryMi)+'Mi'}
  },profile,ceiling);
  trial.advance();
  const peak=trial.peakEntry;
@@ -142,13 +143,16 @@ function minimumRequest(profile){
  return Math.ceil(profile.demand*100/(profile.maxReplicas*targetPercent));
 }
 
-function comparePlans(id,lang='en',now=Date.now){
+function comparePlans(id,lang='en',now=Date.now,memoryMi=256){
  if(!profileIds.includes(id))throw new RangeError('Invalid comparison profile');
+ if(memoryMi!==256&&memoryMi!==1536)throw new RangeError('Invalid comparison memory request');
  const profile=profiles.get(id);
  const needed=LAB.cpuDemandReplicas(profile.demand,referenceCpu,targetPercent);
  function plan(cpu,ceiling){
-  const {peak}=simulatePeak(lang,now,profile,cpu,ceiling);
-  return {ceiling,peak,totalCpu:peak.ready*peak.requestCpu,totalMi:peak.ready*peak.requestMi};
+  const {peak}=simulatePeak(lang,now,profile,cpu,ceiling,memoryMi);
+  return {ceiling,peak,
+   requestedCpu:peak.desired*peak.requestCpu,requestedMi:peak.desired*peak.requestMi,
+   totalCpu:peak.ready*peak.requestCpu,totalMi:peak.ready*peak.requestMi};
  }
  return {profile,fixed:plan(minimumRequest(profile),profile.maxReplicas),
   reference:plan(referenceCpu,Math.max(profile.maxReplicas,needed))};

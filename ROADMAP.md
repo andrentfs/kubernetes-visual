@@ -52,6 +52,8 @@ After checking your replica prediction, estimate the [minimum CPU request](docs/
 
 Open **Compare peak reservations** in the variable round summary to [compare two plans](docs/adr/ADR-071-reservas-pico-hpa.md). Keeping 500 mCPU per Pod reduces the memory reservation in profile A and increases it in B and C.
 
+In the same comparison, [raise the memory request](docs/adr/ADR-072-memoria-agendamento-hpa.md) to 1536 MiB per Pod. Compare desired and ready replicas across the three profiles, then switch back to 256 MiB.
+
 ### Autoscaling pilot
 
 Open **07. Extras → Autoscaling Playground → SRE on call** for the simulated checkout incident. Acknowledge the alert, update the team, verify checkout and review the shift report. [ADR-033](docs/adr/ADR-033-sre-shifts.md) tracks seven environments in the random draw and five opt-in previews, together covering all six scenario groups. Select **New shift** to draw a different environment or **Retry environment** to practice the same one. The first pair uses similar checkout alerts to teach when scaling out helps and when it adds pressure to a database. Additional scenarios cover a memory leak, a misrouted Service and a combined CPU and database incident. Five opt-in previews cover zone loss, time-limited spending exceptions, a combined zone and database failure, memory-constrained scheduling and a delayed alert with nine reproducible variants. They stay outside the random draw pending learner feedback.

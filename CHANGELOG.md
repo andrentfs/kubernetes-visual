@@ -5,6 +5,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Practical lab
+- Switch between 256 and 1536 MiB per Pod in the HPA comparison. See which Pods stay Pending and compare the resources requested by all desired replicas with the reservations of ready Pods.
 - Compare total CPU and memory requests across two scaling plans for each profile in the variable HPA round summary.
 - Predict the smallest CPU request that meets the simulated HPA target at the replica ceiling. Compare it with a request just 1 mCPU lower to see what a rounded CPU reading can hide.
 - After recovering a variable HPA incident, predict how many replicas a 500 mCPU request would require at the 60% target. Compare your estimate with a separate simulation under the profile’s replica ceiling.

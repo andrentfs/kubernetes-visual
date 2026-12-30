@@ -1517,28 +1517,27 @@ function capacity(c){
    heading.focus();
   }
 
-  function planCard(kind,title,ceilingLabel,{peak,totalCpu,totalMi}){
+  function planCard(kind,title,ceilingLabel,{peak,totalCpu,totalMi,requestedCpu,requestedMi}){
    return `<section class="lxPeakCard" data-hpa-${kind}>
     <h4>${title}</h4>
+    <dl class="lxHpaPlanCounts">
+     <div><dt>${t('Desejadas','Desired')}</dt><dd data-hpa-plan-desired>${peak.desired}</dd></div>
+     <div><dt>${t('Prontas','Ready')}</dt><dd data-hpa-plan-ready>${peak.ready}</dd></div>
+     <div><dt>Pending</dt><dd data-hpa-plan-pending>${peak.pending}</dd></div>
+    </dl>
     <dl>
      ${metric(t('Teto de réplicas','Replica ceiling'),ceilingLabel,'')}
      ${metric(t('Utilização de CPU','CPU utilization'),peak.utilization,'%')}
-     ${metric(t('Reserva de CPU','CPU reservation'),`${peak.ready} × ${peak.requestCpu} = ${totalCpu}`,' mCPU')}
-     ${metric(t('Reserva de memória','Memory reservation'),`${peak.ready} × ${peak.requestMi} = ${totalMi}`,' MiB')}
+     ${peak.pending?metric(t('CPU solicitada pelas desejadas','CPU requested by desired Pods'),requestedCpu,' mCPU'):''}
+     ${peak.pending?metric(t('Memória solicitada pelas desejadas','Memory requested by desired Pods'),requestedMi,' MiB'):''}
+     ${metric(t('CPU reservada pelas prontas','CPU reserved by ready Pods'),`${peak.ready} × ${peak.requestCpu} = ${totalCpu}`,' mCPU')}
+     ${metric(t('Memória reservada pelas prontas','Memory reserved by ready Pods'),`${peak.ready} × ${peak.requestMi} = ${totalMi}`,' MiB')}
     </dl>
    </section>`;
   }
 
-  function comparePlanProfiles(){
-   const comparisons=LAB.capacity.profileIds.map(id=>LAB.capacity.comparePlans(id,LANG));
-   return `<p>${t(
-    'As simulações são independentes das suas respostas. Todos os Pods ficam no node-1, com meta de CPU de 60%. Nos dois planos, a reserva total de CPU é igual em cada perfil porque as divisões são exatas.',
-    'The simulations are independent of your answers. All Pods are on node-1, with a 60% CPU target. Both plans reserve the same total CPU in each profile because the divisions come out evenly.')}</p>
-    <p>${t(
-     'Cada total multiplica as réplicas prontas pelo request por Pod. As reservas indicam a capacidade solicitada, distinta do consumo real e do custo.',
-     'Each total multiplies ready replicas by the request per Pod. Reservations represent requested capacity, distinct from actual usage and cost.')}</p>
-    <p>${t('Na referência de 500 mCPU por Pod, o teto só aumenta quando necessário para atingir a meta.','With the 500 mCPU per Pod reference, the ceiling rises only when needed to meet the target.')}</p>
-    ${comparisons.map(({profile:{id,demand,maxReplicas},fixed,reference})=>{
+  function comparePlanProfiles(comparisons){
+   return comparisons.map(({profile:{id,demand,maxReplicas},fixed,reference})=>{
      const referenceCeiling=reference.ceiling===maxReplicas
       ?`${maxReplicas} (${t('inalterado','unchanged')})`
       :`${maxReplicas} → ${reference.ceiling}`;
@@ -1550,14 +1549,15 @@ function capacity(c){
        :t(`Com 500 mCPU por Pod, a reserva de memória aumenta ${delta} MiB.`,`At 500 mCPU per Pod, the memory reservation increases by ${delta} MiB.`);
      return `<section data-hpa-plan-profile="${id}" aria-labelledby="hpa-plan-profile-${id}">
       <h3 id="hpa-plan-profile-${id}">${t('Perfil','Profile')} ${id}</h3>
-      <p>${t('Demanda','Demand')} <strong>${demand} mCPU</strong></p>
+      <p>${t('Demanda','Demand')} <strong>${demand} mCPU</strong> ·
+       ${t('Memória alocável no node-1','Allocatable memory on node-1')} <strong>${fixed.peak.nodeMi} MiB</strong></p>
       <div class="lxHpaReadings">
        ${planCard('fixed',t('Teto original com request mínimo','Original ceiling with minimum request'),fixed.ceiling,fixed)}
        ${planCard('reference',t('Referência com request de 500 mCPU','Reference with a 500 mCPU request'),referenceCeiling,reference)}
       </div>
-      <p data-hpa-memory-change><strong>${memoryChange}</strong></p>
+      ${fixed.peak.pending||reference.peak.pending?'':`<p data-hpa-memory-change><strong>${memoryChange}</strong></p>`}
      </section>`;
-    }).join('')}`;
+    }).join('');
   }
 
   function summary(){
@@ -1588,6 +1588,18 @@ function capacity(c){
     ${variable?`<p id="hpa-plans-help">${t('Comparação opcional, sem nota. Ao abrir, você verá as previsões para os três perfis.','Optional and ungraded. Opening this comparison reveals the predictions for all three profiles.')}</p>
     <details class="lxHpaPanel" data-hpa-plans>
      <summary aria-describedby="hpa-plans-help">${t('Comparar reservas no pico','Compare peak reservations')}</summary>
+     <fieldset data-hpa-memory aria-describedby="hpa-memory-help">
+      <legend>${t('Request de memória por Pod','Memory request per Pod')}</legend>
+      <label><input type="radio" name="hpa-memory" value="256" data-hpa-memory-option checked> 256 MiB</label>
+      <label><input type="radio" name="hpa-memory" value="1536" data-hpa-memory-option> 1536 MiB</label>
+     </fieldset>
+     <p id="hpa-memory-help">${t(
+      'O mesmo request vale para todos os perfis. Cada Pod em execução usa 192 MiB, com limite de 512 ou 1536 MiB, respectivamente. Nesta simulação, um Pod fica em Pending quando seu request não cabe no node-1. Nenhum Pod excedeu o limite de memória.',
+      'The same request applies to all profiles. Each running Pod uses 192 MiB, with a limit of 512 or 1536 MiB respectively. In this simulation, a Pod stays Pending when its request does not fit on node-1. No Pod exceeded its memory limit.')}</p>
+     <p>${t(
+      'Com meta de CPU de 60%, a referência só eleva o teto quando necessário. Em cada perfil, a CPU total solicitada pelas réplicas desejadas é igual nos dois planos.',
+      'With a 60% CPU target, the reference raises the ceiling only when needed. Within each profile, the total CPU requested by desired replicas is the same in both plans.')}</p>
+     <p role="status" data-hpa-memory-status></p>
      <div data-hpa-plan-results></div>
     </details>`:''}
     <div class="lxActs">
@@ -1597,11 +1609,25 @@ function capacity(c){
    </section>${trainingPanel()}`);
    if(variable){
     const plans=el('[data-hpa-plans]');
-    plans.ontoggle=()=>{
+    const results=plans.querySelector('[data-hpa-plan-results]');
+    const status=plans.querySelector('[data-hpa-memory-status]');
+    const memoryOptions=plans.querySelector('[data-hpa-memory]');
+    let renderedMemory;
+    function updatePlans(){
      if(!plans.open)return;
-     plans.querySelector('[data-hpa-plan-results]').innerHTML=comparePlanProfiles();
-     plans.ontoggle=null;
-    };
+     const memoryMi=Number(memoryOptions.querySelector(':checked').value);
+     if(memoryMi===renderedMemory)return;
+     const comparisons=LAB.capacity.profileIds.map(id=>LAB.capacity.comparePlans(id,LANG,Date.now,memoryMi));
+     const pendingPlans=comparisons.reduce((count,{fixed,reference})=>
+      count+Number(fixed.peak.pending>0)+Number(reference.peak.pending>0),0);
+     const planCount=comparisons.length*2;
+     results.innerHTML=comparePlanProfiles(comparisons);
+     status.textContent=t(`${pendingPlans} de ${planCount} planos com Pods em Pending.`,
+      `${pendingPlans} of ${planCount} plans with Pending Pods.`);
+     renderedMemory=memoryMi;
+    }
+    plans.ontoggle=updatePlans;
+    memoryOptions.onchange=updatePlans;
    }
    el('[data-hpa-repeat]').onclick=()=>startDrill(null,variable);
    bindTrainingPanel();
