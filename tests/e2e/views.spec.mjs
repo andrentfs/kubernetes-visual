@@ -350,8 +350,7 @@ test('recomeçar pede confirmação e mantém cartões e favoritos',async ({page
   await page.locator('#bookmarks button').click();
   await page.evaluate(()=>{
     localStorage.setItem('k8s-done','["pods"]');
-    const cert=window.CERTS.cka, domain=cert.weights[0][0];
-    localStorage.setItem('k8s-chk',JSON.stringify(['cka:'+domain+':'+cert.comp[domain][0][0]]));
+    localStorage.setItem('k8s-chk',JSON.stringify(['cka:storage:sc']));
     localStorage.setItem('k8s-srs',JSON.stringify({'intro-p1':{box:1,seen:1,right:1,due:1,last:1}}));
   });
   await go(page,'revisao');

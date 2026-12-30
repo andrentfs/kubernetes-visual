@@ -898,7 +898,9 @@ const OUTSIDE={
  ckad:[['images','construir imagens','building images'],['extend','instalação de CRDs e Operators','installing CRDs and Operators']],
  cks:[['isolamento','criptografia entre pods','Pod-to-Pod encryption'],['supply','SBOM, execução de scanners e assinatura de imagens','SBOM, running scanners and signing images'],['runtime','instalação e regras do Falco','Falco installation and rules']]};
 function intro(c,cert){
- const live=read(RUN),n=Math.min(SIZE,count(cert)),up=cert.toUpperCase(),other=live&&!live.end&&live.cert!==cert?live.cert:null;
+ const live=read(RUN),n=Math.min(SIZE,count(cert)),up=cert.toUpperCase();
+ // Only a known exam slug may appear in the resume link.
+ const other=live&&!live.end&&Object.keys(PASS).find(id=>id!==cert&&id===live.cert);
  document.title=up+' · '+t('Prova prática','Practice exam')+' · Kubernetes Visual';
  c.innerHTML=`<section class="lx lxIntro"><section class="card">${head(`${up}: ${t('prova prática','practice exam')}`,t(`${n} tarefas em 2 horas, num terminal, com os pesos do currículo oficial.`,`${n} tasks in 2 hours, in a terminal, with the weights of the official curriculum.`),['#sim/lab',t('Provas práticas','Practice exams')])}
   <ul class="lxRules"><li>${t('A prova é toda em inglês, como a oficial.','The whole exam is in English, like the real one.')}</li>

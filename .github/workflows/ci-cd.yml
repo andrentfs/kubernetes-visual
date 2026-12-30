@@ -56,6 +56,9 @@ jobs:
 
   codeql:
     name: CodeQL / ${{ matrix.language }}
+    # Analyze the complete tree on PRs, just as on main.
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:

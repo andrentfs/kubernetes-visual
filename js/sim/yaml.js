@@ -128,7 +128,9 @@ spec:
     return {value,history:[value],query:defaults[mode]||'deploy',hits:0,path:'/loja'};
   }
 
-  function open(mode='replicas'){
+  function open(requested='replicas'){
+    const mode=Object.keys(exercises).find(id=>id===requested);
+    if(!mode)return;
     const root=document.querySelector('#cert');
     if(/^(pods|escala|rollout|images|service|network|probes|sched|cilium|trouble)-\d+$/.test(window._lastLesson))lesson=window._lastLesson;
     const exercise=exercises[mode];
@@ -138,7 +140,7 @@ spec:
     const template=manifest(mode);
     const control=exercise.options
       ? `<select name="${mode}" aria-label="${title}">${exercise.options.map(v=>`<option ${v===state.value?'selected':''}>${v}</option>`).join('')}</select>`
-      : `<input name="replicas" value="${state.value}" inputmode="numeric" autocomplete="off" aria-describedby="yaml-help yaml-error">`;
+      : `<input name="replicas" inputmode="numeric" autocomplete="off" aria-describedby="yaml-help yaml-error">`;
     const editor=template.split('\n').map(line=>line.includes('@')?'<label>'+line.replace('@',control)+'</label>':line).join('\n');
     const file=['service','port'].includes(mode)?'service':mode==='ingress'?'ingress':'deployment';
     const routing=['service','port','ingress','probe'].includes(mode);
@@ -180,7 +182,8 @@ spec:
         </section>
       </div></article>`;
     const find=selector=>root.querySelector(selector);
-    const form=find('form'), field=form.elements[mode];
+    const form=find('form'), field=form.querySelector('pre input, pre select');
+    field.value=state.value;
     const feedback=find('#yaml-feedback'), fallback=find('textarea');
     function render(action,previous){
       const {pods,summary,detail,queries}=snapshot(mode,state);
@@ -206,8 +209,13 @@ spec:
           [`Service web:80 → ${port}`,!match?'off':endpoints.length?'ok':'stop'],
           [`${endpoints.length} endpoints · app: ${mode==='service'?value:'web'}`,!match||!endpoints.length?'off':port==='80'?'ok':'stop']
         ];
-        find('.yaml-route').innerHTML=stages.map(([name,status])=>
-          `<div class="${status}">${status==='excluded'?'✓':status==='stop'?'×':status==='off'?'·':'↓'} ${name}</div>`).join('');
+        find('.yaml-route').replaceChildren(...stages.map(([name,status])=>{
+          const row=document.createElement('div');
+          row.className=status;
+          const icon=status==='excluded'?'✓':status==='stop'?'×':status==='off'?'·':'↓';
+          row.textContent=icon+' '+name;
+          return row;
+        }));
       }
       const result=!match&&path==='/api'?t('HTTP 404 · /api fora da regra, como esperado.','HTTP 404 · /api excluded as expected.')
         :!match?t('HTTP 404 · Sem regra para este caminho.','HTTP 404 · No matching path.')

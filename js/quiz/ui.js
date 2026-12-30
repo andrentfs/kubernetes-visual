@@ -59,7 +59,8 @@
     A.done = true; A.t1 = Math.min(Date.now(), A.end); save(KEY(A.id), A);
     const r = grade(A), best = load(BEST) || {};
     feedReview(A);
-    if (!best[A.id] || r.p > best[A.id]) { best[A.id] = r.p; save(BEST, best); }
+    const exam = A.id === 'kcna' ? 'kcna' : A.id === 'kcsa' ? 'kcsa' : null;
+    if (exam && (!best[exam] || r.p > best[exam])) { best[exam] = r.p; save(BEST, best); }
     clearInterval(timer); confirming = false; render();
   }
 
@@ -124,10 +125,10 @@ ${showReview ? `<ol class="qzrev">${A.order.map(qi => { const q = Q.q[qi], t = L
     active: false,
     open(sub) {
       QUIZ.active = true; clearInterval(timer); confirming = false;
-      if (!sub || !DB()[sub]) { A = null; landing(); return; }
+      if (!['kcna', 'kcsa'].includes(sub) || !DB()[sub]) { A = null; landing(); return; }
       const saved = load(KEY(sub));
       // Tentativas antigas (antes do banco de 200) não têm v: 2; começam de novo.
-      A = saved && saved.v === 2 && saved.order.every(qi => DB()[sub].q[qi]) ? saved : null;
+      A = saved && saved.id === sub && saved.v === 2 && Array.isArray(saved.order) && saved.order.every(qi => DB()[sub].q[qi]) ? saved : null;
       if (!A) start(sub);
       document.title = `${DB()[sub].name} · ${U_('qzT')} · Kubernetes Visual`;
       render(); if (!A.done) timer = setInterval(tick, 1000);
