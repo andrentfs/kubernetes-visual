@@ -19,3 +19,9 @@ Como impedir alterações diretas na main e avaliar também dependências novas,
 O CI usa leitura do conteúdo e descarta as credenciais após o checkout. A publicação mantém as permissões específicas de Pages e identidade. O fluxo privilegiado do Dependabot mantém as permissões necessárias para fazer merge e disparar o CI. Não acrescentar escrita em eventos de segurança para publicar SARIF. Os relatórios ficam no Actions, sem histórico na aba Code Scanning. Descartamos executar apenas depois do merge porque o objetivo é avaliar o PR.
 
 A proteção por nome de check não impede que um colaborador proponha mudanças no próprio workflow. A revisão humana continua importante. A execução de validação consta no PR da branch `ci/adr-076`. A aprovação dos checks não comprova uma atualização automática futura do Dependabot.
+
+## Revisão do gatilho do Dependabot em 30/12/2026
+
+O [Zizmor na revisão 4dc0665](https://github.com/andrentfs/kubernetes-visual/actions/runs/52776242978/job/163353541547) apontou o uso de `workflow_run` para iniciar uma tarefa com permissão de escrita após a execução de um PR. O fluxo anterior já evitava checkout do PR. A nova decisão retira o gatilho privilegiado ligado ao PR e preserva a automação existente para atualizações menores e de correção assinadas. Essa automação restrita revisa a orientação inicial da [ADR-024](ADR-024-pages-security.md) sobre merge automático.
+
+O workflow consulta a API a cada seis horas ou por disparo manual na main. Não baixa código nem artefatos do PR. Exige sucesso do CI para o SHA, os onze checks, a identidade do bot, a assinatura e a correspondência do SHA no merge. O CI da main continua obrigatório antes da publicação. A alternativa de silenciar o aviso manteria o mesmo gatilho. A contrapartida é a espera até a próxima execução agendada, que pode sofrer atrasos. A validação em PR verifica o arquivo. A execução agendada depende da integração na main.
