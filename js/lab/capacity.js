@@ -24,9 +24,11 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
  return scenario(lang,now,resources,profile);
 }
 
-function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas){
+function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas,extraMi=0){
  if(profiles.get(profile?.id)!==profile)throw new RangeError('Invalid capacity profile');
  if(!Number.isSafeInteger(ceiling)||ceiling<profile.maxReplicas)throw new RangeError('Invalid replica ceiling');
+ const nodeMi=profile.nodeGi*1024+extraMi;
+ if(!Number.isSafeInteger(nodeMi)||extraMi<0)throw new RangeError('Invalid node memory');
  const session=LAB.session({seed:'capacity',lang,now});
  const {C}=session;
  // A sessão já contém os Pods do sistema, mas ainda não criou o checkout.
@@ -53,7 +55,7 @@ function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas){
  C.hpaDemand=h=>h.metadata.name===name&&targetsCheckout(h)?demand():undefined;
  C.batch(()=>{
   const {capacity,allocatable}=C.raw('Node',null,nodeName).status;
-  capacity.memory=allocatable.memory=profile.nodeGi+'Gi';
+  capacity.memory=allocatable.memory=extraMi?nodeMi+'Mi':profile.nodeGi+'Gi';
   C.create({apiVersion:'v1',kind:'Namespace',metadata:{name:namespace}});
   C.create({apiVersion:'apps/v1',kind:'Deployment',metadata:{namespace,name},spec:{
    replicas:2,selector:{matchLabels:{app:name}},strategy:{type:'Recreate'},
@@ -130,12 +132,13 @@ function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas){
  return {session,read,advance,experiment,otherMi,get peakEntry(){return peakEntry},get phase(){return phase},history};
 }
 
-// ADR-069 a 073: cada pico usa uma sessão nova e recursos de referência.
-function simulatePeak(lang,now,profile,cpu,ceiling=profile.maxReplicas,memoryMi=256,limitMi=Math.max(512,memoryMi)){
+// ADR-069 a 074: cada pico usa uma sessão nova e recursos de referência.
+function simulatePeak(lang,now,profile,cpu,options={}){
+ const {ceiling=profile.maxReplicas,memoryMi=256,limitMi=Math.max(512,memoryMi),extraMi=0}=options;
  const trial=scenario(lang,now,{
   requests:{cpu:cpu+'m',memory:memoryMi+'Mi'},
   limits:{cpu:'1',memory:limitMi+'Mi'}
- },profile,ceiling);
+ },profile,ceiling,extraMi);
  trial.advance();
  const peak=trial.peakEntry;
  return {required:LAB.cpuDemandReplicas(peak.demand,peak.requestCpu,peak.target),peak,otherMi:trial.otherMi};
@@ -151,13 +154,23 @@ function comparePlans(id,lang='en',now=Date.now,memoryMi=256){
  const profile=profiles.get(id);
  const needed=LAB.cpuDemandReplicas(profile.demand,referenceCpu,targetPercent);
  function plan(cpu,ceiling){
-  const {peak,otherMi}=simulatePeak(lang,now,profile,cpu,ceiling,memoryMi);
+  const {peak,otherMi}=simulatePeak(lang,now,profile,cpu,{ceiling,memoryMi});
   let boundary=null;
   if(peak.pending){
    const maximum=Math.floor((peak.nodeMi-otherMi)/peak.desired);
    if(maximum>=memory&&maximum<memoryMi){
-    const testRequest=mi=>simulatePeak(lang,now,profile,cpu,ceiling,mi,peak.limitMi).peak;
-    boundary={otherMi,maximum,at:testRequest(maximum),above:testRequest(maximum+1)};
+    const testRequest=mi=>simulatePeak(lang,now,profile,cpu,{ceiling,memoryMi:mi,limitMi:peak.limitMi}).peak;
+    const freeMi=peak.nodeMi-otherMi-peak.ready*memoryMi;
+    // Cada aumento parte do nó original. Com um único Pod pendente os dois casos coincidem.
+    function growth(){
+     const testNode=extraMi=>simulatePeak(lang,now,profile,cpu,{ceiling,memoryMi,limitMi:peak.limitMi,extraMi}).peak;
+     const counts=peak.pending===1?[1]:[1,peak.pending];
+     return counts.map(count=>{
+      const extraMi=Math.ceil(count*memoryMi-freeMi);
+      return {extraMi,at:testNode(extraMi),below:testNode(extraMi-1)};
+     });
+    }
+    boundary={otherMi,maximum,at:testRequest(maximum),above:testRequest(maximum+1),freeMi,growth};
    }
   }
   return {ceiling,peak,boundary,

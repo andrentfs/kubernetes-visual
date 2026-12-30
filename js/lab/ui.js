@@ -1549,8 +1549,41 @@ function capacity(c){
      <p data-hpa-fit-above><strong>${boundary.above.requestMi} MiB</strong> (+1 MiB) · ${fitStatus(boundary.above)}</p>
      <p>${t('É o limite de agendamento deste cenário, com pouca ou nenhuma folga. Em produção, dimensione com margem.',
       'This scenario’s scheduling boundary leaves little or no headroom. Allow headroom when sizing for production.')}</p>
+    </details>
+    <details data-hpa-node-growth>
+     <summary>${t('E se o node-1 fosse maior?','What if node-1 were larger?')}</summary>
+     <div data-hpa-growth-results></div>
     </details>`:''}
    </section>`;
+  }
+
+  function nodeGrowthResults({peak:{requestMi},boundary}){
+   const {freeMi}=boundary;
+   const steps=boundary.growth();
+   const snapshot=({ready,desired,pending,nodeMi})=>t(
+    `${ready}/${desired} prontas, ${pending} em Pending, ${nodeMi} MiB alocáveis`,
+    `${ready}/${desired} ready, ${pending} Pending, ${nodeMi} MiB allocatable`);
+   return `<p>${t(
+    'Suponha que o node-1 seja recriado com mais memória, mantendo requests e limits. O HPA só ajusta réplicas. O agendador avalia a folga de cada nó separadamente. Aqui, capacidade e memória alocável são iguais, e cada Pod em execução usa 192 MiB.',
+    'Suppose node-1 is recreated with more memory and the same requests and limits. The HPA only adjusts replica counts. The scheduler evaluates each node’s free memory separately. Here, capacity equals allocatable memory, and each running Pod uses 192 MiB.')}</p>
+   <p>${t(
+    `O node-1 tem ${freeMi} MiB sem reserva para agendamento. Para agendar o próximo Pod, faltam ${requestMi} MiB − ${freeMi} MiB = ${requestMi-freeMi} MiB.`,
+    `Initially, ${freeMi} MiB are unreserved on node-1. Scheduling the next Pod takes ${requestMi} MiB − ${freeMi} MiB = ${requestMi-freeMi} MiB more.`)}</p>
+   <p>${t('Cada aumento parte do nó original e deixa zero folga para novas reservas.','Each increase starts from the original node and leaves no room for additional reservations.')}</p>
+   <ul>
+    ${steps.map(({extraMi,at,below})=>{
+     const label=steps.length===1
+      ?t('Próximo Pod e todas as réplicas desejadas','Next Pod and all desired replicas')
+      :at.ready===at.desired
+       ?t('Todas as réplicas desejadas','All desired replicas')
+       :t('Próximo Pod','Next Pod');
+     return `<li data-hpa-growth-step>
+      <p>${label} · +<strong data-hpa-growth-extra>${extraMi}</strong> MiB</p>
+      <p data-hpa-growth-at>${t('Com esse aumento','With this increase')} · ${snapshot(at)}</p>
+      <p data-hpa-growth-below>${t('Com 1 MiB a menos','With 1 MiB less')} · ${snapshot(below)}</p>
+     </li>`;
+    }).join('')}
+   </ul>`;
   }
 
   function comparePlanProfiles(comparisons){
@@ -1639,6 +1672,18 @@ function capacity(c){
       count+Number(fixed.peak.pending>0)+Number(reference.peak.pending>0),0);
      const planCount=comparisons.length*2;
      results.innerHTML=comparePlanProfiles(comparisons);
+     for(const {profile:{id},fixed,reference} of comparisons){
+      const profile=results.querySelector(`[data-hpa-plan-profile="${id}"]`);
+      for(const [kind,plan] of [['fixed',fixed],['reference',reference]]){
+       const growth=profile.querySelector(`[data-hpa-${kind}] [data-hpa-node-growth]`);
+       if(!growth)continue;
+       growth.ontoggle=()=>{
+        if(!growth.open)return;
+        growth.ontoggle=null;
+        growth.querySelector('[data-hpa-growth-results]').innerHTML=nodeGrowthResults(plan);
+       };
+      }
+     }
      status.textContent=t(`${pendingPlans} de ${planCount} planos com Pods em Pending.`,
       `${pendingPlans} of ${planCount} plans with Pending Pods.`);
      renderedMemory=memoryMi;

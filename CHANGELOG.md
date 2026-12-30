@@ -5,6 +5,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ## [Unreleased]
 
 ### Practical lab
+- Simulate a larger node-1 while keeping Pod requests fixed. Compare the memory needed for the next Pending Pod with the amount needed for all replicas.
 - Open **How much fits per Pod?** on a plan with Pending Pods to compare the largest memory request that fits with a request just 1 MiB higher.
 - Switch between 256 and 1536 MiB per Pod in the HPA comparison. See which Pods stay Pending and compare the resources requested by all desired replicas with the reservations of ready Pods.
 - Compare total CPU and memory requests across two scaling plans for each profile in the variable HPA round summary.

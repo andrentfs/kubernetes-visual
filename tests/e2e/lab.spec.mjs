@@ -1376,7 +1376,7 @@ test('ADR-067 · armazenamento bloqueado não impede o treino',async({page})=>{
   expect(errors).toEqual([]);
 });
 
-for(const lang of ['pt','en'])test('ADR-068 a ADR-073 · previsões e reservas sem alterar o histórico · '+lang,async({page})=>{
+for(const lang of ['pt','en'])test('ADR-068 a ADR-074 · previsões e reservas sem alterar o histórico · '+lang,async({page})=>{
   await page.setViewportSize({width:360,height:800});
   const errors=await open(page,'sim/lab/capacity',lang);
   const field=name=>page.locator('[data-hpa-'+name+']');
@@ -1475,6 +1475,7 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-073 · previsões e reservas s
   const high=page.locator('[data-hpa-memory-option][value="1536"]');
   await expect(standard).toBeChecked();
   await expect(field('memory-fit')).toHaveCount(0);
+  await expect(field('node-growth')).toHaveCount(0);
   await standard.press('ArrowRight');
   await expect(high).toBeChecked();
   await expect(high).toBeFocused();
@@ -1491,6 +1492,8 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-073 · previsões e reservas s
       await expect(card).toContainText((readyCount*1536)+' MiB');
       if(pending)await expect(card).toContainText((desired*1536)+' MiB');
       const fit=card.locator('[data-hpa-memory-fit]');
+      const growth=card.locator('[data-hpa-node-growth]');
+      await expect(growth).toHaveCount(pending?1:0);
       await expect(fit).toHaveCount(pending?1:0);
       if(pending){
         const maximum=id==='A'?1010:1419;
@@ -1501,6 +1504,18 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-073 · previsões e reservas s
         await expect(fit.locator('[data-hpa-fit-max]')).toHaveText(String(maximum));
         await expect(fit.locator('[data-hpa-fit-at]')).toContainText(maximum+' MiB · 5/5');
         await expect(fit.locator('[data-hpa-fit-above]')).toContainText((maximum+1)+' MiB (+1 MiB) · 4/5');
+        const steps=growth.locator('[data-hpa-growth-step]');
+        await expect(steps).toHaveCount(0);
+        await growth.locator('summary').press('Enter');
+        const expected=id==='A'?[[1094,4],[2630,5]]:[[582,5]];
+        await expect(steps).toHaveCount(expected.length);
+        for(const [i,[extra,readyAfter]] of expected.entries()){
+          const step=steps.nth(i);
+          await expect(step.locator('[data-hpa-growth-extra]')).toHaveText(String(extra));
+          await expect(step.locator('[data-hpa-growth-at]')).toContainText(readyAfter+'/5');
+          await expect(step.locator('[data-hpa-growth-below]')).toContainText((readyAfter-1)+'/5');
+        }
+        await expect(card.locator('[data-hpa-plan-pending]')).toHaveText(String(pending));
       }
     }
     await expect(section.locator('[data-hpa-memory-change]')).toHaveCount(id==='C'?1:0);
@@ -1511,6 +1526,7 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-073 · previsões e reservas s
   await toggle.press('Enter');
   await expect(high).toBeChecked();
   await high.press('ArrowLeft');
+  await expect(field('node-growth')).toHaveCount(0);
   await expect(standard).toBeChecked();
   await expect(field('memory-fit')).toHaveCount(0);
   await expect(field('memory-status')).toContainText(lang==='pt'?'0 de 6':'0 of 6');

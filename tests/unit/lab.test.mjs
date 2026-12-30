@@ -1465,3 +1465,33 @@ test('ADR-073 · o último MiB que cabe depende das reservas anteriores ao check
     }
   }
 });
+
+test('ADR-074 · memória adicional para o próximo Pod e para todos parte do nó original',()=>{
+  for(const [id,key,free,expected] of [
+    ['A','fixed',442,[[1094,4],[2630,5]]],
+    ['B','reference',954,[[582,5]]]
+  ]){
+    const {peak,boundary}=LAB.capacity.comparePlans(id,'pt',Date.now,1536)[key];
+    const before=plain(peak);
+    assert.equal(boundary.freeMi,free);
+    const steps=boundary.growth();
+    assert.equal(steps.length,expected.length);
+    for(const [i,[extra,ready]] of expected.entries()){
+      const {extraMi,at,below}=steps[i];
+      assert.equal(extraMi,extra);
+      for(const [sample,subtract] of [[at,0],[below,1]]){
+        assert.equal(sample.nodeMi,peak.nodeMi+extra-subtract);
+        assert.equal(sample.ready,ready-subtract);
+        assert.equal(sample.pending,peak.desired-sample.ready);
+        assert.equal(sample.ok,sample.ready===peak.desired);
+        assert.equal(sample.checks.hpa,true);
+        for(const field of ['desired','requestCpu','limitCpu','requestMi','limitMi','demand','target','nodeCpu']){
+          assert.equal(sample[field],peak[field],field);
+        }
+      }
+    }
+    assert.deepEqual(boundary.growth(),steps);
+    assert.deepEqual(plain(peak),before);
+    assert.deepEqual(plain(LAB.capacity.comparePlans(id,'pt',Date.now,1536)[key].peak),before);
+  }
+});
