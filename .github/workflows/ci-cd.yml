@@ -30,13 +30,27 @@ jobs:
         run: make actionlint
       - name: Semgrep · Static Analysis
         env:
-          SEMGREP_APP_TOKEN: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.SEMGREP_APP_TOKEN || '' }}
+          SEMGREP_APP_TOKEN: >-
+            ${{ (
+              (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
+              (github.event_name == 'pull_request' &&
+               github.event.pull_request.head.repo.full_name == github.repository &&
+               contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) &&
+               github.event.pull_request.user.login != 'dependabot[bot]' &&
+               github.actor != 'dependabot[bot]')
+            ) && secrets.SEMGREP_APP_TOKEN || '' }}
         run: |
           if [[ -z "$SEMGREP_APP_TOKEN" ]]; then
             unset SEMGREP_APP_TOKEN
             echo "Semgrep Registry · public rules"
           else
-            echo "Semgrep Registry · token configured"
+            # Confirm the agent token without logging the token or deployment details.
+            set -o pipefail
+            printf 'Authorization: Bearer %s\n' "$SEMGREP_APP_TOKEN" |
+              curl --fail --silent --show-error --retry 2 --max-time 20 --header @- \
+                https://semgrep.dev/api/agent/deployments/current |
+              jq -e '.deployment.id | type == "number"' >/dev/null
+            echo "Semgrep Registry · authentication verified"
           fi
           make semgrep
 
