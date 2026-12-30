@@ -258,6 +258,16 @@ test('imagens · apagar o Deployment sem correção ou usar tag inexistente não
   assert.deepEqual(plain(s.grade().list.map(x => x.ok)), [false, false, true]);
 });
 
+test('Ingress TLS · exige o host exato na lista do certificado', () => {
+  const task = TASKS.find(t => t.id === 'ingress-tls');
+  const accepts = hosts => task.checks[0][2]({
+    get: () => ({spec: {tls: [{secretName: 'portal-tls', hosts}]}})
+  });
+  assert.equal(accepts(['portal.example.com.br']), false);
+  assert.equal(accepts('portal.example.com'), false);
+  assert.equal(accepts(['other.example.com', 'portal.example.com']), true);
+});
+
 test('Gateway API · Tab respeita a sessão e a rota não pode expor outro host', () => {
   const task = TASKS.find(t => t.id === 'httproute'), s = LAB.session({task});
   assert.ok(w.LABUI.suggest(s,'k get htt').includes('httproutes'));

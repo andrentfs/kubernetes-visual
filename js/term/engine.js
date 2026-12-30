@@ -444,7 +444,7 @@ function execCmd(s,f,argv){const i=argv.indexOf('--');const cmd=i>0?argv.slice(i
 function getEvents(s){const ev=[];s.pods.forEach(p=>podEvents(s,p).forEach(e=>ev.push([e[2],e[0],e[1],'pod/'+p.name,e[4]])));
  s.nodes.filter(n=>!n.ready).forEach(n=>ev.push(['2m','Normal','NodeNotReady','node/'+n.name,`Node ${n.name} status is now: NodeNotReady`]));
  if(!ev.length)return{txt:'No events found in default namespace.'};return{txt:table(ev,['LAST SEEN','TYPE','REASON','OBJECT','MESSAGE'])}}
-function getAll(s,f){const o=[];const p=getPods(s,f);if(!/^No resources/.test(p.txt))o.push(p.txt.replace(/^NAME/,'NAME').split('\n').map((l,i)=>i?l.replace(/^(\S+)/,'pod/$1'):l).join('\n'));
+function getAll(s,f){const o=[];const p=getPods(s,f);if(!/^No resources/.test(p.txt))o.push(p.txt.split('\n').map((l,i)=>i?l.replace(/^(\S+)/,'pod/$1'):l).join('\n'));
  o.push(getSvc(s,f).txt.split('\n').map((l,i)=>i?l.replace(/^(\S+)/,'service/$1'):l).join('\n'));
  const d=Object.values(s.deps);if(d.length){o.push(getDeps(s,f).txt.split('\n').map((l,i)=>i?l.replace(/^(\S+)/,'deployment.apps/$1'):l).join('\n'));o.push(getRS(s,f).txt.split('\n').map((l,i)=>i?l.replace(/^(\S+)/,'replicaset.apps/$1'):l).join('\n'))}
  return{txt:o.join('\n\n'),hi:p.hi}}
@@ -1151,7 +1151,7 @@ function route(s,verb,f,argv){const one=f.rest[2];
 function suggest(s,cmd){const o=[];const add=c=>{if(c&&!o.includes(c))o.push(c)};
  const res=c=>c&&c.replace('$P0',(s.pods[0]||{}).name||'api').replace('$A2',(s.pods.find(p=>p.eid&&p.eid.includes('a2'))||{}).name||'api').replace(/\$E:(\w+)/g,(m,id)=>(s.pods.find(p=>p.eid&&p.eid.includes(id))||{}).name||id);
  if(s.so.chips)s.so.chips.forEach(c=>add(res(c)));
- if(cmd)add(cmd.replace(/^kubectl logs api-7d9/,'kubectl logs api-7d9'));
+ if(cmd)add(cmd);
  {const m=/-f (\S+\.ya?ml)/.exec(cmd||'');if(m&&fileOf(s.lesson,m[1]))add('cat '+m[1])}
  if(s.so.apiDown)return o.slice(0,4);
  const bad=s.pods.find(p=>!p.gone&&p.status!=='Running'&&p.status!=='Completed')||s.pods.find(p=>!p.ready&&p.status==='Running');

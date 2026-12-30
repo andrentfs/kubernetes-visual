@@ -1,0 +1,4 @@
+# Many lesson references share this host. Space requests without skipping URLs.
+[hosts."kubernetes.io"]
+concurrency = 2
+request_interval = "250ms"

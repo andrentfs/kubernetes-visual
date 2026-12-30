@@ -35,6 +35,9 @@ if os.environ.get("SEMGREP_APP_TOKEN"):
 
 scan = subprocess.run([
     "semgrep", "scan", "--json", "--metrics=off", "--disable-version-check",
+    # Large lesson and translation files can exceed the default 5s per rule.
+    # Keep a finite limit and fail the check on every reported timeout.
+    "--timeout", "30",
     "--config", "p/default", "--config", "p/github-actions",
     *exclusions,
     # Replace the generic link check with a tested rule that understands metadata.
@@ -58,7 +61,7 @@ for finding in report["results"]:
 failed = bool(report["errors"])
 seen_errors = set()
 for error in report["errors"]:
-    key = (str(error.get("type")), error.get("rule_id"))
+    key = (str(error.get("type")), error.get("rule_id"), error.get("path"))
     if not key[1] or key not in seen_errors:
         print(error["message"], file=sys.stderr)
     seen_errors.add(key)

@@ -1094,7 +1094,7 @@ Altere o Ingress para esse host usar o certificado. Mantenha a regra atual.`,
  setup:['kubectl create namespace portal',deploy('portal','portal','nginx:1.27'),'kubectl expose deployment portal -n portal --port=80','kubectl create secret generic portal-tls -n portal --type=kubernetes.io/tls --from-literal=tls.crt=example --from-literal=tls.key=example',`kubectl create ingress portal -n portal --class=nginx --rule='portal.example.com/*=portal:80'`],
  solve:[`kubectl patch ingress portal -n portal -p '{"spec":{"tls":[{"hosts":["portal.example.com"],"secretName":"portal-tls"}]}}'`],
  checks:[
-  ['O host usa o certificado do Secret portal-tls','The host uses the certificate in Secret portal-tls',q=>q.get('Ingress','portal','portal').spec.tls.some(t=>t.secretName==='portal-tls'&&t.hosts.includes('portal.example.com'))],
+  ['O host usa o certificado do Secret portal-tls','The host uses the certificate in Secret portal-tls',q=>q.get('Ingress','portal','portal').spec.tls.some(t=>t.secretName==='portal-tls'&&Array.isArray(t.hosts)&&t.hosts.some(host=>host==='portal.example.com'))],
   ['A rota para portal:80 continua','The route to portal:80 is still there',q=>!!q.get('Ingress','portal','portal').spec.tls&&q.routes('portal','portal').some(r=>r.path==='/'&&r.service==='portal'&&r.port===80&&r.host==='portal.example.com')],
  ]}),
 T('least-privilege',{cks:'harden-rbac'},8,'dash','rbac',{

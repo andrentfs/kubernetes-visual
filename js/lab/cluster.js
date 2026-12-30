@@ -362,7 +362,13 @@ function jobDefaults(s){set(s,'backoffLimit',6);set(s,'completionMode','NonIndex
 
 /* ---------- imagens e processos ---------- */
 // Só o comportamento documentado das imagens públicas que as tarefas usam. Uma imagem desconhecida roda e escuta nas portas declaradas.
-const version=t=>/^(latest|\d+(\.\d+)*(-?[a-z][a-z0-9.]*)*|stable[a-z0-9-]*|mainline[a-z0-9-]*|alpine[0-9.]*)$/.test(t);
+function version(tag){
+ if(/^(latest|stable[a-z0-9-]*|mainline[a-z0-9-]*|alpine[0-9.]*)$/.test(tag))return true;
+ // Separate suffixes before matching so adjacent letters have only one parse.
+ const [base,...suffixes]=tag.split('-');
+ return /^\d+(?:\.\d+)*(?:[a-z][a-z0-9.]*)?$/.test(base)&&
+  suffixes.every(part=>/^[a-z][a-z0-9.]*$/.test(part));
+}
 const IMAGES={
  nginx:{ok:t=>/^(1\.(1[4-9]|2\d)(\.\d+)?(-[a-z0-9.-]+)?|latest|stable(-[a-z0-9.-]+)?|mainline(-[a-z0-9.-]+)?|alpine(-[a-z]+)?|1)$/.test(t),port:80,root:1,writes:['/var/cache/nginx','/var/run'],log:'nginx'},
  httpd:{ok:t=>/^(2\.4(\.\d+)?(-[a-z0-9.-]+)?|latest|alpine|2)$/.test(t),port:80,root:1,writes:['/usr/local/apache2/logs'],log:'httpd'},
