@@ -1517,7 +1517,10 @@ function capacity(c){
    heading.focus();
   }
 
-  function planCard(kind,title,ceilingLabel,{peak,totalCpu,totalMi,requestedCpu,requestedMi}){
+  function planCard(kind,title,ceilingLabel,{peak,totalCpu,totalMi,requestedCpu,requestedMi,boundary}){
+   const fitStatus=({ready,desired,pending})=>t(
+    `${ready}/${desired} prontas, ${pending} em Pending`,
+    `${ready}/${desired} ready, ${pending} Pending`);
    return `<section class="lxPeakCard" data-hpa-${kind}>
     <h4>${title}</h4>
     <dl class="lxHpaPlanCounts">
@@ -1533,6 +1536,20 @@ function capacity(c){
      ${metric(t('CPU reservada pelas prontas','CPU reserved by ready Pods'),`${peak.ready} × ${peak.requestCpu} = ${totalCpu}`,' mCPU')}
      ${metric(t('Memória reservada pelas prontas','Memory reserved by ready Pods'),`${peak.ready} × ${peak.requestMi} = ${totalMi}`,' MiB')}
     </dl>
+    ${boundary?`<details data-hpa-memory-fit>
+     <summary>${t('Quanto cabe por Pod?','How much fits per Pod?')}</summary>
+     <p>${t(
+      `Outros Pods no nó (CoreDNS neste cenário) reservam ${boundary.otherMi} MiB.`,
+      `Other Pods on the node (CoreDNS in this scenario) reserve ${boundary.otherMi} MiB.`)}</p>
+     <p>${t('Maior request inteiro por Pod, com o mesmo request de CPU, teto de réplicas e limite de memória.',
+      'Largest whole-number request per Pod with the same CPU request, replica ceiling, and memory limit.')}
+      (${peak.nodeMi} MiB − ${boundary.otherMi} MiB) ÷ ${peak.desired},
+      ${t('arredondando para baixo','rounded down')} = <strong data-hpa-fit-max>${boundary.maximum}</strong> MiB.</p>
+     <p data-hpa-fit-at><strong>${boundary.at.requestMi} MiB</strong> · ${fitStatus(boundary.at)}</p>
+     <p data-hpa-fit-above><strong>${boundary.above.requestMi} MiB</strong> (+1 MiB) · ${fitStatus(boundary.above)}</p>
+     <p>${t('É o limite de agendamento deste cenário, com pouca ou nenhuma folga. Em produção, dimensione com margem.',
+      'This scenario’s scheduling boundary leaves little or no headroom. Allow headroom when sizing for production.')}</p>
+    </details>`:''}
    </section>`;
   }
 

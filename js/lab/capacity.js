@@ -29,6 +29,8 @@ function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas){
  if(!Number.isSafeInteger(ceiling)||ceiling<profile.maxReplicas)throw new RangeError('Invalid replica ceiling');
  const session=LAB.session({seed:'capacity',lang,now});
  const {C}=session;
+ // A sessão já contém os Pods do sistema, mas ainda não criou o checkout.
+ const otherMi=C.nodeRequests(nodeName,'memory')/2**20;
  const traffic=[300,profile.demand,300];
  let phase=0,peakEntry=null,peakLimits;
  const history=[];
@@ -125,18 +127,18 @@ function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas){
   return true;
  }
 
- return {session,read,advance,experiment,get peakEntry(){return peakEntry},get phase(){return phase},history};
+ return {session,read,advance,experiment,otherMi,get peakEntry(){return peakEntry},get phase(){return phase},history};
 }
 
-// ADR-069 a 072: cada pico usa uma sessão nova e recursos de referência.
-function simulatePeak(lang,now,profile,cpu,ceiling=profile.maxReplicas,memoryMi=256){
+// ADR-069 a 073: cada pico usa uma sessão nova e recursos de referência.
+function simulatePeak(lang,now,profile,cpu,ceiling=profile.maxReplicas,memoryMi=256,limitMi=Math.max(512,memoryMi)){
  const trial=scenario(lang,now,{
   requests:{cpu:cpu+'m',memory:memoryMi+'Mi'},
-  limits:{cpu:'1',memory:Math.max(512,memoryMi)+'Mi'}
+  limits:{cpu:'1',memory:limitMi+'Mi'}
  },profile,ceiling);
  trial.advance();
  const peak=trial.peakEntry;
- return {required:LAB.cpuDemandReplicas(peak.demand,peak.requestCpu,peak.target),peak};
+ return {required:LAB.cpuDemandReplicas(peak.demand,peak.requestCpu,peak.target),peak,otherMi:trial.otherMi};
 }
 
 function minimumRequest(profile){
@@ -149,8 +151,16 @@ function comparePlans(id,lang='en',now=Date.now,memoryMi=256){
  const profile=profiles.get(id);
  const needed=LAB.cpuDemandReplicas(profile.demand,referenceCpu,targetPercent);
  function plan(cpu,ceiling){
-  const {peak}=simulatePeak(lang,now,profile,cpu,ceiling,memoryMi);
-  return {ceiling,peak,
+  const {peak,otherMi}=simulatePeak(lang,now,profile,cpu,ceiling,memoryMi);
+  let boundary=null;
+  if(peak.pending){
+   const maximum=Math.floor((peak.nodeMi-otherMi)/peak.desired);
+   if(maximum>=memory&&maximum<memoryMi){
+    const testRequest=mi=>simulatePeak(lang,now,profile,cpu,ceiling,mi,peak.limitMi).peak;
+    boundary={otherMi,maximum,at:testRequest(maximum),above:testRequest(maximum+1)};
+   }
+  }
+  return {ceiling,peak,boundary,
    requestedCpu:peak.desired*peak.requestCpu,requestedMi:peak.desired*peak.requestMi,
    totalCpu:peak.ready*peak.requestCpu,totalMi:peak.ready*peak.requestMi};
  }

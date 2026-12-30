@@ -613,7 +613,13 @@ function cluster({now=()=>Date.now(),seed='lab'}={}){
  const taintsOf=n=>[...(n.spec.taints||[])];
  const tolerates=(tols,t)=>(tols||[]).some(x=>(!x.effect||x.effect===t.effect)&&(!x.key&&x.operator==='Exists'||x.key===t.key&&(x.operator==='Exists'||(x.value||'')===(t.value||''))));
  const term=(t,n)=>(t.matchExpressions||[]).every(e=>expr(e,n.metadata.labels||{}))&&(t.matchFields||[]).every(e=>expr({...e,key:'n'},{n:n.metadata.name}));
- const short=(p,n)=>{const here=all('Pod').filter(x=>x.spec.nodeName===n.metadata.name&&!['Succeeded','Failed'].includes(x.status?.phase));return['cpu','memory'].filter(r=>total(p,'requests',r)&&here.reduce((t,x)=>t+total(x,'requests',r),0)+total(p,'requests',r)>qty(n.status.allocatable[r])+1e-9).map(r=>'Insufficient '+r)};
+ const assigned=name=>all('Pod').filter(x=>x.spec.nodeName===name&&!['Succeeded','Failed'].includes(x.status?.phase));
+ const requests=(pods,r)=>pods.reduce((sum,p)=>sum+total(p,'requests',r),0);
+ C.nodeRequests=(name,r)=>requests(assigned(name),r);
+ const short=(p,n)=>{
+  const here=assigned(n.metadata.name);
+  return ['cpu','memory'].filter(r=>total(p,'requests',r)&&requests(here,r)+total(p,'requests',r)>qty(n.status.allocatable[r])+1e-9).map(r=>'Insufficient '+r);
+ };
  function fits(p,n){
   const s=p.spec,labels=n.metadata.labels||{};
   if(n.spec.unschedulable&&!tolerates(s.tolerations,{key:'node.kubernetes.io/unschedulable',effect:'NoSchedule'}))return'node(s) were unschedulable';

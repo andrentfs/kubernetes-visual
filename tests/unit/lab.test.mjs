@@ -1432,3 +1432,36 @@ test('ADR-072 · o agendamento separa requests desejados e reservas dos Pods pro
     assert.throws(()=>LAB.capacity.comparePlans('A','pt',Date.now,invalid),{name:'RangeError'});
   }
 });
+
+test('ADR-073 · o último MiB que cabe depende das reservas anteriores ao checkout',()=>{
+  for(const [id,blocked,expected] of [['A','fixed',1010],['B','reference',1419],['C',null,null]]){
+    const base=LAB.capacity.comparePlans(id);
+    const heavy=LAB.capacity.comparePlans(id,'pt',Date.now,1536);
+    for(const key of ['fixed','reference']){
+      assert.equal(base[key].boundary,null);
+      const {peak,boundary}=heavy[key];
+      if(key!==blocked){
+        assert.equal(boundary,null);
+        continue;
+      }
+      const {otherMi,maximum,at,above}=boundary;
+      assert.equal(otherMi,70);
+      assert.equal(maximum,expected);
+      assert.ok(maximum*peak.desired+otherMi<=peak.nodeMi);
+      assert.ok((maximum+1)*peak.desired+otherMi>peak.nodeMi);
+      for(const [sample,extra] of [[at,0],[above,1]]){
+        assert.equal(sample.requestMi,maximum+extra);
+        assert.equal(sample.requestCpu,peak.requestCpu);
+        assert.equal(sample.limitMi,1536);
+        assert.equal(sample.demand,peak.demand);
+        assert.equal(sample.checks.hpa,true);
+        assert.equal(sample.desired,peak.desired);
+        assert.equal(sample.ready,peak.desired-extra);
+        assert.equal(sample.pending,extra);
+        assert.equal(sample.ok,extra===0);
+      }
+      assert.equal(peak.requestMi,1536);
+      assert.equal(peak.pending,id==='A'?2:1);
+    }
+  }
+});

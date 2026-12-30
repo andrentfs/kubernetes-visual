@@ -1376,7 +1376,7 @@ test('ADR-067 · armazenamento bloqueado não impede o treino',async({page})=>{
   expect(errors).toEqual([]);
 });
 
-for(const lang of ['pt','en'])test('ADR-068 a ADR-072 · previsões e reservas sem alterar o histórico · '+lang,async({page})=>{
+for(const lang of ['pt','en'])test('ADR-068 a ADR-073 · previsões e reservas sem alterar o histórico · '+lang,async({page})=>{
   await page.setViewportSize({width:360,height:800});
   const errors=await open(page,'sim/lab/capacity',lang);
   const field=name=>page.locator('[data-hpa-'+name+']');
@@ -1454,7 +1454,7 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-072 · previsões e reservas s
   await expect(field('summary')).toContainText('3/3');
   await expect(field('count')).toHaveText('0');
   // ADR-071 · as respostas só são calculadas ao abrir a comparação.
-  const toggle=field('plans').locator('summary');
+  const toggle=field('plans').locator(':scope > summary');
   await expect(field('plan-profile')).toHaveCount(0);
   await toggle.press('Enter');
   for(const [id,cpu,fixedMi,referenceMi] of [
@@ -1474,6 +1474,7 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-072 · previsões e reservas s
   const standard=page.locator('[data-hpa-memory-option][value="256"]');
   const high=page.locator('[data-hpa-memory-option][value="1536"]');
   await expect(standard).toBeChecked();
+  await expect(field('memory-fit')).toHaveCount(0);
   await standard.press('ArrowRight');
   await expect(high).toBeChecked();
   await expect(high).toBeFocused();
@@ -1489,6 +1490,18 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-072 · previsões e reservas s
       await expect(card.locator('[data-hpa-plan-pending]')).toHaveText(String(pending));
       await expect(card).toContainText((readyCount*1536)+' MiB');
       if(pending)await expect(card).toContainText((desired*1536)+' MiB');
+      const fit=card.locator('[data-hpa-memory-fit]');
+      await expect(fit).toHaveCount(pending?1:0);
+      if(pending){
+        const maximum=id==='A'?1010:1419;
+        const summary=fit.locator('summary');
+        await expect(summary).toHaveText(lang==='pt'?'Quanto cabe por Pod?':'How much fits per Pod?');
+        await expect(fit.locator('[data-hpa-fit-max]')).toBeHidden();
+        await summary.press('Enter');
+        await expect(fit.locator('[data-hpa-fit-max]')).toHaveText(String(maximum));
+        await expect(fit.locator('[data-hpa-fit-at]')).toContainText(maximum+' MiB · 5/5');
+        await expect(fit.locator('[data-hpa-fit-above]')).toContainText((maximum+1)+' MiB (+1 MiB) · 4/5');
+      }
     }
     await expect(section.locator('[data-hpa-memory-change]')).toHaveCount(id==='C'?1:0);
   }
@@ -1499,6 +1512,7 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-072 · previsões e reservas s
   await expect(high).toBeChecked();
   await high.press('ArrowLeft');
   await expect(standard).toBeChecked();
+  await expect(field('memory-fit')).toHaveCount(0);
   await expect(field('memory-status')).toContainText(lang==='pt'?'0 de 6':'0 of 6');
   await expect(field('memory-change')).toHaveCount(3);
   await expect(field('summary')).toContainText('3/3');
