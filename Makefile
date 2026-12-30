@@ -73,7 +73,7 @@ security: ## Mesma sequência do CI antes do push
 	$(MAKE) semgrep
 
 semgrep: ## Análise estática local e no GitHub Actions
-	docker run --rm -v "$(CURDIR):/src:ro" -w /src \
+	docker run --rm --env SEMGREP_APP_TOKEN -v "$(CURDIR):/src:ro" -w /src \
 	  semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
 	  python3 scripts/semgrep.py
 

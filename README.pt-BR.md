@@ -65,6 +65,10 @@ Com o Docker em execução, rode **`make security-fast`** depois de `git add`. O
 
 Depois do commit, rode **`make security`** antes de `git push`. O [CI](.github/workflows/ci-cd.yml) segue a mesma ordem e interrompe a sequência na primeira falha. O Gitleaks examina o histórico disponível e oculta os valores encontrados. O Trivy FS bloqueia vulnerabilidades e configurações incorretas de severidade HIGH ou CRITICAL, incluindo dependências de desenvolvimento. O Semgrep usa `p/default`, `p/github-actions` e as regras locais. Qualquer achado do Semgrep ou erro de execução reprova a etapa.
 
+Só a etapa do Semgrep recebe o segredo opcional `SEMGREP_APP_TOKEN` na `main` e em PRs internos de proprietários, membros ou colaboradores. Ela valida o token antes da análise. PRs de forks, do Dependabot e execuções sem token usam as regras públicas e a regra local.
+
+A análise autenticada exclui três regras exclusivas do motor Pro para CryptoJS, Express e Koa. A verificação falha se o arquivo de dependências incluir qualquer uma dessas bibliotecas, inclusive de forma transitiva.
+
 A [regra de integridade](.semgrep/integrity.yml) verifica scripts e folhas de estilo externos. Os [testes da regra](.semgrep/integrity.html.txt) distinguem esses recursos de links de idioma, URLs canônicas e ícones. A [ADR-021](docs/adr/ADR-021-semgrep.md) explica a decisão. A [ADR-024](docs/adr/ADR-024-pages-security.md) descreve a publicação condicionada ao CI.
 
 | Suíte | Onde | O que verifica |
