@@ -29,7 +29,16 @@ jobs:
       - name: Actionlint · Workflow Validation
         run: make actionlint
       - name: Semgrep · Static Analysis
-        run: make semgrep
+        env:
+          SEMGREP_APP_TOKEN: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.SEMGREP_APP_TOKEN || '' }}
+        run: |
+          if [[ -z "$SEMGREP_APP_TOKEN" ]]; then
+            unset SEMGREP_APP_TOKEN
+            echo "Semgrep Registry · public rules"
+          else
+            echo "Semgrep Registry · token configured"
+          fi
+          make semgrep
 
   impact:
     if: github.event_name == 'pull_request'

@@ -65,6 +65,8 @@ Com o Docker em execução, rode **`make security-fast`** depois de `git add`. O
 
 Depois do commit, rode **`make security`** antes de `git push`. O [CI](.github/workflows/ci-cd.yml) segue a mesma ordem e interrompe a sequência na primeira falha. O Gitleaks examina o histórico disponível e oculta os valores encontrados. O Trivy FS bloqueia vulnerabilidades e configurações incorretas de severidade HIGH ou CRITICAL, incluindo dependências de desenvolvimento. O Semgrep usa `p/default`, `p/github-actions` e as regras locais. Qualquer achado do Semgrep ou erro de execução reprova a etapa.
 
+Na `main`, apenas a etapa do Semgrep recebe o segredo opcional `SEMGREP_APP_TOKEN` do repositório para acessar o Registry. Pull requests e execuções sem token usam as regras públicas e a regra local. O workflow mantém `semgrep scan` com os pacotes de regras explícitos.
+
 A [regra de integridade](.semgrep/integrity.yml) verifica scripts e folhas de estilo externos. Os [testes da regra](.semgrep/integrity.html.txt) distinguem esses recursos de links de idioma, URLs canônicas e ícones. A [ADR-021](docs/adr/ADR-021-semgrep.md) explica a decisão. A [ADR-024](docs/adr/ADR-024-pages-security.md) descreve a publicação condicionada ao CI.
 
 | Suíte | Onde | O que verifica |
