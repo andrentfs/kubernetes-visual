@@ -6,6 +6,8 @@ Aprenda Kubernetes no navegador, sem configurar um cluster. Avance pelos diagram
 
 **[Começar o curso](https://andrentfs.github.io/kubernetes-visual/?lang=pt)** · [Praticar com incidentes](https://andrentfs.github.io/kubernetes-visual/?lang=pt#praticar) · [Revisar pontos fracos](https://andrentfs.github.io/kubernetes-visual/?lang=pt#revisao)
 
+**DevSecOps** · [Português (Brasil)](docs/devsecops.pt-BR.md) · [English](docs/devsecops.md)
+
 ![Lição “Quando um node cai” servida pelo container de preview](docs/img/preview-docker.png)
 
 ## Conteúdo
@@ -59,7 +61,11 @@ O container usa as dependências da imagem atual. A [ADR-040](docs/adr/ADR-040-s
 | `dev` | [Imagem do Playwright](docker/Dockerfile.dev) na versão de `@playwright/test` | Testes e ferramentas |
 | `preview` | `Dockerfile` (nginx + arquivos do site) | Conferir antes de publicar |
 
-### Segurança e testes
+## Segurança e testes
+
+A proteção da `main` exige 11 verificações antes do merge. O GitHub Actions executa a suíte completa de navegador na `main` e confirma que o commit testado ainda é o mais recente antes de publicar no Pages. O guia de DevSecOps explica os controles, seus limites e uma falha real do CodeQL.
+
+[Português (Brasil)](docs/devsecops.pt-BR.md) · [English](docs/devsecops.md)
 
 Com o Docker em execução, rode **`make security-fast`** depois de `git add`. O Gitleaks verifica as mudanças preparadas para commit. O Trivy verifica a árvore de trabalho, incluindo alterações ainda fora do índice. O Actionlint verifica os workflows. O volume local `k8s-visual-trivy` reaproveita a base entre execuções.
 
