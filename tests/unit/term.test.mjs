@@ -114,8 +114,8 @@ test('get endpoints avisa que a API está deprecated desde a v1.33', () => {
 
 test('versão simulada vem da versão de referência (data/meta.js)', () => {
   load([]);
-  assert.match(run('kubectl version').txt, new RegExp('Server Version: ' + K8S_REF.patch.replace(/\./g, '\\.')));
-  assert.match(run('kubectl get nodes').txt, new RegExp(K8S_REF.patch.replace(/\./g, '\\.')));
+  assert.ok(run('kubectl version').txt.split('\n').includes('Server Version: ' + K8S_REF.patch));
+  assert.ok(run('kubectl get nodes').txt.split(/\s+/).includes(K8S_REF.patch));
 });
 
 test('trouble-5: Service respeita namespace, seletor completo e ausência de destinos', () => {

@@ -77,7 +77,7 @@ LAB.kustomize=function(fs,root,t){
   const list=[];
   const add=x=>{if(list.some(y=>y.o.kind===x.o.kind&&y.o.metadata.name===x.o.metadata.name&&(y.o.metadata.namespace||'')===(x.o.metadata.namespace||'')))t.fail(`error: accumulating resources: may not add resource with an already registered id: ${x.o.kind}.${x.o.apiVersion.split('/').reverse().join('.')}/${x.o.metadata.name}.${x.o.metadata.namespace||'[noNs]'}`);list.push(x)};
   for(const r of [...(k.resources||[]),...(k.bases||[])]){
-   if(/^https?:|^github\.com/.test(r))t.note('kustomize: '+r);
+   if(/^(?:https?:\/\/|github\.com(?:\/|$))/.test(r))t.note('kustomize: '+r);
    const p=join(dir,r),s=fs.stat(p),gone=`evalsymlink failure on '${p}' : lstat ${p}: no such file or directory`;
    if(!s)t.fail(`error: accumulating resources: accumulation err='accumulating resources from '${r}': ${gone}': must build at directory: not a valid directory: ${gone}`);
    if(s==='dir'){build(p).forEach(add);continue}

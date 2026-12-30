@@ -309,7 +309,7 @@ LAB.host=function({C,shell,say,version='v1.37.4'}){
   }
   if(cmd==='upgrade node'){
    if(cp)return note('kubeadm upgrade node (control plane)');
-   return{txt:D.run.node.replace(/2026-12-22-17-2\d-\d\d/g,new Date(C.now()).toISOString().slice(0,19).replace(/[T:]/g,'-')).replace(/^\[upgrade\/preflight\] Running pre-flight checks$/m,'[upgrade/preflight] Running pre-flight checks'),done:h.config=v};
+   return{txt:D.run.node.replace(/2026-12-22-17-2\d-\d\d/g,new Date(C.now()).toISOString().slice(0,19).replace(/[T:]/g,'-')),done:h.config=v};
   }
   if(cmd==='certs check-expiration'){
    if(!cp)return note('kubeadm certs check-expiration (worker)');
