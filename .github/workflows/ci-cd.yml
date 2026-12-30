@@ -243,7 +243,7 @@ jobs:
         with:
           fail: true
           args: >-
-            --no-progress --exclude-loopback --max-retries 3
+            --config .github/lychee.toml --no-progress --exclude-loopback --max-retries 3
             --exclude 'linkedin\.com'
             --exclude 'media\.defense\.gov'
             --exclude 'csrc\.nist\.gov'
