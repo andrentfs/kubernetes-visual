@@ -1553,6 +1553,10 @@ function capacity(c){
     <details data-hpa-node-growth>
      <summary>${t('E se o node-1 fosse maior?','What if node-1 were larger?')}</summary>
      <div data-hpa-growth-results></div>
+    </details>
+    <details data-hpa-split>
+     <summary>${t('E se a memória extra ficasse no node-2?','What if the extra memory were on node-2?')}</summary>
+     <div data-hpa-split-results></div>
     </details>`:''}
    </section>`;
   }
@@ -1584,6 +1588,28 @@ function capacity(c){
      </li>`;
     }).join('')}
    </ul>`;
+  }
+
+  function nodeSplitResults({peak:{requestMi},boundary}){
+   const labels=[
+    t('Folga no node-2 igual ao aumento necessário no node-1','Headroom on node-2 matching the increase needed on node-1'),
+    t('Folga mínima no node-2 para agendar todas as réplicas','Minimum headroom on node-2 to schedule all replicas')
+   ];
+   return `<p>${t(
+    `Nesta sessão isolada, o seletor de nós permite agendar nos dois nós. O request de ${requestMi} MiB de cada Pod precisa caber inteiro em um único nó. O agendador avalia as sobras separadamente.`,
+    `In this isolated session, the node selector allows scheduling on both nodes. Each Pod’s ${requestMi} MiB request must fit entirely on a single node. The scheduler considers each node’s free memory separately.`)}</p>
+    <p>${t('A folga inicial do node-2 já desconta as reservas dos Pods de sistema.','Initial headroom on node-2 already excludes memory reserved by system Pods.')}</p>
+    <ul>
+     ${boundary.split().map(({secondMi,peak:{ready,desired,pending},nodes},index)=>`<li data-hpa-split-case>
+      <p>${labels[index]} · <strong data-hpa-split-extra>${secondMi}</strong> MiB</p>
+      <p><strong data-hpa-split-ready>${ready}/${desired}</strong> ${t('prontas','ready')} · ${pending} ${t('em Pending','Pending')}</p>
+      <dl>
+       ${nodes.map(({name,ready:nodeReady,freeMi})=>`<div data-hpa-split-node>
+        <dt>${name}</dt><dd>${nodeReady} ${nodeReady===1?t('Pod pronto','ready Pod'):t('Pods prontos','ready Pods')} · ${freeMi} ${t('MiB livres após agendar','MiB free after scheduling')}</dd>
+       </div>`).join('')}
+      </dl>
+     </li>`).join('')}
+    </ul>`;
   }
 
   function comparePlanProfiles(comparisons){
@@ -1675,13 +1701,19 @@ function capacity(c){
      for(const {profile:{id},fixed,reference} of comparisons){
       const profile=results.querySelector(`[data-hpa-plan-profile="${id}"]`);
       for(const [kind,plan] of [['fixed',fixed],['reference',reference]]){
-       const growth=profile.querySelector(`[data-hpa-${kind}] [data-hpa-node-growth]`);
-       if(!growth)continue;
-       growth.ontoggle=()=>{
-        if(!growth.open)return;
-        growth.ontoggle=null;
-        growth.querySelector('[data-hpa-growth-results]').innerHTML=nodeGrowthResults(plan);
-       };
+       if(!plan.boundary)continue;
+       const card=profile.querySelector(`[data-hpa-${kind}]`);
+       for(const [panel,output,renderResults] of [
+        ['node-growth','growth-results',nodeGrowthResults],
+        ['split','split-results',nodeSplitResults]
+       ]){
+        const details=card.querySelector(`[data-hpa-${panel}]`);
+        details.ontoggle=()=>{
+         if(!details.open)return;
+         details.ontoggle=null;
+         details.querySelector(`[data-hpa-${output}]`).innerHTML=renderResults(plan);
+        };
+       }
       }
      }
      status.textContent=t(`${pendingPlans} de ${planCount} planos com Pods em Pending.`,

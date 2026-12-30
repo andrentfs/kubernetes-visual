@@ -24,11 +24,17 @@ function start(lang='en',now=Date.now,resources={requests:{memory:'3Gi'},limits:
  return scenario(lang,now,resources,profile);
 }
 
-function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas,extraMi=0){
+function scenario(lang,now,resources,profile,options={}){
+ const {ceiling=profile?.maxReplicas,extraMi=0,secondMi}=options;
+ const split=secondMi!==undefined;
+ const workers=split?[nodeName,'node-2']:[nodeName];
+ const selectorKey=split?'lab.kubernetes-visual/pool':hostname;
+ const selectorValue=split?'checkout':nodeName;
  if(profiles.get(profile?.id)!==profile)throw new RangeError('Invalid capacity profile');
  if(!Number.isSafeInteger(ceiling)||ceiling<profile.maxReplicas)throw new RangeError('Invalid replica ceiling');
  const nodeMi=profile.nodeGi*1024+extraMi;
  if(!Number.isSafeInteger(nodeMi)||extraMi<0)throw new RangeError('Invalid node memory');
+ if(split&&(!Number.isSafeInteger(secondMi)||secondMi<=0||extraMi!==0))throw new RangeError('Invalid second node memory');
  const session=LAB.session({seed:'capacity',lang,now});
  const {C}=session;
  // A sessão já contém os Pods do sistema, mas ainda não criou o checkout.
@@ -56,11 +62,18 @@ function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas,extraM
  C.batch(()=>{
   const {capacity,allocatable}=C.raw('Node',null,nodeName).status;
   capacity.memory=allocatable.memory=extraMi?nodeMi+'Mi':profile.nodeGi+'Gi';
+  if(split){
+   // A folga informada já desconta os Pods de sistema do segundo nó.
+   for(const worker of workers)C.raw('Node',null,worker).metadata.labels[selectorKey]=selectorValue;
+   const second=C.raw('Node',null,'node-2').status;
+   const bytes=C.nodeRequests('node-2','memory')+secondMi*2**20;
+   second.capacity.memory=second.allocatable.memory=String(bytes);
+  }
   C.create({apiVersion:'v1',kind:'Namespace',metadata:{name:namespace}});
   C.create({apiVersion:'apps/v1',kind:'Deployment',metadata:{namespace,name},spec:{
    replicas:2,selector:{matchLabels:{app:name}},strategy:{type:'Recreate'},
    template:{metadata:{labels:{app:name}},spec:{
-    nodeSelector:{[hostname]:nodeName},
+    nodeSelector:{[selectorKey]:selectorValue},
     containers:[{name,image,resources}]
    }}
   }});
@@ -88,14 +101,18 @@ function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas,extraM
   const checks={
    hpa:!!hpa&&targetsCheckout(hpa)&&target===targetPercent&&hpa.spec.metrics.length===1&&hpa.spec.minReplicas===2&&hpa.spec.maxReplicas===ceiling,
    resources:requestCpu>0&&requestMi>=memory&&limitCpu>=requestCpu&&limitMi>=requestMi,
-   available:desired>0&&container?.image===image&&template.containers.length===1&&!container.command?.length&&template.nodeSelector?.[hostname]===nodeName&&
+   available:desired>0&&container?.image===image&&template.containers.length===1&&!container.command?.length&&template.nodeSelector?.[selectorKey]===selectorValue&&
     status?.observedGeneration===deployment.metadata.generation&&status?.updatedReplicas===desired&&
     status?.availableReplicas===desired&&status?.replicas===desired&&serving.length===desired&&
-    serving.every(p=>p.spec.nodeName===nodeName)&&pending===0,
+    serving.every(p=>workers.includes(p.spec.nodeName))&&pending===0,
    load:(phase===1?serving.length>2:desired===2&&serving.length===2)&&
     demand()*100<=serving.length*requestCpu*targetPercent&&demand()<=serving.length*limitCpu
   };
-  return {phase,demand:demand(),requestCpu,limitCpu,requestMi,limitMi,desired,ready:serving.length,pending,
+  const distribution=split?{nodes:workers.map(name=>({
+   name,ready:serving.filter(p=>p.spec.nodeName===name).length,
+   freeMi:(LAB.qty(C.raw('Node',null,name).status.allocatable.memory)-C.nodeRequests(name,'memory'))/2**20
+  }))}:{};
+  return {...distribution,phase,demand:demand(),requestCpu,limitCpu,requestMi,limitMi,desired,ready:serving.length,pending,
    utilization,target,nodeCpu:quantity(node?.status.allocatable.cpu,1000),nodeMi:quantity(node?.status.allocatable.memory,2**-20),
    hpaPresent:!!hpa,deploymentPresent:!!deployment,checks,ok:Object.values(checks).every(Boolean)};
  }
@@ -132,13 +149,13 @@ function scenario(lang,now,resources,profile,ceiling=profile?.maxReplicas,extraM
  return {session,read,advance,experiment,otherMi,get peakEntry(){return peakEntry},get phase(){return phase},history};
 }
 
-// ADR-069 a 074: cada pico usa uma sessão nova e recursos de referência.
+// ADR-069 a 075: cada pico usa uma sessão nova e recursos de referência.
 function simulatePeak(lang,now,profile,cpu,options={}){
- const {ceiling=profile.maxReplicas,memoryMi=256,limitMi=Math.max(512,memoryMi),extraMi=0}=options;
+ const {memoryMi=256,limitMi=Math.max(512,memoryMi)}=options;
  const trial=scenario(lang,now,{
   requests:{cpu:cpu+'m',memory:memoryMi+'Mi'},
   limits:{cpu:'1',memory:limitMi+'Mi'}
- },profile,ceiling,extraMi);
+ },profile,options);
  trial.advance();
  const peak=trial.peakEntry;
  return {required:LAB.cpuDemandReplicas(peak.demand,peak.requestCpu,peak.target),peak,otherMi:trial.otherMi};
@@ -170,7 +187,14 @@ function comparePlans(id,lang='en',now=Date.now,memoryMi=256){
       return {extraMi,at:testNode(extraMi),below:testNode(extraMi-1)};
      });
     }
-    boundary={otherMi,maximum,at:testRequest(maximum),above:testRequest(maximum+1),freeMi,growth};
+    function split(){
+     const wholePods=peak.pending*memoryMi;
+     return [Math.ceil(wholePods-freeMi),wholePods].map(secondMi=>{
+      const trial=simulatePeak(lang,now,profile,cpu,{ceiling,memoryMi,limitMi:peak.limitMi,secondMi});
+      return {secondMi,peak:trial.peak,nodes:trial.peak.nodes};
+     });
+    }
+    boundary={otherMi,maximum,at:testRequest(maximum),above:testRequest(maximum+1),freeMi,growth,split};
    }
   }
   return {ceiling,peak,boundary,

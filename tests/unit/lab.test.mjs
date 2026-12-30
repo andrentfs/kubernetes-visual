@@ -1495,3 +1495,37 @@ test('ADR-074 · memória adicional para o próximo Pod e para todos parte do n�
     assert.deepEqual(plain(LAB.capacity.comparePlans(id,'pt',Date.now,1536)[key].peak),before);
   }
 });
+
+test('ADR-075 · um Pod precisa caber em um único nó mesmo com folga total suficiente',()=>{
+  for(const [id,key,firstFree,same,minimum] of [
+    ['A','fixed',442,2630,3072],['B','reference',954,582,1536]
+  ]){
+    const {peak,boundary}=LAB.capacity.comparePlans(id,'pt',Date.now,1536)[key];
+    const before=plain(peak);
+    const larger=boundary.growth().at(-1);
+    const trials=boundary.split();
+    assert.equal(trials.length,2);
+    assert.equal(larger.extraMi,same);
+    assert.equal(larger.at.ready,5);
+    for(const [i,{secondMi,peak:sample,nodes}] of trials.entries()){
+      assert.equal(secondMi,i?minimum:same);
+      assert.deepEqual(plain(nodes.map(n=>n.name)),['node-1','node-2']);
+      assert.equal(nodes[0].ready,peak.ready);
+      assert.equal(nodes[0].freeMi,firstFree);
+      assert.equal(nodes[1].ready,Math.floor(secondMi/peak.requestMi));
+      assert.equal(nodes[1].freeMi,secondMi%peak.requestMi);
+      assert.equal(sample.ready,4+i);
+      assert.equal(sample.pending,1-i);
+      assert.equal(sample.checks.hpa,true);
+      assert.equal(sample.ok,i===1);
+      for(const field of ['nodeMi','demand','requestMi','limitMi','requestCpu','limitCpu','desired','target']){
+        assert.equal(sample[field],peak[field],field);
+      }
+    }
+    assert.equal(trials[0].nodes.reduce((sum,n)=>sum+n.freeMi,0),peak.requestMi);
+    assert.ok(trials[0].nodes.every(n=>n.freeMi<peak.requestMi));
+    assert.deepEqual(plain(peak),before);
+    assert.deepEqual(boundary.growth().at(-1),larger);
+    assert.deepEqual(plain(LAB.capacity.comparePlans(id,'pt',Date.now,1536)[key].peak),before);
+  }
+});

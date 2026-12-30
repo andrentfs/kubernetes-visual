@@ -58,6 +58,8 @@ On a plan with Pending Pods, open [How much fits per Pod?](docs/adr/ADR-073-memo
 
 Open [What if node-1 were larger?](docs/adr/ADR-074-memoria-adicional-no.md) to compare the minimum increase in allocatable memory for one more Pod and for all Pending Pods.
 
+Open [What if the extra memory were on node-2?](docs/adr/ADR-075-fragmentacao-memoria.md) to see how many Pods fit on each worker and how much memory remains after scheduling.
+
 ### Autoscaling pilot
 
 Open **07. Extras → Autoscaling Playground → SRE on call** for the simulated checkout incident. Acknowledge the alert, update the team, verify checkout and review the shift report. [ADR-033](docs/adr/ADR-033-sre-shifts.md) tracks seven environments in the random draw and five opt-in previews, together covering all six scenario groups. Select **New shift** to draw a different environment or **Retry environment** to practice the same one. The first pair uses similar checkout alerts to teach when scaling out helps and when it adds pressure to a database. Additional scenarios cover a memory leak, a misrouted Service and a combined CPU and database incident. Five opt-in previews cover zone loss, time-limited spending exceptions, a combined zone and database failure, memory-constrained scheduling and a delayed alert with nine reproducible variants. They stay outside the random draw pending learner feedback.

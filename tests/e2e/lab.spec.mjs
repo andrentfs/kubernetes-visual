@@ -1376,7 +1376,7 @@ test('ADR-067 · armazenamento bloqueado não impede o treino',async({page})=>{
   expect(errors).toEqual([]);
 });
 
-for(const lang of ['pt','en'])test('ADR-068 a ADR-074 · previsões e reservas sem alterar o histórico · '+lang,async({page})=>{
+for(const lang of ['pt','en'])test('ADR-068 a ADR-075 · previsões e reservas sem alterar o histórico · '+lang,async({page})=>{
   await page.setViewportSize({width:360,height:800});
   const errors=await open(page,'sim/lab/capacity',lang);
   const field=name=>page.locator('[data-hpa-'+name+']');
@@ -1476,6 +1476,7 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-074 · previsões e reservas s
   await expect(standard).toBeChecked();
   await expect(field('memory-fit')).toHaveCount(0);
   await expect(field('node-growth')).toHaveCount(0);
+  await expect(field('split')).toHaveCount(0);
   await standard.press('ArrowRight');
   await expect(high).toBeChecked();
   await expect(high).toBeFocused();
@@ -1493,6 +1494,8 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-074 · previsões e reservas s
       if(pending)await expect(card).toContainText((desired*1536)+' MiB');
       const fit=card.locator('[data-hpa-memory-fit]');
       const growth=card.locator('[data-hpa-node-growth]');
+      const split=card.locator('[data-hpa-split]');
+      await expect(split).toHaveCount(pending?1:0);
       await expect(growth).toHaveCount(pending?1:0);
       await expect(fit).toHaveCount(pending?1:0);
       if(pending){
@@ -1515,6 +1518,22 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-074 · previsões e reservas s
           await expect(step.locator('[data-hpa-growth-at]')).toContainText(readyAfter+'/5');
           await expect(step.locator('[data-hpa-growth-below]')).toContainText((readyAfter-1)+'/5');
         }
+        const scenarios=split.locator('[data-hpa-split-case]');
+        await expect(scenarios).toHaveCount(0);
+        const trigger=split.locator('summary');
+        await expect(trigger).toHaveText(lang==='pt'?'E se a memória extra ficasse no node-2?':'What if the extra memory were on node-2?');
+        await trigger.press('Enter');
+        await expect(scenarios).toHaveCount(2);
+        const amounts=id==='A'?[2630,3072]:[582,1536];
+        for(const [i,amount] of amounts.entries()){
+          const scenario=scenarios.nth(i);
+          await expect(scenario.locator('[data-hpa-split-extra]')).toHaveText(String(amount));
+          await expect(scenario.locator('[data-hpa-split-ready]')).toHaveText((4+i)+'/5');
+          const nodes=scenario.locator('[data-hpa-split-node]');
+          await expect(nodes).toHaveCount(2);
+          await expect(nodes.nth(0)).toContainText(id==='A'?'442 MiB':'954 MiB');
+          await expect(nodes.nth(1)).toContainText((amount%1536)+' MiB');
+        }
         await expect(card.locator('[data-hpa-plan-pending]')).toHaveText(String(pending));
       }
     }
@@ -1526,6 +1545,7 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-074 · previsões e reservas s
   await toggle.press('Enter');
   await expect(high).toBeChecked();
   await high.press('ArrowLeft');
+  await expect(field('split')).toHaveCount(0);
   await expect(field('node-growth')).toHaveCount(0);
   await expect(standard).toBeChecked();
   await expect(field('memory-fit')).toHaveCount(0);
