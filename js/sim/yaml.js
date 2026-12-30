@@ -223,13 +223,38 @@ spec:
         :port!=='80'?t('Conexão recusada na porta 8080.','Connection refused on port 8080.')
         :target?'HTTP 200 → '+target.name:t('Rota disponível. Envie uma requisição.','Route available. Send a request.');
       find('#yaml-summary').textContent=summary+(routing?' · '+(hits?'#'+hits+' · ':'')+result:'');
-      find('.yaml-nodes').innerHTML=[1,2].map(node=>{
+      find('.yaml-nodes').replaceChildren(...[1,2].map(node=>{
+        const box=document.createElement('div');
+        const label=document.createElement('b');
+        label.textContent='node-'+node;
+        box.append(label);
         const items=pods.filter(p=>p.node===node);
-        const used=items.length*parseInt(value,10);
-        const meter=mode==='cpu'?`<meter min="0" max="1000" value="${used}" aria-label="CPU node-${node}"></meter><small>${used}/1000m</small>`:'';
-        return `<div><b>node-${node}</b>${meter}${items.map(p=>
-          `<span data-pod="${pods.indexOf(p)+1}" class="${!p.ready?'unready':target===p?'received':''}">${target===p?'✓ ':''}${p.name}${mode==='image'?'<br>'+value:routing?'<br>app: web · :80':mode==='cpu'?'<br>'+value:''}${p.ready?'':'<br>0/1 Ready'}</span>`).join('')||'<small>—</small>'}</div>`;
-      }).join('');
+        if(mode==='cpu'){
+          const used=items.length*parseInt(value,10);
+          const meter=document.createElement('meter');
+          meter.min=0;meter.max=1000;meter.value=used;
+          meter.setAttribute('aria-label','CPU node-'+node);
+          const usage=document.createElement('small');
+          usage.textContent=used+'/1000m';
+          box.append(meter,usage);
+        }
+        for(const pod of items){
+          const item=document.createElement('span');
+          item.dataset.pod=String(pods.indexOf(pod)+1);
+          item.className=!pod.ready?'unready':target===pod?'received':'';
+          item.textContent=(target===pod?'✓ ':'')+pod.name;
+          if(mode==='image'||mode==='cpu')item.append(document.createElement('br'),value);
+          else if(routing)item.append(document.createElement('br'),'app: web · :80');
+          if(!pod.ready)item.append(document.createElement('br'),'0/1 Ready');
+          box.append(item);
+        }
+        if(!items.length){
+          const empty=document.createElement('small');
+          empty.textContent='—';
+          box.append(empty);
+        }
+        return box;
+      }));
       find('.yaml-pending').textContent=pods.filter(p=>!p.node).map(p=>p.name+' · Pending').join(' / ');
       find('#yaml-detail').textContent=detail;
       if(action==='apply'&&previous!==value&&['replicas','image','probe','cpu'].includes(mode)){

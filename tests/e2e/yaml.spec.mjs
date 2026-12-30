@@ -100,6 +100,7 @@ test('CPU, readiness and image on narrow screens',async({page})=>{
   await apply('1500m');
   await expect(page.locator('.yaml-nodes span')).toHaveCount(0);
   await apply('500m');
+  await expect(page.locator('.yaml-nodes meter')).toHaveCount(2);
   await expect(page.locator('.yaml-nodes span')).toHaveCount(3);
   await page.locator('nav a[href="#sim/yaml/probe"]').click();
   await expect(page.locator('.unready')).toHaveCount(3);
@@ -107,6 +108,7 @@ test('CPU, readiness and image on narrow screens',async({page})=>{
   await expect(page.locator('.unready')).toHaveCount(0);
   await page.locator('nav a[href="#sim/yaml/image"]').click();
   await apply('1.29-alpine');
+  await expect(page.locator('.yaml-nodes span').first()).toContainText('1.29-alpine');
   await expect(page.locator('#yaml-detail')).toContainText('revision 2');
   await expect(page.locator('.yaml-log')).toContainText('nginx:1.29-alpine');
   await apply('1.29-alpine');

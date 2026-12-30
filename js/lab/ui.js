@@ -897,10 +897,13 @@ const OUTSIDE={
  cka:[['kubeadm','criar um cluster do zero e alta disponibilidade','building a cluster from scratch and high availability'],['extend','instalação de CRDs, Operators, CNI e CSI','installing CRDs, Operators, CNI and CSI'],['network','instalação de controladores da Gateway API','installing Gateway API controllers']],
  ckad:[['images','construir imagens','building images'],['extend','instalação de CRDs e Operators','installing CRDs and Operators']],
  cks:[['isolamento','criptografia entre pods','Pod-to-Pod encryption'],['supply','SBOM, execução de scanners e assinatura de imagens','SBOM, running scanners and signing images'],['runtime','instalação e regras do Falco','Falco installation and rules']]};
-function intro(c,cert){
- const live=read(RUN),n=Math.min(SIZE,count(cert)),up=cert.toUpperCase();
+function intro(c,requestedExam){
+ // Persist only a supported exam identifier, including when restarting a saved exam.
+ const examId=requestedExam==='cka'?'cka':requestedExam==='ckad'?'ckad':requestedExam==='cks'?'cks':null;
+ if(!examId)return home(c);
+ const live=read(RUN),n=Math.min(SIZE,count(examId)),up=examId.toUpperCase();
  // Only a known exam slug may appear in the resume link.
- const other=live&&!live.end&&Object.keys(PASS).find(id=>id!==cert&&id===live.cert);
+ const other=live&&!live.end&&Object.keys(PASS).find(id=>id!==examId&&id===live.cert);
  document.title=up+' · '+t('Prova prática','Practice exam')+' · Kubernetes Visual';
  c.innerHTML=`<section class="lx lxIntro"><section class="card">${head(`${up}: ${t('prova prática','practice exam')}`,t(`${n} tarefas em 2 horas, num terminal, com os pesos do currículo oficial.`,`${n} tasks in 2 hours, in a terminal, with the weights of the official curriculum.`),['#sim/lab',t('Provas práticas','Practice exams')])}
   <ul class="lxRules"><li>${t('A prova é toda em inglês, como a oficial.','The whole exam is in English, like the real one.')}</li>
@@ -910,10 +913,10 @@ function intro(c,cert){
   <li>${t('Você pode consultar kubernetes.io/docs em outra aba.','You may use kubernetes.io/docs in another tab.')}</li>
   <li>${t('O relógio não para se você fechar a página, e as respostas ficam guardadas neste navegador.','The clock keeps running if you close the page, and your answers are kept in this browser.')}</li></ul>
   <p>${t('Este é um treino independente, sem vínculo com a CNCF ou a Linux Foundation. As tarefas são originais e nenhuma veio de uma prova real. O terminal é simulado e não cobre tudo o que o currículo pede. Estude estes assuntos nas lições:','This is independent practice, not affiliated with the CNCF or the Linux Foundation. The tasks are original and none come from a real exam. The terminal is simulated and doesn’t cover the whole curriculum. Study these topics in the lessons:')}</p>
-  <ul class="lxRules">${OUTSIDE[cert].map(([id,pt,en])=>`<li><a href="#${id}-1">${esc(t(pt,en))}</a></li>`).join('')}</ul>
+  <ul class="lxRules">${OUTSIDE[examId].map(([id,pt,en])=>`<li><a href="#${id}-1">${esc(t(pt,en))}</a></li>`).join('')}</ul>
   ${other?`<p class="lxHint">${t(`Há uma prova ${other.toUpperCase()} em andamento. Começar esta apaga aquela.`,`A ${other.toUpperCase()} exam is in progress. Starting this one discards it.`)} <a href="#sim/exam/${other}">${t('Voltar a ela','Go back to it')}</a></p>`:''}
   <div class="lxActs"><button type="button" class="pop go" data-a="start">${t('Começar a prova','Start the exam')}</button></div></section></section>`;
- c.querySelector('[data-a=start]').onclick=()=>{const ids=draw(cert,Math.random,read(lastExamKey(cert)));write(RUN,{cert,start:Date.now(),ids,at:0,flags:[],open:{},log:{}});exam(c,cert);scrollTo(0,0)};
+ c.querySelector('[data-a=start]').onclick=()=>{const ids=draw(examId,Math.random,read(lastExamKey(examId)));write(RUN,{cert:examId,start:Date.now(),ids,at:0,flags:[],open:{},log:{}});exam(c,examId);scrollTo(0,0)};
 }
 function exam(c,cert){
  clearInterval(timer);term?.close();term=null;
