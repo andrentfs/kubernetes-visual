@@ -100,3 +100,17 @@ test('tentativa continua depois de recarregar; teclado responde; tempo esgotado 
   await page.reload();
   await expect(page.locator('.qzh h1')).toHaveText(/^KCNA · \d+%$/);
 });
+
+test('uma tentativa salva de outra prova não substitui o simulado solicitado', async ({page}) => {
+  const errors = await open(page, 'quiz/kcna');
+  await expect(page.locator('.qzgrid button')).toHaveCount(60);
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('k8s-quiz-kcna'));
+    saved.id = 'kcsa';
+    localStorage.setItem('k8s-quiz-kcna', JSON.stringify(saved));
+  });
+  await page.reload();
+  await expect(page.locator('.qzgrid button')).toHaveCount(60);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('k8s-quiz-kcna')).id)).toBe('kcna');
+  expect(errors).toEqual([]);
+});

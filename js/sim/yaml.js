@@ -128,7 +128,9 @@ spec:
     return {value,history:[value],query:defaults[mode]||'deploy',hits:0,path:'/loja'};
   }
 
-  function open(mode='replicas'){
+  function open(requested='replicas'){
+    const mode=Object.keys(exercises).find(id=>id===requested);
+    if(!mode)return;
     const root=document.querySelector('#cert');
     if(/^(pods|escala|rollout|images|service|network|probes|sched|cilium|trouble)-\d+$/.test(window._lastLesson))lesson=window._lastLesson;
     const exercise=exercises[mode];
@@ -138,7 +140,7 @@ spec:
     const template=manifest(mode);
     const control=exercise.options
       ? `<select name="${mode}" aria-label="${title}">${exercise.options.map(v=>`<option ${v===state.value?'selected':''}>${v}</option>`).join('')}</select>`
-      : `<input name="replicas" value="${state.value}" inputmode="numeric" autocomplete="off" aria-describedby="yaml-help yaml-error">`;
+      : `<input name="replicas" inputmode="numeric" autocomplete="off" aria-describedby="yaml-help yaml-error">`;
     const editor=template.split('\n').map(line=>line.includes('@')?'<label>'+line.replace('@',control)+'</label>':line).join('\n');
     const file=['service','port'].includes(mode)?'service':mode==='ingress'?'ingress':'deployment';
     const routing=['service','port','ingress','probe'].includes(mode);
@@ -180,7 +182,8 @@ spec:
         </section>
       </div></article>`;
     const find=selector=>root.querySelector(selector);
-    const form=find('form'), field=form.elements[mode];
+    const form=find('form'), field=form.querySelector('pre input, pre select');
+    field.value=state.value;
     const feedback=find('#yaml-feedback'), fallback=find('textarea');
     function render(action,previous){
       const {pods,summary,detail,queries}=snapshot(mode,state);
@@ -206,8 +209,13 @@ spec:
           [`Service web:80 → ${port}`,!match?'off':endpoints.length?'ok':'stop'],
           [`${endpoints.length} endpoints · app: ${mode==='service'?value:'web'}`,!match||!endpoints.length?'off':port==='80'?'ok':'stop']
         ];
-        find('.yaml-route').innerHTML=stages.map(([name,status])=>
-          `<div class="${status}">${status==='excluded'?'✓':status==='stop'?'×':status==='off'?'·':'↓'} ${name}</div>`).join('');
+        find('.yaml-route').replaceChildren(...stages.map(([name,status])=>{
+          const row=document.createElement('div');
+          row.className=status;
+          const icon=status==='excluded'?'✓':status==='stop'?'×':status==='off'?'·':'↓';
+          row.textContent=icon+' '+name;
+          return row;
+        }));
       }
       const result=!match&&path==='/api'?t('HTTP 404 · /api fora da regra, como esperado.','HTTP 404 · /api excluded as expected.')
         :!match?t('HTTP 404 · Sem regra para este caminho.','HTTP 404 · No matching path.')
@@ -215,13 +223,38 @@ spec:
         :port!=='80'?t('Conexão recusada na porta 8080.','Connection refused on port 8080.')
         :target?'HTTP 200 → '+target.name:t('Rota disponível. Envie uma requisição.','Route available. Send a request.');
       find('#yaml-summary').textContent=summary+(routing?' · '+(hits?'#'+hits+' · ':'')+result:'');
-      find('.yaml-nodes').innerHTML=[1,2].map(node=>{
+      find('.yaml-nodes').replaceChildren(...[1,2].map(node=>{
+        const box=document.createElement('div');
+        const label=document.createElement('b');
+        label.textContent='node-'+node;
+        box.append(label);
         const items=pods.filter(p=>p.node===node);
-        const used=items.length*parseInt(value,10);
-        const meter=mode==='cpu'?`<meter min="0" max="1000" value="${used}" aria-label="CPU node-${node}"></meter><small>${used}/1000m</small>`:'';
-        return `<div><b>node-${node}</b>${meter}${items.map(p=>
-          `<span data-pod="${pods.indexOf(p)+1}" class="${!p.ready?'unready':target===p?'received':''}">${target===p?'✓ ':''}${p.name}${mode==='image'?'<br>'+value:routing?'<br>app: web · :80':mode==='cpu'?'<br>'+value:''}${p.ready?'':'<br>0/1 Ready'}</span>`).join('')||'<small>—</small>'}</div>`;
-      }).join('');
+        if(mode==='cpu'){
+          const used=items.length*parseInt(value,10);
+          const meter=document.createElement('meter');
+          meter.min=0;meter.max=1000;meter.value=used;
+          meter.setAttribute('aria-label','CPU node-'+node);
+          const usage=document.createElement('small');
+          usage.textContent=used+'/1000m';
+          box.append(meter,usage);
+        }
+        for(const pod of items){
+          const item=document.createElement('span');
+          item.dataset.pod=String(pods.indexOf(pod)+1);
+          item.className=!pod.ready?'unready':target===pod?'received':'';
+          item.textContent=(target===pod?'✓ ':'')+pod.name;
+          if(mode==='image'||mode==='cpu')item.append(document.createElement('br'),value);
+          else if(routing)item.append(document.createElement('br'),'app: web · :80');
+          if(!pod.ready)item.append(document.createElement('br'),'0/1 Ready');
+          box.append(item);
+        }
+        if(!items.length){
+          const empty=document.createElement('small');
+          empty.textContent='—';
+          box.append(empty);
+        }
+        return box;
+      }));
       find('.yaml-pending').textContent=pods.filter(p=>!p.node).map(p=>p.name+' · Pending').join(' / ');
       find('#yaml-detail').textContent=detail;
       if(action==='apply'&&previous!==value&&['replicas','image','probe','cpu'].includes(mode)){

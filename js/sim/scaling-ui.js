@@ -136,7 +136,10 @@
   }
 
   let activeCase='01';
-  function open(mode='hpa',variant='01'){
+  const variants=Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0'))
+    .concat(Array.from({length:9},(_,i)=>'12/'+(i+1)));
+  function open(mode='hpa',requested='01'){
+    const variant=variants.find(id=>id===requested)||'01';
     close();
     const root=document.querySelector('#cert');
     const find=selector=>root.querySelector(selector);
