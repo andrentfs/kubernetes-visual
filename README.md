@@ -6,6 +6,8 @@ Learn Kubernetes in your browser without setting up a cluster. Step through anim
 
 **[Start the course](https://andrentfs.github.io/kubernetes-visual/?lang=en)** · [Practice with incidents](https://andrentfs.github.io/kubernetes-visual/?lang=en#practice) · [Review weak topics](https://andrentfs.github.io/kubernetes-visual/?lang=en#revisao)
 
+**DevSecOps** · [English](docs/devsecops.md) · [Português (Brasil)](docs/devsecops.pt-BR.md)
+
 ![“When a node goes down” lesson served by the preview container](docs/img/preview-docker.png)
 
 ## What's inside
@@ -61,6 +63,10 @@ docker compose --profile preview up --build preview       # http://localhost:808
 The site also opens straight from disk (`index.html`), no server needed.
 
 ## Security and testing
+
+The protected `main` branch requires 11 checks before merge. GitHub Actions runs the full browser suite on `main` and checks that the tested commit is still current before deploying to Pages. The DevSecOps guide walks through the checks, their limits and a real CodeQL failure.
+
+[English](docs/devsecops.md) · [Português (Brasil)](docs/devsecops.pt-BR.md)
 
 [ADR-040](docs/adr/ADR-040-selective-tests.md) describes test selection. With hooks enabled, pushing runs security checks and affected browser tests. Pull requests use the same selection rules. Main runs the full suite.
 
