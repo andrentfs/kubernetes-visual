@@ -11,3 +11,7 @@ Include what you found, how to reproduce it and the impact. You should get an an
 Relevant examples: script injection through lesson content or URL hash, unsafe handling of user input in the simulated terminal, or a compromised third-party resource.
 
 The simulated terminal never executes commands: everything is interpreted in the page and nothing reaches a real cluster.
+
+## Pull request checks
+
+[ADR-076](docs/adr/ADR-076-seguranca-ci.md) documents the branch policy and required checks. The CI workflow runs CodeQL for JavaScript, Python and GitHub Actions, Zizmor for workflow security and Dependency Review for newly introduced vulnerable packages. CodeQL reports are available as artifacts on failure for seven days. Keep the required checks and the Dependabot merge workflow in sync when renaming jobs.

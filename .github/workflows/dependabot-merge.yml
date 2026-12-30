@@ -63,7 +63,8 @@ jobs:
         run: |
           set -euo pipefail
           gh pr checks "$PR" --repo "$GITHUB_REPOSITORY" --json name,state |
-            jq -e '(["🛡️ Security Checks", "🧪 Automated Tests", "☸️ Kubernetes Validation",
+            jq -e '(["Zizmor", "Dependency Review", "CodeQL / javascript-typescript", "CodeQL / actions",
+              "CodeQL / python", "🛡️ Security Checks", "🧪 Automated Tests", "☸️ Kubernetes Validation",
               "🔗 Link Validation", "📦 Package Website"] - map(.name) == []) and all(.[]; .state == "SUCCESS" or
               (.name == "🚀 Deploy to GitHub Pages" and .state == "SKIPPED"))'
           gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --match-head-commit "$SHA" --squash
