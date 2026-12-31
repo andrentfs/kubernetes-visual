@@ -59,3 +59,20 @@ André autorizou a implementação. Esta decisão complementa a ADR-021 e a ADR-
 ### Origem do motor
 
 A distribuição UMD de `re2js@2.13.1` e a [licença MIT](../../assets/vendor/re2js/LICENSE) vieram do pacote npm. A integridade SHA-512 do pacote foi conferida com o registro. O [arquivo publicado](../../assets/vendor/re2js/index.umd.js) tem SHA-256 `95ca7cf4b9e25fe17dcc27d124cca7c9290b0fb2f7907a27423ebd7f3ca5f5e1`. Atualizações dessa cópia são manuais. Conferir distribuição, licença, integridade e testes a cada troca.
+
+## Conciliação da exportação de 31/12/2026
+
+O CSV fornecido por André contém 530 IDs distintos com estado `Open`, todos na `main` em `1dc9e82`. As 530 linhas têm severidade média. A confiança varia entre baixa (527), média (1) e alta (2). Os dois registros adicionais do contador geral ficam fora do filtro exportado.
+
+A conferência usou arquivo e linha da URL de cada registro para ler o código da revisão analisada e comparar com `014b7a4` do [PR 13](https://github.com/andrentfs/kubernetes-visual/pull/13). Os IDs e links da organização permanecem fora do repositório.
+
+| Grupo | IDs | Resultado da conferência |
+|---|---:|---|
+| Canonical | 105 | Uma URL canônica por página. |
+| Alternate | 312 | 104 de cada idioma e 104 de `x-default`. |
+| Icon | 104 | Referências ao favicon SVG local. |
+| DOM XSS | 2 | Renderizações inicial e tardia de certificações substituídas. |
+| Raw HTML | 1 | Montagem do passo substituída por nós DOM. |
+| RegExp | 6 | Seis IDs no mesmo ponto de compilação de sed. O CSV não discrimina os fluxos. |
+
+Os 521 registros de integridade correspondem a 521 linhas distintas em 105 arquivos. Todos usam a base do projeto e relações exatas, sem scripts, folhas de estilo ou relações mistas. Classificamos esses registros como falsos positivos para SRI. Os nove registros JavaScript aguardam a confirmação da análise gerenciada após a alteração. A conferência do CSV não muda o estado no painel nem autoriza ignorar novas ocorrências da regra.
