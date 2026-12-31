@@ -56,14 +56,19 @@ test('caixa “Na prova” tem aba CKS com dicas onde o tema aparece', async ({ 
 
 test('baixa só os textos do idioma em uso; o outro só na troca (ADR-003)', async ({ page }) => {
   const got = [];
-  page.on('request', r => { const m = /\/i18n\/(\w+)\.js$/.exec(r.url()); if (m) got.push(m[1]); });
+  page.on('request', r => {
+    const path = new URL(r.url()).pathname.slice(1);
+    if (path.startsWith('i18n/')) got.push(path);
+  });
   await open(page, 'pods-1', 'pt');
+  const [pt, en] = await page.evaluate(() => ['pt','en'].map(lang =>
+    window.K8S_scriptParts(['i18n/' + lang + '.js'])));
   await expect(page.locator('#title')).not.toBeEmpty();
-  expect(got.sort()).toEqual(['labels', 'pt']);
+  expect([...got].sort()).toEqual(['i18n/labels.js', ...pt].sort());
   await page.locator('#langB').click();
   await page.locator('#langM button[data-l="en"]').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  expect(got.sort()).toEqual(['en', 'labels', 'pt']);
+  expect([...got].sort()).toEqual(['i18n/labels.js', ...pt, ...en].sort());
   await expect(page.locator('#title')).toHaveText(/Pod/);
 });
 
