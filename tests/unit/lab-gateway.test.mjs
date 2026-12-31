@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { loadSite } from '../tools/load.mjs';
 
 const w = loadSite(['js/term/jsonpath.js', 'js/term/query.js', 'js/term/shell.js', 'assets/vendor/js-yaml/js-yaml.umd.min.js', 'data/lab/schema.js', 'data/lab/explain.js', 'data/lab/help.js', 'data/lab/host.js',
-  'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/kustomize.js', 'js/lab/host.js', 'js/lab/helm.js', 'js/lab/session.js']), LAB = w.K8SLAB;
+  'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/kustomize.js', 'js/lab/host.js', 'js/lab/helm.js', 'assets/vendor/re2js/index.umd.js','js/lab/session.js']), LAB = w.K8SLAB;
 const plain = x => JSON.parse(JSON.stringify(x));
 const apply = t => `cat <<'EOF' | kubectl apply -f -\n${t.trim()}\nEOF`;
 const gateway = (from = 'All', extra = '') => apply(`apiVersion: gateway.networking.k8s.io/v1

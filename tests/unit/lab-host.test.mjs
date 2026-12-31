@@ -9,7 +9,7 @@ import { HELM, KUSTOMIZE, normalizeHelm } from '../tools/host-corpus.mjs';
 
 const w = loadSite(['js/term/jsonpath.js', 'js/term/query.js', 'js/term/shell.js', 'assets/vendor/js-yaml/js-yaml.umd.min.js',
   'data/lab/schema.js', 'data/lab/help.js', 'data/lab/host.js', 'data/lab/tasks.js', 'data/lab/index.js', 'js/lab/cluster.js', 'js/lab/kubectl.js',
-  'js/lab/kustomize.js', 'js/lab/host.js', 'js/lab/helm.js', 'js/lab/session.js']);
+  'js/lab/kustomize.js', 'js/lab/host.js', 'js/lab/helm.js', 'assets/vendor/re2js/index.umd.js','js/lab/session.js']);
 const LAB = w.K8SLAB, official = JSON.parse(readFileSync(new URL('./lab-host-official.json', import.meta.url), 'utf8'));
 const start = task => LAB.session({ lang: 'en', task });
 const run = (s, ...lines) => lines.map(l => { const r = s.exec(l); assert.ok(!r.err, `${l}\n${r.txt}`); return r.txt; }).at(-1);
@@ -179,4 +179,26 @@ test('kubectl create token, create secret tls e auth can-i --list', () => {
 test('o índice das tarefas está em dia', () => {
   execFileSync(process.execPath, ['scripts/gen-lab-index.mjs', '--check'], { cwd: new URL('../..', import.meta.url).pathname });
   assert.equal(Object.keys(w.K8SLABTASKS).length, LAB.tasks.length);
+});
+
+test('ADR-077 · filtros RE2 preservam capturas, campos e pipelines', () => {
+  const s = start();
+  s.env.put('/tmp/labels', 'APP::web\napp::api\n');
+  assert.equal(run(s, "grep -io 'app' /tmp/labels"), 'APP\napp');
+  assert.equal(run(s, "cat /tmp/labels | awk -F '::' '/^app/ {print $2}'"), 'api');
+  assert.equal(run(s, "sed -E 's/([a-z]+)::/\\1=/gi' /tmp/labels"), 'APP=web\napp=api');
+  assert.equal(run(s, "grep -F '::' /tmp/labels | sed -n '2p'"), 'app::api');
+});
+
+test('ADR-077 · falha do filtro preserva os arquivos e a sessão', () => {
+  const s = start();
+  s.env.put('/tmp/first', 'web');
+  s.env.put('/tmp/second', 'a'.repeat(3000));
+  assert.match(s.exec("sed -i 's/a/" + 'b'.repeat(100) + "/g;s/web/api/' /tmp/first /tmp/second").txt, /limit reached/);
+  assert.equal(run(s, 'cat /tmp/first'), 'web');
+  assert.equal(run(s, 'cat /tmp/second'), 'a'.repeat(3000));
+  assert.match(s.exec("grep -E '" + 'a'.repeat(301) + "' /tmp/first").txt, /limit reached/);
+  assert.match(s.exec("awk '/[/ {print $1}' /tmp/first").txt, /Invalid regular expression/);
+  assert.match(s.exec("sed -E 's/(?=web)/x/' /tmp/first").txt, /unsupported syntax/);
+  assert.equal(run(s, "grep web /tmp/first"), 'web');
 });

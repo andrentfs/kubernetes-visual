@@ -18,3 +18,34 @@ for (const path of ['/','/licao/intro/','/en/lesson/intro/']) {
     await expect(page.locator('html')).not.toHaveAttribute('data-inline-probe','executed');
   });
 }
+
+test('ADR-077 · inventário dos links absolutos e recursos das páginas publicadas', async ({page}) => {
+  const {readFileSync} = await import('node:fs');
+  const {ROOT} = await import('../tools/load.mjs');
+  const {BASE, build} = await import('../../scripts/gen-lesson-pages.mjs');
+  const paths = ['index.html', ...Object.keys(build()).filter(p => p.endsWith('.html'))];
+  const pages = paths.map(path => [path, readFileSync(ROOT + '/' + path, 'utf8')]);
+  const report = await page.evaluate(({base, pages}) => {
+    const counts = {canonical: 0, alternate: 0, icon: 0}, unexpected = [];
+    const parser = new DOMParser();
+    for (const [path, html] of pages) {
+      const doc = parser.parseFromString(html, 'text/html');
+      for (const tag of doc.querySelectorAll('link[href],script[src]')) {
+        const url = tag.getAttribute(tag.localName === 'link' ? 'href' : 'src').trim();
+        const target = new URL(url, base + path);
+        if (!target.href.startsWith(base)) {
+          unexpected.push([path,url]);
+          continue;
+        }
+        if (!/^(?:https?:)?\/\//i.test(url)) continue;
+        const rel = tag.rel;
+        if (rel === 'canonical' || (rel === 'alternate' && ['pt-BR','en','x-default'].includes(tag.hreflang)) ||
+            (rel === 'icon' && target.href === base + 'favicon.svg')) counts[rel]++;
+        else unexpected.push([path,url]);
+      }
+    }
+    return {counts,unexpected};
+  }, {base:BASE,pages});
+  expect(report.unexpected).toEqual([]);
+  expect(report.counts).toEqual({canonical:paths.length, alternate:3*(paths.length-1), icon:paths.length-1});
+});
