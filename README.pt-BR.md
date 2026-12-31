@@ -1,5 +1,7 @@
 # Kubernetes Visual
 
+[![Semgrep CI em d882359 · 2min18s · 0 timeouts](docs/img/semgrep-ci-d882359.svg)](https://github.com/andrentfs/kubernetes-visual/actions/runs/52984882498/job/164055017229 "Ver o log desta execução no GitHub Actions")
+
 🇧🇷 Português · [🇺🇸 English](README.md)
 
 Aprenda Kubernetes no navegador, sem configurar um cluster. Avance pelos diagramas, execute comandos no terminal simulado e veja como o estado dos recursos muda a cada passo. O curso é gratuito e está disponível em português e inglês.

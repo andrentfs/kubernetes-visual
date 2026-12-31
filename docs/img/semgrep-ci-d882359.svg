@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="306" height="24" viewBox="0 0 306 24" role="img" aria-labelledby="title">
+  <title id="title">Semgrep CI · d882359 · 2m 18s · 0 timeouts</title>
+  <clipPath id="badge"><rect width="306" height="24" rx="5"/></clipPath>
+  <g clip-path="url(#badge)">
+    <path fill="#24292f" d="M0 0h154v24H0z"/>
+    <path fill="#1d4e89" d="M154 0h60v24h-60z"/>
+    <path fill="#11683d" d="M214 0h92v24h-92z"/>
+  </g>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="12" text-anchor="middle">
+    <text x="77" y="16">Semgrep CI · d882359</text>
+    <text x="184" y="16">2m 18s</text>
+    <text x="260" y="16">0 timeouts</text>
+  </g>
+</svg>
