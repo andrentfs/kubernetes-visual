@@ -1,6 +1,6 @@
 'use strict';
 // Cada rodada reutiliza a sessão de treinamento da tela de capacidade.
-window.K8SLAB.createDrill=function({LAB,t,c,head,back,close,mount,training,trainingPanel,bindTrainingPanel,begin,criteria,loadGoals,value,metric}){
+window.K8SLAB.createDrill=function({LAB,t,c,head,back,close,mount,training,trainingPanel,bindTrainingPanel,begin,criteria,loadGoals,pods,value,metric}){
  return function startDrill(plan=null,variable=false){
   const choices=[
    ['metric',t('CPU sem request','Missing CPU request'),t('Sem request de CPU por Pod, o HPA não conseguiu calcular a utilização relativa à meta de 60%.','Without a CPU request per Pod, the HPA could not calculate utilization relative to the 60% target.')],

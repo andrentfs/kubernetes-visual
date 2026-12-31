@@ -448,7 +448,7 @@ function capacity(c,{t,inline,head,mount,close}){
   refresh();
  }
 
- const startDrill=LAB.createDrill({LAB,t,c,head,back,close,mount,training,trainingPanel,bindTrainingPanel,begin,criteria,loadGoals,value,metric});
+ const startDrill=LAB.createDrill({LAB,t,c,head,back,close,mount,training,trainingPanel,bindTrainingPanel,begin,criteria,loadGoals,pods,value,metric});
 
  function begin(){
   close();
