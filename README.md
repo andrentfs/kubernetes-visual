@@ -1,6 +1,8 @@
 # Kubernetes Visual
 
-[![Semgrep CI at d882359 · 2m 18s · 0 timeouts](docs/img/semgrep-ci-d882359.svg)](https://github.com/andrentfs/kubernetes-visual/actions/runs/52984882498/job/164055017229 "View the GitHub Actions log for this run")
+[![CI/CD on main](https://github.com/andrentfs/kubernetes-visual/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/andrentfs/kubernetes-visual/actions/workflows/ci-cd.yml)
+[![Semgrep CI · duration and timeouts for the published release](https://andrentfs.github.io/kubernetes-visual/badges/semgrep.svg)](docs/devsecops.md)
+[![Playwright · passing tests in the published release](https://andrentfs.github.io/kubernetes-visual/badges/playwright.svg)](https://github.com/andrentfs/kubernetes-visual/actions/workflows/ci-cd.yml)
 
 [🇧🇷 Português](README.pt-BR.md) · 🇺🇸 English
 

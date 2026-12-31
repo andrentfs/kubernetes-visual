@@ -4,6 +4,15 @@
 
 Kubernetes Visual is a static site. The terminal simulates commands in the browser and progress stays on the learner’s device. We protect both the JavaScript that reaches the browser and the process that selects which files go live on GitHub Pages.
 
+## Reading the README badges
+
+GitHub shows the workflow status for `main`. The other two badges include the commit of the last successful Pages release. If a run fails, the site and those two badges stay on the published revision. GitHub’s image cache can delay updates.
+
+- **Semgrep CI** shows the elapsed time for `make semgrep` on the runner, including image setup, and timeouts reported by the CI scanner. Semgrep Cloud managed scans have separate logs.
+- **Playwright** adds up first-attempt passes across both browser test partitions. It excludes skipped tests, flaky tests that passed on retry and unit tests.
+
+The [generator](../scripts/ci-badges.mjs) requires complete results from both partitions and Semgrep before publishing badges.
+
 ## From pull request to production
 
 ```mermaid
