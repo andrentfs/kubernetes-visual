@@ -67,9 +67,13 @@ jobs:
 
   codeql:
     name: CodeQL / ${{ matrix.language }}
-    # Analyze the complete tree on PRs, just as on main.
+    permissions:
+      contents: read
+      security-events: read # Read CodeQL feature flags and CLI version.
+    # Keep full queries and file coverage on PRs, just as on main.
     env:
       CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
+      CODEQL_ACTION_FILE_COVERAGE_ON_PRS: 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
