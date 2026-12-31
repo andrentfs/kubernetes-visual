@@ -454,3 +454,46 @@ test('keyboard search can skip the glossary and open a lesson',async ({page})=>{
   await expect(page.locator('#sres')).toBeHidden();
   await expect(page).not.toHaveURL(/#intro-1$/);
 });
+
+for (const lang of ['pt', 'en']) {
+  test('ADR-077 · dados das lições e certificações continuam texto em ' + lang, async ({page}) => {
+    const errors = await open(page, 'pods-1', lang);
+    const label = 'A <em> B & "C" </em>';
+    await page.evaluate(value => {
+      const lesson = window.__dbg.L().find(l => l.id === 'pods');
+      const step = lesson.steps[1];
+      step.h = value;
+      step.tbl = {h: [value], r: [[value]], note: value};
+      window.CERTTXT[document.documentElement.lang.startsWith('pt') ? 'pt' : 'en'].cka.t = value;
+    }, label);
+    await go(page, 'pods-2');
+    for (const selector of ['h2', 'thead th', 'tbody th', '.note']) {
+      await expect(page.locator('#step ' + selector).first()).toHaveText(label);
+    }
+    await go(page, 'cka');
+    await expect(page.locator('#cert h1')).toHaveText(label);
+    await expect(page.locator('#cert .lktask').first()).toBeVisible();
+    await expect(page.locator('#cert h1')).toHaveText(label);
+    await go(page, 'cka-invalid');
+    await expect(page.locator('#cert')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+}
+
+test('ADR-077 · carregar o índice após sair da certificação não substitui a nova tela', async ({page}) => {
+  await open(page, 'pods-1');
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route('**/data/lab/index.js', async route => {
+    await pending;
+    await route.continue();
+  });
+  const loading = page.waitForRequest('**/data/lab/index.js');
+  await go(page, 'cks');
+  await loading;
+  await go(page, 'pods-2');
+  await expect(page.locator('#cert')).toBeHidden();
+  release();
+  await page.waitForFunction(() => !!window.K8SLABTASKS);
+  await expect(page.locator('#cert')).toBeEmpty();
+});

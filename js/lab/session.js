@@ -96,9 +96,30 @@ function sequence(line){
  out.push([op,cur]);return out.filter(x=>x[1].trim());
 }
 const text=r=>typeof r==='string'?r:r.text;
+// ADR-077. A sessão também é reproduzida de forma síncrona ao retomar uma prova.
+// O motor RE2 não usa backtracking. Limite ainda o trabalho para cada filtro.
+const MAX_PATTERN=300,MAX_FILTER=262144,MAX_ROWS=10000;
+function filterLimit(cmd,bad,pt){
+ bad(cmd+': '+(pt?'limite do filtro atingido':'filter limit reached'));
+}
+function filterSize(lines,cmd,bad,pt){
+ const size=lines.reduce((n,l)=>n+l.length+1,0);
+ if(lines.length>MAX_ROWS||size>MAX_FILTER)filterLimit(cmd,bad,pt);
+ return size;
+}
+function compileFilter(cmd,source,ignoreCase,bad,pt){
+ const engine=globalThis.RE2JS.RE2JS;
+ if(source.length>MAX_PATTERN)filterLimit(cmd,bad,pt);
+ let pattern;
+ try{pattern=engine.compile(source,ignoreCase?engine.CASE_INSENSITIVE:0)}
+ catch{bad(cmd+': '+(pt?'expressão regular inválida ou incompatível':'Invalid regular expression or unsupported syntax'))}
+ if(pattern.programSize()>1024)filterLimit(cmd,bad,pt);
+ return pattern;
+}
 /** head, tail, grep, base64, cut, awk, sed e nl, com as opções comuns. */
-function filter(rows,[cmd,...args],bad){
+function filter(rows,[cmd,...args],bad,pt){
  const list=rows.map(text);
+ if(['grep','sed','awk'].includes(cmd))filterSize(list,cmd,bad,pt);
  if(cmd==='head'||cmd==='tail'){
   const a=args.join(' '),m=/^(?:-n\s*|-)?([+-]?\d+)$/.exec(a);if(a&&!m)bad(`${cmd}: invalid option`);
   const n=m?+m[1]:10;return cmd==='head'?n<0?list.slice(0,n):list.slice(0,n):/^(-n\s*)?\+/.test(a)?list.slice(n-1):n===0?[]:list.slice(-Math.abs(n));
@@ -110,7 +131,7 @@ function filter(rows,[cmd,...args],bad){
    if(w==='--'){i++;break}
    if(/^-[ABC]$/.test(w)){o[w[1]]=+args[++i];continue}
    if(/^-[ABC]\d+$/.test(w)){o[w[1]]=+w.slice(2);continue}
-   if(w==='-e'){pats.push(args[++i]);continue}
+   if(w==='-e'){if(args[i+1]===undefined)bad('grep: missing pattern');pats.push(args[++i]);continue}
    if(w==='--color'||/^--color=/.test(w))continue;
    if(/^-[a-zA-Z]+$/.test(w)){for(const c of w.slice(1)){if(!'EiPvcnowxhqF'.includes(c))bad(`grep: invalid option -- '${c}'`);o[c]=1}continue}
    break;
@@ -118,13 +139,26 @@ function filter(rows,[cmd,...args],bad){
   if(!pats.length){if(args[i]===undefined)bad('Usage: grep [OPTION]... PATTERNS [FILE]...');pats.push(args[i])}
   // Sem -E, só \| \+ \? \( \) têm significado especial; os sinais soltos são texto.
   const src=pats.map(p=>o.F?p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'):o.E||o.P?p:p.replace(/\\?[|+?(){}]/g,m=>m[0]==='\\'?m[1]:'\\'+m)).map(p=>o.w?`\\b(?:${p})\\b`:o.x?`^(?:${p})$`:`(?:${p})`).join('|');
-  let re;try{re=new RegExp(src,o.i?'i':'')}catch{bad('grep: Invalid regular expression')}
+  const re=compileFilter(cmd,src,o.i,bad,pt);
   const hit=list.map(l=>re.test(l)!==!!o.v);
   if(o.c)return[String(hit.filter(Boolean).length)];
   if(o.q)return[];
-  if(o.o)return list.flatMap((l,j)=>hit[j]&&!o.v?l.match(new RegExp(src,o.i?'gi':'g')).filter(Boolean):[]);
+  if(o.o){
+   const matches=[];
+   if(!o.v)for(const line of list){
+    const m=re.matcher(line);
+    while(m.find()){
+     if(m.end()>m.start())matches.push(m.group());
+     if(matches.length>MAX_ROWS)filterLimit(cmd,bad,pt);
+    }
+   }
+   return matches;
+  }
   const b=o.B??o.C??0,a=o.A??o.C??0,out=[];let last=-1;
-  list.forEach((l,j)=>{if(!hit.slice(Math.max(0,j-a),j+b+1).some(Boolean))return;if((a||b)&&last>=0&&j>last+1)out.push('--');out.push((o.n?j+1+(hit[j]?':':'-'):'')+l);last=j});
+  // Prefix sums avoid rescanning the same context for each line.
+  const counts=[0];
+  for(const match of hit)counts.push(counts.at(-1)+Number(match));
+  list.forEach((l,j)=>{if(counts[Math.min(list.length,j+b+1)]===counts[Math.max(0,j-a)])return;if((a||b)&&last>=0&&j>last+1)out.push('--');out.push((o.n?j+1+(hit[j]?':':'-'):'')+l);last=j});
   return out;
  }
  if(cmd==='base64'){
@@ -142,16 +176,18 @@ function filter(rows,[cmd,...args],bad){
   let fs=null,i=0;if(/^-F/.test(args[0]||'')){fs=args[0].slice(2)||args[1];i=args[0].length>2?1:2}
   const m=/^\s*(?:(NR\s*(?:==|!=|>=|<=|>|<)\s*\d+|\/((?:[^/\\]|\\.)*)\/|\$(\d+)\s*(==|!=|~)\s*(?:"([^"]*)"|\/([^/]*)\/|(\d+)))\s*)?(?:\{\s*print\s*([^}]*?)\s*\})?\s*$/.exec(args[i]||'');
   if(!m||!args[i]?.trim())bad("awk: use '{print $1}', 'NR>1 {print $2}' or '/text/ {print $1}'");
+  const separator=fs&&fs!=='\\t'&&fs.length>1?compileFilter(cmd,fs,false,bad,pt):null;
+  const condition=m[2]!==undefined||m[4]==='~'?compileFilter(cmd,m[2]??m[6],false,bad,pt):null;
   return list.flatMap((l,n)=>{
-   const F=fs?l.split(fs==='\\t'?'\t':fs.length>1?new RegExp(fs):fs):l.trim().split(/\s+/),get=k=>k==='0'?l:F[+k-1]??'';
+   const F=separator?separator.split(l,-1):fs?l.split(fs==='\\t'?'\t':fs):l.trim().split(/\s+/),get=k=>k==='0'?l:F[+k-1]??'';
    if(m[1]){const nr=/^NR\s*(==|!=|>=|<=|>|<)\s*(\d+)/.exec(m[1]);let ok;
-    if(nr)ok={'==':n+1===+nr[2],'!=':n+1!==+nr[2],'>':n+1>+nr[2],'<':n+1<+nr[2],'>=':n+1>=+nr[2],'<=':n+1<=+nr[2]}[nr[1]];else if(m[2]!==undefined)ok=new RegExp(m[2]).test(l);else{const v=get(m[3]);ok=m[4]==='~'?new RegExp(m[6]).test(v):(v===(m[5]??m[7]))===(m[4]==='==')}
+    if(nr)ok={'==':n+1===+nr[2],'!=':n+1!==+nr[2],'>':n+1>+nr[2],'<':n+1<+nr[2],'>=':n+1>=+nr[2],'<=':n+1<=+nr[2]}[nr[1]];else if(m[2]!==undefined)ok=condition.test(l);else{const v=get(m[3]);ok=m[4]==='~'?condition.test(v):(v===(m[5]??m[7]))===(m[4]==='==')}
     if(!ok)return[]}
    if(m[8]===undefined||m[8]==='')return[l];
    return[m[8].split(',').map(p=>(p.match(/"[^"]*"|\$NF|\$\d+|NR|NF/g)||[]).map(t=>t[0]==='"'?t.slice(1,-1).replace(/\\t/g,'\t').replace(/\\n/g,'\n'):t==='$NF'?F.at(-1):t==='NR'?n+1:t==='NF'?F.length:get(t.slice(1))).join('')).join(' ')];
   });
  }
- if(cmd==='sed')return sed(args,list,bad);
+ if(cmd==='sed')return sed(args,list,bad,pt);
  if(cmd==='nl')return list.map((l,i)=>String(i+1).padStart(6)+'\t'+l);
  bad(cmd+': unsupported');
 }
@@ -190,7 +226,9 @@ LAB.grade=function(task,q){
  * sed com o que se usa numa prova: s, d, p, a, i e c; endereços por número, $, /texto/ e intervalos; -n, -E, -e e vários comandos.
  * args sem o nome do arquivo.
  */
-function sed(args,list,bad){
+function sed(args,list,bad,pt){
+ const size=filterSize(list,'sed',bad,pt);
+ const limit=()=>filterLimit('sed',bad,pt);
  let quiet=false,ext=false;const scripts=[],rest=[];
  for(let i=0;i<args.length;i++){const w=args[i];if(w==='-e')scripts.push(args[++i]??'');else if(/^-[nEr]+$/.test(w)){quiet=quiet||w.includes('n');ext=ext||/[Er]/.test(w)}else rest.push(w)}
  if(!scripts.length)scripts.push(rest.shift()??bad('Usage: sed [OPTION]... {script} [input-file]...'));
@@ -216,33 +254,72 @@ function sed(args,list,bad){
    cmds.push({at,not,c,re:re(part[0],(m[0].includes('g')?'g':'')+(/i/i.test(m[0])?'i':'')),to:part[1],show:m[0].includes('p')});
   }
  }
+ if(cmds.length>64||sources.length>32||size*cmds.length>4194304)limit();
  const built=[];
  for(const s of sources){
-  // Repetição dentro de repetição, como (a+)+, pode travar a página.
-  if(s.source.length>300||/[+*}]\\?\)\\?[+*{]/.test(s.source))bad("sed: "+(LAB.pt?'padrão longo ou repetido demais para este laboratório':'pattern too long or too nested for this lab'));
+  // Mantém o limite pedagógico para repetições aninhadas mesmo com RE2.
+  if(s.source.length>MAX_PATTERN||/[+*}]\\?\)\\?[+*{]/.test(s.source))bad("sed: "+(pt?'padrão longo ou repetido demais para este laboratório':'pattern too long or too nested for this lab'));
   const source=ext?s.source:s.source.replace(/\\?[|+?(){}]/g,m=>m[0]==='\\'?m[1]:'\\'+m);
-  try{built.push(new RegExp(source,s.f))}catch{bad('sed: -e expression #1: invalid regular expression')}
+  built.push(compileFilter('sed',source,s.f.includes('i'),bad,pt));
  }
- const fill=(t,g)=>t.replace(/\\(.)|&/g,(x,c)=>x==='&'?g[0]:/\d/.test(c)?g[+c]??'':c==='n'?'\n':c==='t'?'\t':c),out=[],on=cmds.map(()=>null);
+ const out=[],on=cmds.map(()=>null);
+ let output=0,expanded=0,work=0;
+ function emit(line){
+  output+=line.length+1;
+  if(output>MAX_FILTER||out.length>=MAX_ROWS)limit();
+  out.push(line);
+ }
+ function substitute(line,c){
+  const matcher=built[c.re].matcher(line);
+  const replace=(...groups)=>{
+   const value=c.to.replace(/\\(.)|&/g,(x,key)=>{
+    const part=x==='&'?groups[0]:/\d/.test(key)?(+key<=matcher.groupCount()?groups[+key]??'':''):key==='n'?'\n':key==='t'?'\t':key;
+    expanded+=part.length;if(expanded>MAX_FILTER)limit();
+    return part;
+   });
+   work+=value.length+1;if(work>2*MAX_FILTER)limit();
+   changed=true;
+   return value;
+  };
+  let changed=false;
+  const result=sources[c.re].f.includes('g')?matcher.replaceAll(replace):matcher.replaceFirst(replace);
+  if(result.length>MAX_FILTER)limit();
+  if(changed&&c.show)emit(result);
+  return result;
+ }
  list.forEach((line,i)=>{
   let l=line,gone=false;const after=[],is=a=>a==='$'?i===list.length-1:typeof a==='number'?i+1===a:built[a.at].test(l);
   for(const [n,c] of cmds.entries()){
    let hit=!c.at.length||c.at.length===1&&is(c.at[0]);
    if(c.at.length===2){if(on[n]){hit=true;if(typeof c.at[1]==='number'?i+1>=c.at[1]:is(c.at[1]))on[n]=null}else if(is(c.at[0])){hit=true;on[n]=typeof c.at[1]==='number'&&c.at[1]<=i+1?null:1}}
    if(hit===c.not)continue;
-   if(c.c==='d'){gone=true;break}if(c.c==='p')out.push(l);if(c.c==='a')after.push(c.text);if(c.c==='i')out.push(c.text);if(c.c==='c'){out.push(c.text);gone=true;break}
-   if(c.c==='s'){let did=false;l=l.replace(built[c.re],(...g)=>{did=true;return fill(c.to,g)});if(did&&c.show)out.push(l)}
+   if(c.c==='d'){gone=true;break}if(c.c==='p')emit(l);if(c.c==='a')after.push(c.text);if(c.c==='i')emit(c.text);if(c.c==='c'){emit(c.text);gone=true;break}
+   if(c.c==='s')l=substitute(l,c);
   }
-  if(!gone&&!quiet)out.push(l);out.push(...after);
+  if(!gone&&!quiet)emit(l);after.forEach(emit);
  });
- return out.flatMap(l=>l.split('\n'));
+ const lines=out.flatMap(l=>l.split('\n'));
+ filterSize(lines,'sed',bad,pt);
+ return lines;
 }
 /** sed ARQUIVO…, sed -i e sed depois de um pipe. */
-function sedFiles(args,rows,read,bad,save){
+function sedFiles(args,rows,read,bad,save,pt){
  const inplace=args.filter(a=>/^-i/.test(a)||/^-[nEr]+i$/.test(a)),opts=[],names=[];let script=args.includes('-e')?0:1;
  for(let i=0;i<args.length;i++){const w=args[i];if(inplace.includes(w)){if(/^-[nEr]/.test(w))opts.push(w.slice(0,-1));continue}if(w==='-e'){opts.push(w,args[++i]);continue}if(/^-[nEr]+$/.test(w)){opts.push(w);continue}if(/^-./.test(w))bad(`sed: invalid option -- '${w.replace(/^-+/,'')[0]}'`);if(script){script=0;opts.push(w);continue}names.push(w)}
- if(inplace.length){if(!names.length)bad('sed: no input files');for(const n of names){const old=read(n),keep=inplace[0].slice(2);if(keep)save(n+keep,old);save(n,sed(opts,old.map(text),bad))}return[]}
- return sed(opts,names.length?names.flatMap(n=>read(n).map(text)):rows.map(text),bad);
+ if(inplace.length){
+  if(!names.length)bad('sed: no input files');
+  const keep=inplace[0].slice(2),updates=[];
+  let total=0;
+  for(const name of names){
+   const old=read(name),next=sed(opts,old.map(text),bad,pt);
+   total+=filterSize(next,'sed',bad,pt);
+   if(total>MAX_FILTER)filterLimit('sed',bad,pt);
+   updates.push({name,old,next});
+  }
+  for(const {name,old,next} of updates){if(keep)save(name+keep,old);save(name,next)}
+  return [];
+ }
+ return sed(opts,names.length?names.flatMap(n=>read(n).map(text)):rows.map(text),bad,pt);
 }
 /** sha256sum de arquivos, da entrada e com -c, que confere uma lista. */
 function sums(args,rows,read,bad){
@@ -259,8 +336,8 @@ LAB.session=function({lang='en',seed='lab',now=()=>Date.now(),task,namespace}={}
  const pt=()=>L==='pt',say=(a,b)=>pt()?a:b;
  LAB.start(C);for(const e of C.list('Event'))C.remove('Event',e.metadata.namespace,e.metadata.name);
  C.hosts=Object.fromEntries(C.list('Node').map(n=>[n.metadata.name,{kubelet:true,enabled:true}]));
- const shell=window.K8SPracticeShell.create({names:()=>[],example:()=>null,readonly:()=>'',editable:true,full:true,home:'root',folders:['root','opt','opt/answers','tmp','etc','var','var/lib','var/log'],extra:['cut','awk','nl'],own:{sha256sum:sums,sed:sedFiles},
-  filter:(rows,args)=>filter(rows,args,m=>{throw Object.assign(new Error(m),{shell:true})}),
+ const shell=window.K8SPracticeShell.create({names:()=>[],example:()=>null,readonly:()=>'',editable:true,full:true,home:'root',folders:['root','opt','opt/answers','tmp','etc','var','var/lib','var/log'],extra:['cut','awk','nl'],own:{sha256sum:sums,sed:(...args)=>sedFiles(...args,pt())},
+  filter:(rows,args)=>filter(rows,args,m=>{throw Object.assign(new Error(m),{shell:true})},pt()),
   command:(source,read,input)=>{
    const [cmd,...rest]=words(source),real=aliases[cmd]?.split(' ')||[cmd];
    if(real[0]==='kubectl'&&H.refused()&&!rest.some(a=>a==='--help'||a==='-h')&&!/^(help|options|explain|config|kustomize)$/.test(rest[0]||'')&&!rest.some(a=>/^--dry-run(=client)?$/.test(a)))return H.refused();

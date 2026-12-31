@@ -138,32 +138,100 @@ const CT=()=>window.CERTTXT[LANG];let VIEW='learn';
 let CHK=new Set();try{CHK=new Set(JSON.parse(localStorage.getItem('k8s-chk')||'[]'))}catch(e){}
 const lidx=id=>L.findIndex(l=>l.id===id);
 /** Provas práticas na página da certificação (ADR-044): as tarefas de cada competência e a prova completa. */
-const labLinks=(k,at)=>Object.entries(window.K8SLABTASKS||{}).filter(([,x])=>x[3][k]===at).map(([id,x])=>`<a class="lktask" href="#sim/lab/${id}">${U_('labTask')}: ${esc(x[LANG==='pt'?0:1])}</a>`).join('');
-function labCard(k){let best=null;try{best=JSON.parse(localStorage.getItem('k8s-lab')||'null')?.best?.[k]}catch{}
- return`<section class="card csec labgo"><h2>${U_('labTitle')}</h2><p>${U_('labText')}</p>${Array.isArray(best)?`<p><b>${U_('labBest')}: ${+best[0]}%</b></p>`:''}<div class="lxActs"><a class="pop go" href="#sim/exam/${k}">${U_('labStart')}</a><a class="pop" href="#sim/lab">${U_('labTrain')}</a></div></section>`}
-function certView(k){const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd4ad','#d1e9c2','#e2d6f4','#fde3a7','#f6c9cf'];
- const all=C.weights.flatMap(([d])=>C.comp[d].map(c=>k+':'+d+':'+c[0])),done=all.filter(x=>CHK.has(x)).length;
- const cov=C.weights.reduce((a,[d,w])=>{const cs=C.comp[d];return a+w*cs.reduce((s,c)=>s+(c[2]==='full'?1:c[2]==='partial' ? 0.5 : 0),0)/cs.length},0);
+function element(tag,cls,...children){
+ const el=document.createElement(tag);
+ if(cls)el.className=cls;
+ el.append(...children);
+ return el;
+}
+function certView(k){
+ const C=window.CERTS[k],T=CT(),X=T[k],cols=['#cfe1f6','#fcd4ad','#d1e9c2','#e2d6f4','#fde3a7','#f6c9cf'];
+ const root=document.createDocumentFragment();
+ const hero=element('section','card chero'),bar=element('div','wbar');
+ const domains=element('section','card csec',element('h2','',T.ui.domains),bar);
+ const side=element('aside','cside');
+ side.style.cssText='display:grid;gap:18px';
  const plans=[...C.weights].sort((p,q)=>q[1]-p[1]).map(([d,w])=>X.dom[d]+' · '+w+'%');
- const R2=(v,c)=>{const r=44,L2=2*Math.PI*r;return`<svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="52" cy="52" r="${r}" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(L2*v/100).toFixed(1)} ${L2.toFixed(1)}" transform="rotate(-90 52 52)"/><text x="52" y="58" text-anchor="middle" style="font:800 18px 'JetBrains Mono',monospace;fill:var(--ink)">${Math.round(v)}%</text></svg>`};
- return `<section class="card chero"><div><div class="crumb">${esc(T.tabs[k])}</div><h1>${esc(X.t)}</h1><p>${esc(X.lede)}</p></div>
- <div class="ring2">${R2(cov,'var(--green3)')}<div><b>${esc(T.ui.coverage)}</b><small>${done}/${all.length} ${esc(T.ui.studied)}</small><div class="pbar" style="margin:8px 0 0"><i style="width:${all.length?done/all.length*100:0}%;background:var(--k8s)"></i></div></div></div></section>
- <div class="cgrid"><section class="card csec"><h2>${esc(T.ui.domains)}</h2><div class="wbar">${C.weights.map(([d,w],i)=>`<div class="wrow"><span>${esc(X.dom[d])}</span><i><b style="width:${w/30*100}%;background:${cols[i]}"></b></i><em>${w}%</em></div>`).join('')}</div>
- ${C.weights.map(([d,w],i)=>`<div class="dom"><h3><i class="sw" style="background:${cols[i]}"></i>${esc(X.dom[d])}<span class="pct">${w}% ${esc(T.ui.weight)}</span></h3><ul class="comp">${C.comp[d].map(([c,ls,st,pl])=>{const id=k+':'+d+':'+c;return`<li><input type="checkbox" data-c="${id}" ${CHK.has(id)?'checked':''} aria-label="${esc(T.ui.mark)}"><div>${esc(X.c[c])}<div class="lk">${ls.map(l=>{const i=lidx(l);return i<0?'':`<button type="button" data-go="${i}">${esc(L[i].title)}</button>`}).join('')}${st!=='full'&&pl?`<span>+ ${esc(T.plan[pl])}</span>`:''}${labLinks(k,d+'-'+c)}</div></div><span class="tag ${st}">${esc(T.st[st])}</span></li>`}).join('')}</ul></div>`).join('')}</section>
- <aside class="cside" style="display:grid;gap:18px">${labCard(k)}<section class="card csec"><h2>${esc(T.ui.facts)}</h2><dl class="facts">${X.facts.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
- <section class="card csec"><h2>${esc(T.ui.tips)}</h2><div class="tips">${X.tips.map(([a,b])=>`<div class="tip"><b>${esc(a)}</b><p>${esc(b)}</p></div>`).join('')}</div></section>
- <section class="card csec"><h2>${esc(T.ui.roadmap)}</h2><ul class="rm">${plans.map((p,i)=>`<li><i>${i+1}</i>${esc(p)}</li>`).join('')}</ul></section></aside></div><p class="csrc">${esc(T.ui.src.replace('{f}',(window.CERTS_META||{}).files?.[k]||'').replace('{d}',new Date(((window.CERTS_META||{}).checked||'2026-11-27')+'T12:00:00').toLocaleDateString(window.K8SLocales.languages[LANG].date,{day:'numeric',month:'short',year:'numeric'})))} <a href="${(window.CERTS_META||{}).source}" target="_blank" rel="noopener">github.com/cncf/curriculum</a></p>`}
+ let done=0,total=0,cov=0;
+ C.weights.forEach(([d,w],i)=>{
+  const fill=element('b'),sw=element('i','sw');
+  fill.style.background=sw.style.background=cols[i];
+  fill.style.width=w/30*100+'%';
+  bar.append(element('div','wrow',element('span','',X.dom[d]),element('i','',fill),element('em','',w+'%')));
+  const list=element('ul','comp');
+  domains.append(element('div','dom',element('h3','',sw,X.dom[d],element('span','pct',w+'% '+T.ui.weight)),list));
+  for(const [c,ls,st,pl] of C.comp[d]){
+   const check=element('input'),links=element('div','lk');
+   check.type='checkbox';check.dataset.c=k+':'+d+':'+c;
+   check.checked=CHK.has(check.dataset.c);check.setAttribute('aria-label',T.ui.mark);
+   total++;if(check.checked)done++;
+   cov+=w*(st==='full'?1:st==='partial'?0.5:0)/C.comp[d].length;
+   for(const lesson of ls){
+    const index=lidx(lesson);if(index<0)continue;
+    const button=element('button','',L[index].title);
+    button.type='button';button.dataset.go=index;links.append(button);
+   }
+   if(st!=='full'&&pl)links.append(element('span','','+ '+T.plan[pl]));
+   for(const [id,x] of Object.entries(window.K8SLABTASKS||{})){
+    if(x[3][k]!==d+'-'+c||!/^[a-z0-9-]+$/.test(id))continue;
+    const link=element('a','lktask',U_('labTask')+': '+x[LANG==='pt'?0:1]);
+    link.href='#sim/lab/'+id;links.append(link);
+   }
+   const status=['full','partial','planned'].includes(st)?st:'planned';
+   list.append(element('li','',check,element('div','',X.c[c],links),element('span','tag '+status,T.st[status])));
+  }
+ });
+ const ring=element('div','ring2'),progress=element('i');
+ ring.innerHTML='<svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="44" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="52" cy="52" r="44" fill="none" stroke="var(--green3)" stroke-width="12" stroke-linecap="round" transform="rotate(-90 52 52)"/><text x="52" y="58" text-anchor="middle" style="font:800 18px JetBrains Mono,monospace;fill:var(--ink)"></text></svg>';
+ const circumference=88*Math.PI;
+ ring.querySelector('circle + circle').setAttribute('stroke-dasharray',(circumference*cov/100).toFixed(1)+' '+circumference.toFixed(1));
+ ring.querySelector('text').textContent=Math.round(cov)+'%';
+ progress.style.width=(total?done/total*100:0)+'%';progress.style.background='var(--k8s)';
+ ring.append(element('div','',element('b','',T.ui.coverage),element('small','',done+'/'+total+' '+T.ui.studied),element('div','pbar',progress)));
+ hero.append(element('div','',element('div','crumb',T.tabs[k]),element('h1','',X.t),element('p','',X.lede)),ring);
+ const lab=element('section','card csec labgo',element('h2','',U_('labTitle')),element('p','',U_('labText')));
+ let best;try{best=JSON.parse(localStorage.getItem('k8s-lab')||'null')?.best?.[k]}catch{}
+ if(Array.isArray(best))lab.append(element('p','',element('b','',U_('labBest')+': '+Number(best[0])+'%')));
+ const start=element('a','pop go',U_('labStart')),train=element('a','pop',U_('labTrain'));
+ start.href='#sim/exam/'+k;train.href='#sim/lab';
+ lab.append(element('div','lxActs',start,train));
+ const facts=element('dl','facts'),tips=element('div','tips'),road=element('ul','rm');
+ for(const [a,b] of X.facts)facts.append(element('div','',element('dt','',a),element('dd','',b)));
+ for(const [a,b] of X.tips)tips.append(element('div','tip',element('b','',a),element('p','',b)));
+ plans.forEach((p,i)=>road.append(element('li','',element('i','',i+1),p)));
+ side.append(lab);
+ for(const [title,content] of [[T.ui.facts,facts],[T.ui.tips,tips],[T.ui.roadmap,road]])
+  side.append(element('section','card csec',element('h2','',title),content));
+ const meta=window.CERTS_META||{},source=element('a','','github.com/cncf/curriculum');
+ source.href='https://github.com/cncf/curriculum';source.target='_blank';source.rel='noopener';
+ const date=new Date((meta.checked||'2026-11-27')+'T12:00:00').toLocaleDateString(window.K8SLocales.languages[LANG].date,{day:'numeric',month:'short',year:'numeric'});
+ root.append(hero,element('div','cgrid',domains,side),element('p','csrc',T.ui.src.replace('{f}',meta.files?.[k]||'').replace('{d}',date)+' ',source));
+ return root;
+}
 // Laboratórios e simuladores fazem parte de “Praticar”; a revisão tem menu próprio.
 const TABOF={incident:'practice',scaling:'practice',yaml:'practice',lab:'practice'};
 function tabLabels(v){document.querySelectorAll('#tabs button').forEach(b=>{const k=b.dataset.v,n=b.querySelector('span'),short=CT().short?.[k];n.textContent=CT().tabs[k];b.setAttribute('aria-label',CT().tabs[k]);b.title=CT().tabs[k];short?n.dataset.s=short:delete n.dataset.s;b.setAttribute('aria-current',k===(TABOF[v]||v)?'page':'false')})}
-function setView(v){if(v!=='quiz'&&window.QUIZ)QUIZ.close();VIEW=v;document.body.classList.toggle('vcert',v!=='learn');$('#cert').hidden=v==='learn';if(v==='learn')$('#cert').innerHTML='';tabLabels(v);if(v!=='learn'&&v!=='quiz'&&v!=='review'&&v!=='incident'&&v!=='yaml'&&v!=='scaling'&&v!=='practice'&&v!=='lab'){$('#cert').innerHTML=certView(v);document.title=CT()[v].t;applyUI();
-  if(!window.K8SLABTASKS)window.K8S_load(['data/lab/index.js'],()=>{if(VIEW===v){$('#cert').innerHTML=certView(v);applyUI()}})}}
+function setView(v){
+ if(v!=='quiz'&&window.QUIZ)QUIZ.close();
+ VIEW=v;document.body.classList.toggle('vcert',v!=='learn');
+ const panel=$('#cert');
+ panel.hidden=v==='learn';
+ if(v==='learn')panel.replaceChildren();
+ tabLabels(v);
+ if(!['cka','ckad','cks'].includes(v))return;
+ const draw=()=>{
+  if(VIEW!==v)return;
+  panel.replaceChildren(certView(v));document.title=CT()[v].t;applyUI();
+ };
+ draw();
+ if(!window.K8SLABTASKS)window.K8S_load(['data/lab/index.js'],draw);
+}
 /** Simulados KCNA/KCSA: carregados sob demanda na primeira vez que a aba abre. */
 function openQuiz(sub){setView('quiz');window.K8S_load(['data/quiz/kcna.js','data/quiz/kcsa.js','js/quiz/ui.js'],()=>{if(VIEW==='quiz'&&window.QUIZ)QUIZ.open(sub)})}
 /** Página “Praticar”. Os laboratórios abertos a partir dela voltam para ela (labExit). */
 const PRACTICE_FILES=['js/sim/incidents.js','js/sim/catalog.js','data/lab/index.js','js/practice.js'];
 /** Provas práticas e treino por tarefa (ADR-043). */
-const LAB_FILES=['assets/vendor/js-yaml/js-yaml.umd.min.js','data/lab/schema.js','data/lab/explain.js','data/lab/help.js','data/lab/host.js','data/lab/tasks.js','js/lab/cluster.js','js/lab/kubectl.js','js/lab/kustomize.js','js/lab/host.js','js/lab/helm.js','js/lab/session.js','js/lab/vim.js','js/lab/oncall.js','js/lab/capacity.js','js/lab/ui.js'];
+const LAB_FILES=['assets/vendor/js-yaml/js-yaml.umd.min.js','data/lab/schema.js','data/lab/explain.js','data/lab/help.js','data/lab/host.js','data/lab/tasks.js','js/lab/cluster.js','js/lab/kubectl.js','js/lab/kustomize.js','js/lab/host.js','js/lab/helm.js','assets/vendor/re2js/index.umd.js','js/lab/session.js','js/lab/vim.js','js/lab/oncall.js','js/lab/capacity.js','js/lab/ui.js'];
 let LABBACK=false;
 window.labExit=(href,label)=>LABBACK?['#'+U_('practiceHash'),CT().tabs.practice]:[href,label];
 function openPractice(){
@@ -187,10 +255,55 @@ const reportUrl=(where,hash)=>'https://github.com/andrentfs/kubernetes-visual/is
 window.reportLink=(where,hash,label)=>`<a class="report" target="_blank" rel="noopener" href="${esc(reportUrl(where,hash))}">${esc(label)} ↗</a>`;
 const NOWAIT=/^(?:$|cka$|ckad$|cks$|[a-z]+-\d+$)/;
 function holdView(){HELD=true;document.body.classList.add('vcert','painted');$('#cert').hidden=false;$('#cert').innerHTML=`<p class="wait" role="status">${esc(U_('loading'))}</p>`;tabLabels();applyUI()}
-const runBtn=les=>EXTRAS&&window.K8STERM&&K8STERM.has(les.id)?`<button type="button" id="runT" title="${esc(K8STERM.T().run)}">▶</button>`:'';
+function runBtn(les){
+ if(!EXTRAS||!window.K8STERM||!K8STERM.has(les.id))return null;
+ const button=element('button','','▶');
+ button.type='button';button.id='runT';button.title=K8STERM.T().run;
+ return button;
+}
+function renderLessonStep(les,st,si){
+ const kind=Object.hasOwn(TX().kinds,st.k)?st.k:'conceito';
+ const header=element('div','sh',element('span','',U_('step').toUpperCase()+' '+(si+1)+' / '+les.steps.length),
+  element('span','kind '+kind,TX().kinds[kind]));
+ const content=document.createDocumentFragment();
+ content.append(header,element('h2','',st.h));
+ for(const p of st.p)content.append(element('p','',p));
+ if(st.tbl){
+  const head=element('tr'),body=element('tbody');
+  for(const label of st.tbl.h)head.append(element('th','',label));
+  for(const row of st.tbl.r){
+   const tr=element('tr');
+   row.forEach((cell,i)=>tr.append(element(i?'td':'th','',cell)));
+   body.append(tr);
+  }
+  const wrap=element('div','tbl',element('table','',element('thead','',head),body));
+  if(st.tbl.note)wrap.append(element('p','note',st.tbl.note));
+  content.append(wrap);
+ }
+ for(const [key,icon] of [['key',SV_SPARK],['good',SV_GOOD],['warn',SV_WARN]]){
+  if(!st[key])continue;
+  const call=element('div',key==='key'?'call':'call '+key);
+  call.innerHTML=icon;
+  call.append(element('div','',element('small','',U_(key)),st[key]));
+  content.append(call);
+ }
+ if(st.chg){
+  const list=element('ul');
+  for(const [s,t] of st.chg)list.append(element('li','',element('i',s==='+'?'p':s==='-'?'m':'t',s==='~'?'↝':s),t));
+  content.append(element('div','chg',element('small','',U_('changed')),list));
+ }
+ if(st.cmd){
+  const cmd=element('div',st.cmd.length>60?'cmd long':'cmd',element('code','',st.cmd));
+  const run=runBtn(les),copy=element('button','',U_('copy'));
+  copy.type='button';copy.id='copy';
+  if(run)cmd.append(run);
+  cmd.append(copy);content.append(cmd);
+ }
+ $('#step').replaceChildren(content);
+}
 function stepExtras(les,li,si,st){
  if(!EXTRAS)return;
- if(!$('#runT')&&$('#copy'))$('#copy').insertAdjacentHTML('beforebegin',runBtn(les));
+ if(!$('#runT')&&$('#copy')){const run=runBtn(les);if(run)$('#copy').before(run)}
  if(window.RECALLUI){RECALLUI.afterRender(les,li,si);RECALLUI.mount()}
  if(window.K8STERM){const o=LANG;LANG='en';let se;try{se=st.s()}finally{LANG=o}K8STERM.step({lesson:les.id,step:si,title:st.h,cmd:st.cmd,sc:se,lang:LANG,hostOf})}
 }
@@ -270,13 +383,7 @@ function show(){PEND=null;const hv=location.hash.slice(1);if(!EXTRAS&&!NOWAIT.te
  $('#trkn').textContent=`${U_('step')} ${si+1} ${U_('of')} ${les.steps.length}`;
  const dots=$('#dots');dots.innerHTML=les.steps.map((s,i)=>`<div class="dot ${i===si?'on':i<si?'past':''}"><button type="button" data-s="${i}" aria-label="${U_('step')} ${i+1}: ${esc(s.n)}">${i+1}</button><em>${esc(s.n)}</em></div>`).join('');
  requestAnimationFrame(()=>dotsFit(dots,les));
- $('#step').innerHTML=`<div class="sh"><span>${U_('step').toUpperCase()} ${si+1} / ${les.steps.length}</span><span class="kind ${st.k}">${TX().kinds[st.k]}</span></div><h2>${esc(st.h)}</h2>${st.p.map(p=>`<p>${esc(p)}</p>`).join('')}`+
-  (st.tbl?`<div class="tbl"><table><thead><tr>${st.tbl.h.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${st.tbl.r.map(r=>`<tr>${r.map((c,ci)=>ci?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</tbody></table>${st.tbl.note?`<p class="note">${esc(st.tbl.note)}</p>`:''}</div>`:'')+
-  (st.key?`<div class="call">${SV_SPARK}<div><small>${U_('key')}</small>${esc(st.key)}</div></div>`:'')+
-  (st.good?`<div class="call good">${SV_GOOD}<div><small>${U_('good')}</small>${esc(st.good)}</div></div>`:'')+
-  (st.warn?`<div class="call warn">${SV_WARN}<div><small>${U_('warn')}</small>${esc(st.warn)}</div></div>`:'')+
-  (st.chg?`<div class="chg"><small>${U_('changed')}</small><ul>${st.chg.map(([s,t])=>`<li><i class="${s==='+'?'p':s==='-'?'m':'t'}">${s==='~'?'↝':s}</i>${esc(t)}</li>`).join('')}</ul></div>`:'')+
-  (st.cmd?`<div class="cmd${st.cmd.length>60?' long':''}"><code>${esc(st.cmd)}</code>${runBtn(les)}<button type="button" id="copy">${U_('copy')}</button></div>`:'');
+ renderLessonStep(les,st,si);
  renderExam(les);requestAnimationFrame(fitDia);
  lessonCaption(st);
  $('#learn').innerHTML=les.goals.map(([g,at])=>`<li class="${si+1>=at?'ok':''}"><i>${si+1>=at?'✓':''}</i>${esc(g)}</li>`).join('');

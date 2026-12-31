@@ -6,7 +6,7 @@ import { loadSite, ROOT } from '../tools/load.mjs';
 import { CORPUS, MANIFESTS, corefiles, normalize } from '../tools/lab-corpus.mjs';
 
 const FILES = ['js/term/jsonpath.js', 'js/term/query.js', 'js/term/shell.js', 'assets/vendor/js-yaml/js-yaml.umd.min.js', 'data/lab/schema.js', 'data/lab/explain.js', 'data/lab/help.js','data/lab/host.js',
-  'data/lab/tasks.js', 'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/kustomize.js', 'js/lab/host.js', 'js/lab/helm.js', 'js/lab/session.js', 'js/lab/vim.js', 'js/lab/oncall.js','js/lab/capacity.js', 'js/lab/ui.js'];
+  'data/lab/tasks.js', 'js/lab/cluster.js', 'js/lab/kubectl.js', 'js/lab/kustomize.js', 'js/lab/host.js', 'js/lab/helm.js', 'assets/vendor/re2js/index.umd.js','js/lab/session.js', 'js/lab/vim.js', 'js/lab/oncall.js','js/lab/capacity.js', 'js/lab/ui.js'];
 const w = loadSite(['i18n/labels.js', 'i18n/pt.js', 'i18n/en.js', 'data/certs.js', ...FILES]), LAB = w.K8SLAB;
 const official = JSON.parse(readFileSync(ROOT + '/tests/unit/lab-official.json', 'utf8'));
 const TASKS = [...LAB.tasks], plain = x => JSON.parse(JSON.stringify(x));
