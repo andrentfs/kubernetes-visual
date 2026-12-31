@@ -58,7 +58,16 @@ for finding in report["results"]:
     key = finding["extra"]["severity"], finding["check_id"]
     groups[key].append(finding)
 
-failed = bool(report["errors"])
+# ADR-078. A split must not cause a file to silently disappear from coverage.
+expected = {Path(name) for name in ("i18n/pt.js", "i18n/en.js", "data/lab/tasks.js", "js/script-parts.js")}
+for pattern in ("i18n/pt/*.js", "i18n/en/*.js", "data/lab/tasks/*.js", "js/lab/ui*.js"):
+    expected.update(Path(".").glob(pattern))
+scanned = {Path(name).resolve() for name in report["paths"]["scanned"]}
+missing = sorted(str(file) for file in expected if file.resolve() not in scanned)
+if missing:
+    print("Semgrep did not scan: " + ", ".join(missing), file=sys.stderr)
+print(f"ADR-078: {len(expected)-len(missing)}/{len(expected)} files in Semgrep report.")
+failed = bool(report["errors"] or missing)
 seen_errors = set()
 for error in report["errors"]:
     key = (str(error.get("type")), error.get("rule_id"), error.get("path"))

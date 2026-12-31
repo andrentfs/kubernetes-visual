@@ -3,6 +3,7 @@
    Scripts clássicos inseridos com async=false executam na ordem de inserção, também em file://.
    O outro idioma é baixado só quando o usuário troca (window.K8S_loadLang). */
 (function(){
+  const parts=window.K8S_scriptParts;
   var locales=window.K8SLocales,l=window.K8S_LANG;  // idioma escolhido em start.js
   for(const code of locales.codes){
     const button=document.createElement('button'),short=document.createElement('b');
@@ -23,13 +24,13 @@
     .concat('js/recall/ui.js');
   function addAll(list,cb){list.forEach(function(src,i){add(src,i===list.length-1?cb:null)})}
   if(l==='my')add('i18n/my-data.js');
-  addAll(lesson,function(){addAll(extras,function(){if(window.K8S_extras)window.K8S_extras()})});
+  addAll(parts(lesson),function(){addAll(extras,function(){if(window.K8S_extras)window.K8S_extras()})});
   /** Carrega scripts sob demanda, em ordem, e chama cb quando todos já rodaram (ex.: o simulador).
       Uma lista pedida de novo antes de terminar espera a primeira, em vez de baixar outra vez. */
   var loaded={};
   window.K8S_load=function(list,cb){
     var left=1,done=function(){if(!--left)cb()};
-    list.forEach(function(src){
+    parts(list).forEach(function(src){
       if(loaded[src]===true)return;
       left++;
       if(loaded[src]){loaded[src].push(done);return}
@@ -40,8 +41,8 @@
   };
   window.K8S_loadLang=function(lang,cb){
     if(!locales.supports(lang)){cb();return}
-    if(window.TXT&&window.TXT[lang]&&window.TXT[lang].les){cb();return}
+    if(lang===l){cb();return}
     if(lang==='my'&&!window.RECALL_MY)add('i18n/my-data.js');
-    add('i18n/'+lang+'.js',cb);
+    window.K8S_load(['i18n/'+lang+'.js'],cb);
   };
 })();

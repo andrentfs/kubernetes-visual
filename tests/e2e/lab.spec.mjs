@@ -1184,6 +1184,7 @@ for(const lang of ['pt','en'])test('ADR-064 · três alertas de HPA no terminal 
   await ready(page);
   const field=name=>page.locator('[data-hpa-'+name+']');
   await field('drill').press('Enter');
+  await expect(page.locator('[data-hpa-choice]')).toBeVisible();
   const cases=new Set();
   for(let i=0;i<3;i++){
     await ready(page);
@@ -1224,6 +1225,7 @@ for(const lang of ['pt','en'])test('ADR-065 · contexto da hipótese separado do
   const labels=lang==='pt'?['Antes de qualquer','Após uma alteração','Após a recuperação']:['Before any','After an observed','After checkout recovered'];
   const fix='k set resources deploy checkout -n shop --requests=cpu=500m,memory=256Mi --limits=cpu=1,memory=512Mi';
   await field('drill').press('Enter');
+  await expect(page.locator('[data-hpa-choice]')).toBeVisible();
   for(let i=0;i<3;i++){
     await ready(page);
     await type(page,'k get hpa -n shop');
@@ -1267,6 +1269,7 @@ for(const lang of ['pt','en'])test('ADR-066 · leituras da hipótese, reinício 
   const field=name=>page.locator('[data-hpa-'+name+']');
   const fix='k set resources deploy checkout -n shop --requests=cpu=500m,memory=256Mi --limits=cpu=1,memory=512Mi';
   await field('drill').press('Enter');
+  await expect(page.locator('[data-hpa-choice]')).toBeVisible();
   const readings=[];
   for(let i=0;i<3;i++){
     await ready(page);
@@ -1311,6 +1314,7 @@ for(const lang of ['pt','en'])test('ADR-067 · reforço de dois casos sem altera
   await ready(page);
   await expect(field('adaptive')).toHaveCount(0);
   await field('drill').click();
+  await expect(page.locator('[data-hpa-choice]')).toBeVisible();
   const solve=async(missMemory)=>{
     await ready(page);
     await expect(field('choice').locator('option')).toHaveCount(4);
@@ -1384,6 +1388,7 @@ for(const lang of ['pt','en'])test('ADR-068 a ADR-075 · previsões e reservas s
   const profiles=[],cases=new Set();
   await ready(page);
   await field('variable').press('Enter');
+  await expect(page.locator('[data-hpa-choice]')).toBeVisible();
   for(let i=0;i<3;i++){
     await ready(page);
     await expect(field('predict')).toHaveCount(0);

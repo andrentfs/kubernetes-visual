@@ -26,6 +26,7 @@ export const partitions = {
 };
 const rules = [
   [/^data\/lab\/index\.js$/, ['lab','labIndex','practice']],
+  [/^(?:data\/lab\/tasks\/|js\/lab\/ui-)[a-z]+\.js$/, ['lab']],
   [/^(js|data)\/lab\/[a-z]+\.js$/, ['lab']],
   [/^js\/term\/deployment\.js$/, ['terminal','scaling']],
   [/^css\/app\.css$/, ['layout','lessons','lab']],
