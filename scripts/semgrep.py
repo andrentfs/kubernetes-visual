@@ -84,4 +84,6 @@ for (severity, rule), hits in sorted(groups.items()):
         print(f'  {hit["path"]}:{hit["start"]["line"]}')
     if len(hits) > 10:
         print(f"  ... +{len(hits) - 10}")
+timeouts = sum("timeout" in str(error.get("type")).lower() for error in report["errors"])
+print(f"Semgrep timeouts: {timeouts}")
 sys.exit(int(failed))

@@ -1,5 +1,9 @@
 # Kubernetes Visual
 
+[![CI/CD da main](https://github.com/andrentfs/kubernetes-visual/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/andrentfs/kubernetes-visual/actions/workflows/ci-cd.yml)
+[![Semgrep CI · duração e timeouts da versão publicada](https://andrentfs.github.io/kubernetes-visual/badges/semgrep.svg)](docs/devsecops.pt-BR.md)
+[![Playwright · testes aprovados na versão publicada](https://andrentfs.github.io/kubernetes-visual/badges/playwright.svg)](https://github.com/andrentfs/kubernetes-visual/actions/workflows/ci-cd.yml)
+
 🇧🇷 Português · [🇺🇸 English](README.md)
 
 Aprenda Kubernetes no navegador, sem configurar um cluster. Avance pelos diagramas, execute comandos no terminal simulado e veja como o estado dos recursos muda a cada passo. O curso é gratuito e está disponível em português e inglês.

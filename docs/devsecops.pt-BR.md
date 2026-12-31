@@ -4,6 +4,15 @@
 
 O Kubernetes Visual é um site estático. O terminal simula comandos no navegador e o progresso fica no dispositivo do estudante. Por isso, protegemos tanto o JavaScript que chega ao navegador quanto o processo que escolhe quais arquivos serão publicados no GitHub Pages.
 
+## Como ler os selos do README
+
+O GitHub mostra o estado do workflow da `main`. Os outros dois selos incluem o commit da última publicação bem-sucedida no Pages. Se uma execução falhar, o site e esses dois selos continuam na versão publicada. O cache de imagens do GitHub pode atrasar a atualização.
+
+- **Semgrep CI** mede o tempo de `make semgrep` no runner, incluindo a preparação da imagem, e os timeouts reportados pelo scanner do CI. A análise gerenciada do Semgrep Cloud tem seu próprio log.
+- **Playwright** soma os testes aprovados de primeira nas duas partes da suíte de navegador. Exclui testes ignorados, instáveis que passaram em nova tentativa e testes unitários.
+
+O [gerador](../scripts/ci-badges.mjs) exige resultados completos das duas partes e do Semgrep para publicar os selos.
+
 ## Da proposta à publicação
 
 ```mermaid

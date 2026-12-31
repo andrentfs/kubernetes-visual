@@ -14,6 +14,9 @@ permissions:
   contents: read
 jobs:
   security:
+    outputs:
+      seconds: ${{ steps.semgrep.outputs.seconds }}
+      timeouts: ${{ steps.semgrep.outputs.timeouts }}
     name: 🛡️ Security Checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -29,6 +32,8 @@ jobs:
       - name: Actionlint · Workflow Validation
         run: make actionlint
       - name: Semgrep · Static Analysis
+        id: semgrep
+        shell: bash
         env:
           SEMGREP_APP_TOKEN: >-
             ${{ (
@@ -52,13 +57,23 @@ jobs:
               jq -e '.deployment.id | type == "number"' >/dev/null
             echo "Semgrep Registry · authentication verified"
           fi
-          make semgrep
+          set -eo pipefail
+          SECONDS=0
+          make semgrep | tee "$RUNNER_TEMP/semgrep.log"
+          echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"
+          timeouts=$(awk '/^Semgrep timeouts: [0-9]+$/ {print $3}' "$RUNNER_TEMP/semgrep.log")
+          test "$timeouts" = 0
+          echo "timeouts=$timeouts" >> "$GITHUB_OUTPUT"
 
   codeql:
     name: CodeQL / ${{ matrix.language }}
-    # Analyze the complete tree on PRs, just as on main.
+    permissions:
+      contents: read
+      security-events: read # Read CodeQL feature flags and CLI version.
+    # Keep full queries and file coverage on PRs, just as on main.
     env:
       CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
+      CODEQL_ACTION_FILE_COVERAGE_ON_PRS: 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -157,6 +172,9 @@ jobs:
           fi
 
   test:
+    outputs:
+      course: ${{ steps.totals.outputs.course }}
+      practice: ${{ steps.totals.outputs.practice }}
     needs: impact
     if: >-
       !cancelled() && (github.event_name != 'pull_request' || needs.impact.result == 'success')
@@ -192,6 +210,14 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: docker compose --profile dev run --rm -T -e CI=1 dev node scripts/test-impact.mjs partition "$PART"
+      - name: Count Playwright passes without retries
+        id: totals
+        if: matrix.part != 'affected' || needs.impact.outputs.selection != 'none'
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          count=$(jq -er '.stats | select(.unexpected == 0) | .expected | select(type == "number" and . > 0)' test-results/summary.json)
+          echo "$PART=$count" >> "$GITHUB_OUTPUT"
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -242,17 +268,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Prepare unpublished badge paths for link validation
+        run: node scripts/ci-badges.mjs --preview
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           fail: true
           args: >-
             --config .github/lychee.toml --no-progress --exclude-loopback --max-retries 3
+            --remap '^https://andrentfs[.]github[.]io/kubernetes-visual/badges/ file://${{ github.workspace }}/build/pages/badges/'
             --exclude 'linkedin\.com'
             --exclude 'media\.defense\.gov'
             --exclude 'csrc\.nist\.gov'
             './**/*.md'
 
   site:
+    needs: [security, test]
+    if: >-
+      !cancelled() && needs.security.result == 'success' && needs.test.result == 'success'
     name: 📦 Package Website
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -262,6 +294,14 @@ jobs:
           persist-credentials: false
       - name: Prepare static files
         run: bash scripts/package-pages.sh
+      - name: Render badges from this release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          SEMGREP_SECONDS: ${{ needs.security.outputs.seconds }}
+          SEMGREP_TIMEOUTS: ${{ needs.security.outputs.timeouts }}
+          COURSE: ${{ needs.test.outputs.course }}
+          PRACTICE: ${{ needs.test.outputs.practice }}
+        run: node scripts/ci-badges.mjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
